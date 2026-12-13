@@ -1,0 +1,214 @@
+import type { EventStatus } from '../../shared/types'
+
+export interface EventRow {
+  id: string
+  organizer_id: string
+  title: string
+  description: string | null
+  location: string
+  timezone: string
+  starts_at: string
+  invitation_deadline: string
+  status: EventStatus
+  reveal_to_organizer: number
+  draw_started_at: string | null
+  drawn_at: string | null
+  archived_at: string | null
+  archive_key: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface EventWithRole extends EventRow {
+  viewer_role: 'organizer' | 'participant'
+}
+
+export interface NewEvent {
+  id: string
+  organizerId: string
+  title: string
+  description: string | null
+  location: string
+  timezone: string
+  startsAt: string
+  deadline: string
+  revealToOrganizer: boolean
+  now: string
+}
+
+export const findEvent = async (db: D1Database, eventId: string): Promise<EventRow | null> =>
+  db.prepare('SELECT * FROM events WHERE id = ?').bind(eventId).first<EventRow>()
+
+export const listEventsForUser = async (
+  db: D1Database,
+  userId: string,
+): Promise<EventWithRole[]> => {
+  const result = await db
+    .prepare(
+      `SELECT e.*, p.role AS viewer_role
+       FROM participants p
+       JOIN events e ON e.id = p.event_id
+       WHERE p.user_id = ? AND p.status = 'accepted' AND e.status <> 'archived'
+       ORDER BY CASE e.status WHEN 'collecting' THEN 0 ELSE 1 END, e.starts_at ASC`,
+    )
+    .bind(userId)
+    .all<EventWithRole>()
+
+  return result.results
+}
+
+const insertEventStatement = (db: D1Database, event: NewEvent): D1PreparedStatement =>
+  db
+    .prepare(
+      `INSERT INTO events
+         (id, organizer_id, title, description, location, timezone, starts_at,
+          invitation_deadline, status, reveal_to_organizer, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'collecting', ?, ?, ?)`,
+    )
+    .bind(
+      event.id,
+      event.organizerId,
+      event.title,
+      event.description,
+      event.location,
+      event.timezone,
+      event.startsAt,
+      event.deadline,
+      event.revealToOrganizer ? 1 : 0,
+      event.now,
+      event.now,
+    )
+
+/** Event and organizer membership are created atomically. */
+export const createEvent = async (
+  db: D1Database,
+  event: NewEvent,
+  organizerParticipantId: string,
+): Promise<void> => {
+  const organizerStatement = db
+    .prepare(
+      `INSERT INTO participants (id, event_id, user_id, role, status, joined_at)
+       VALUES (?, ?, ?, 'organizer', 'accepted', ?)`,
+    )
+    .bind(organizerParticipantId, event.id, event.organizerId, event.now)
+
+  await db.batch([insertEventStatement(db, event), organizerStatement])
+}
+
+export const claimForDraw = async (
+  db: D1Database,
+  eventId: string,
+  now: string,
+): Promise<number> => {
+  const result = await db
+    .prepare(
+      `UPDATE events
+       SET status = 'drawing', draw_started_at = ?, updated_at = ?
+       WHERE id = ? AND status = 'collecting'`,
+    )
+    .bind(now, now, eventId)
+    .run()
+  return result.meta?.changes ?? 0
+}
+
+export const releaseDrawClaim = async (
+  db: D1Database,
+  eventId: string,
+  now: string,
+): Promise<void> => {
+  await db
+    .prepare(
+      `UPDATE events SET status = 'collecting', draw_started_at = NULL, updated_at = ?
+       WHERE id = ? AND status = 'drawing'`,
+    )
+    .bind(now, eventId)
+    .run()
+}
+
+export const markDrawnStatement = (
+  db: D1Database,
+  eventId: string,
+  now: string,
+): D1PreparedStatement =>
+  db
+    .prepare(
+      `UPDATE events SET status = 'drawn', drawn_at = ?, draw_started_at = NULL, updated_at = ?
+       WHERE id = ?`,
+    )
+    .bind(now, now, eventId)
+
+export const updateRevealSetting = async (
+  db: D1Database,
+  eventId: string,
+  reveal: boolean,
+  now: string,
+): Promise<number> => {
+  const result = await db
+    .prepare(
+      `UPDATE events SET reveal_to_organizer = ?, updated_at = ?
+       WHERE id = ? AND status = 'collecting'`,
+    )
+    .bind(reveal ? 1 : 0, now, eventId)
+    .run()
+  return result.meta?.changes ?? 0
+}
+
+export const eventsReadyToArchive = async (
+  db: D1Database,
+  cutoff: string,
+  limit: number,
+): Promise<EventRow[]> => {
+  const result = await db
+    .prepare(
+      `SELECT * FROM events
+       WHERE archived_at IS NULL AND starts_at <= ?
+       ORDER BY starts_at ASC
+       LIMIT ?`,
+    )
+    .bind(cutoff, limit)
+    .all<EventRow>()
+  return result.results
+}
+
+export const eventsReadyToPurge = async (
+  db: D1Database,
+  cutoff: string,
+  limit: number,
+): Promise<EventRow[]> => {
+  const result = await db
+    .prepare(
+      `SELECT * FROM events
+       WHERE archived_at IS NOT NULL AND archived_at <= ?
+       ORDER BY archived_at ASC
+       LIMIT ?`,
+    )
+    .bind(cutoff, limit)
+    .all<EventRow>()
+  return result.results
+}
+
+export const markArchived = async (
+  db: D1Database,
+  eventId: string,
+  archiveKey: string,
+  now: string,
+): Promise<void> => {
+  await db
+    .prepare(
+      `UPDATE events
+       SET status = 'archived', archived_at = ?, archive_key = ?, updated_at = ?
+       WHERE id = ?`,
+    )
+    .bind(now, archiveKey, now, eventId)
+    .run()
+}
+
+export const purgeEvent = async (db: D1Database, eventId: string): Promise<void> => {
+  await db.batch([
+    db.prepare('DELETE FROM assignments WHERE event_id = ?').bind(eventId),
+    db.prepare('DELETE FROM draws WHERE event_id = ?').bind(eventId),
+    db.prepare('DELETE FROM invitations WHERE event_id = ?').bind(eventId),
+    db.prepare('DELETE FROM participants WHERE event_id = ?').bind(eventId),
+    db.prepare('DELETE FROM events WHERE id = ?').bind(eventId),
+  ])
+}

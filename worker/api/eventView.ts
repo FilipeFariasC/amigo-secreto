@@ -1,0 +1,119 @@
+import type { EventDetail, EventInvitation, EventParticipant } from '../../shared/types'
+import type { EventRow } from '../data/events'
+import { findDrawByEvent, findAssignmentForParticipant, listAssignments } from '../data/draws'
+import type { InvitationRow } from '../data/invitations'
+import { listEventInvitations } from '../data/invitations'
+import type { ParticipantWithUser } from '../data/participants'
+import { listAcceptedParticipants } from '../data/participants'
+import { drawBlocker, invitationStatusLabel, MIN_DRAW_PARTICIPANTS } from '../domain/rules'
+import type { Env } from '../env'
+
+export const toEventParticipant = (participant: ParticipantWithUser): EventParticipant => ({
+  id: participant.id,
+  userId: participant.user_id,
+  name: participant.name,
+  pictureUrl: participant.picture_url,
+  role: participant.role,
+  joinedAt: participant.joined_at,
+})
+
+export const toEventInvitation = (row: InvitationRow, now: Date): EventInvitation => ({
+  id: row.id,
+  email: row.email,
+  createdAt: row.created_at,
+  expiresAt: row.expires_at,
+  status: invitationStatusLabel(
+    {
+      consumedAt: row.consumed_at,
+      revokedAt: row.revoked_at,
+      expiresAt: row.expires_at,
+    },
+    now,
+  ),
+  emailDelivery: row.email_status,
+})
+
+export const buildEventDetail = async (options: {
+  env: Env
+  event: EventRow
+  membership: ParticipantWithUser
+  now: Date
+}): Promise<EventDetail> => {
+  const { env, event, membership, now } = options
+  const isOrganizer = membership.role === 'organizer'
+
+  const participants = await listAcceptedParticipants(env.DB, event.id)
+  const organizer = participants.find((participant) => participant.role === 'organizer')
+
+  const blocker = drawBlocker({
+    status: event.status,
+    deadline: event.invitation_deadline,
+    acceptedCount: participants.length,
+    now,
+  })
+
+  const draw = await findDrawByEvent(env.DB, event.id)
+  const isDrawn = event.status === 'drawn'
+  const deadlinePassed = new Date(event.invitation_deadline).getTime() <= now.getTime()
+
+  const myAssignmentRow = isDrawn
+    ? await findAssignmentForParticipant(env.DB, event.id, membership.id)
+    : null
+  const myAssignment = myAssignmentRow
+    ? {
+        receiverName: myAssignmentRow.receiver_name,
+        receiverPictureUrl: myAssignmentRow.receiver_picture_url,
+      }
+    : null
+
+  const assignmentRows =
+    isOrganizer && event.reveal_to_organizer === 1 && isDrawn
+      ? await listAssignments(env.DB, event.id)
+      : null
+  const assignments = assignmentRows
+    ? assignmentRows.map((row) => ({
+        giverName: row.giver_name,
+        giverPictureUrl: row.giver_picture_url,
+        receiverName: row.receiver_name,
+        receiverPictureUrl: row.receiver_picture_url,
+      }))
+    : null
+
+  const invitations = isOrganizer ? await listEventInvitations(env.DB, event.id) : null
+
+  return {
+    id: event.id,
+    title: event.title,
+    description: event.description,
+    location: event.location,
+    timezone: event.timezone,
+    startsAt: event.starts_at,
+    deadline: event.invitation_deadline,
+    status: event.status,
+    revealToOrganizer: event.reveal_to_organizer === 1,
+    role: membership.role,
+    organizer: {
+      name: organizer?.name ?? membership.name,
+      pictureUrl: organizer?.picture_url ?? null,
+    },
+    participants: participants.map(toEventParticipant),
+    invitations: invitations ? invitations.map((row) => toEventInvitation(row, now)) : null,
+    draw: draw ? { drawnAt: draw.created_at, participantCount: draw.participant_count } : null,
+    myAssignment,
+    assignments,
+    permissions: {
+      canInvite: isOrganizer && event.status === 'collecting' && !deadlinePassed,
+      canDraw: isOrganizer && blocker === null,
+      canRemoveParticipants: isOrganizer && event.status === 'collecting',
+      canChangeSettings: isOrganizer && event.status === 'collecting',
+      canRevealAssignments: isOrganizer && isDrawn && event.reveal_to_organizer === 1,
+    },
+    drawReadiness: {
+      acceptedCount: participants.length,
+      minParticipants: MIN_DRAW_PARTICIPANTS,
+      deadlinePassed,
+      blockedReason: blocker,
+    },
+    now: now.toISOString(),
+  }
+}

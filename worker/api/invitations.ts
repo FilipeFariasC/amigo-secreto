@@ -1,0 +1,211 @@
+import type { AcceptInvitationResponse, InvitationPreview } from '../../shared/types'
+import { requireUser, type RequestContext } from '../context'
+import { findEvent, type EventRow } from '../data/events'
+import { consumeInvitation, findInvitationByTokenHash, revokeInvitation } from '../data/invitations'
+import type { InvitationRow } from '../data/invitations'
+import {
+  findMembership,
+  insertParticipant,
+  listAcceptedParticipants,
+  reactivateParticipant,
+  type ParticipantWithUser,
+} from '../data/participants'
+import { invitationState } from '../domain/rules'
+import { newId, sha256Hex } from '../domain/tokens'
+import { conflict, gone, notFound } from '../http/errors'
+import { json } from '../http/responses'
+
+interface LoadedInvitation {
+  invitation: InvitationRow
+  event: EventRow
+}
+
+const loadInvitation = async (context: RequestContext): Promise<LoadedInvitation> => {
+  const rawToken = context.params.token ?? ''
+  if (rawToken.length < 16 || rawToken.length > 128) {
+    throw notFound('invitation_not_found', 'This invitation link is not valid.')
+  }
+
+  const invitation = await findInvitationByTokenHash(context.env.DB, await sha256Hex(rawToken))
+  if (!invitation) {
+    throw notFound('invitation_not_found', 'This invitation link is not valid.')
+  }
+
+  const event = await findEvent(context.env.DB, invitation.event_id)
+  if (!event) {
+    throw notFound('invitation_not_found', 'This invitation link is not valid.')
+  }
+  if (event.status === 'archived') {
+    throw gone('event_archived', 'This event is no longer visible.')
+  }
+
+  return { invitation, event }
+}
+
+const organizerNameFor = async (context: RequestContext, eventId: string): Promise<string> => {
+  const participants = await listAcceptedParticipants(context.env.DB, eventId)
+  return (
+    participants.find((participant) => participant.role === 'organizer')?.name ?? 'The organizer'
+  )
+}
+
+export const previewInvitationHandler = async (context: RequestContext): Promise<Response> => {
+  const user = requireUser(context)
+  const { invitation, event } = await loadInvitation(context)
+  const now = new Date()
+  const membership = await findMembership(context.env.DB, event.id, user.id)
+
+  let status: InvitationPreview['status']
+
+  if (membership?.status === 'accepted') {
+    await revokeInvitation(context.env.DB, invitation.id, 'already_member', now.toISOString())
+    status = 'already_participant'
+  } else if (membership?.status === 'removed') {
+    // A removed participant may rejoin only through a new valid invitation,
+    // which the organizer must have created explicitly. Do not consume or
+    // revoke it during preview; the confirmation step reactivates them.
+    const state = storedInvitationStatus(invitation, event, now)
+    status = state === 'open' ? 'removed' : state
+  } else {
+    status = storedInvitationStatus(invitation, event, now)
+  }
+
+  const preview: InvitationPreview = {
+    status,
+    eventId: event.id,
+    eventTitle: event.title,
+    organizerName: await organizerNameFor(context, event.id),
+    startsAt: event.starts_at,
+    timezone: event.timezone,
+    deadline: event.invitation_deadline,
+    eventStatus: event.status,
+  }
+
+  return json(preview)
+}
+
+export const acceptInvitationHandler = async (context: RequestContext): Promise<Response> => {
+  const user = requireUser(context)
+  const { invitation, event } = await loadInvitation(context)
+  const now = new Date()
+  const nowIso = now.toISOString()
+
+  const existing = await findMembership(context.env.DB, event.id, user.id)
+  if (existing?.status === 'accepted') {
+    await revokeInvitation(context.env.DB, invitation.id, 'already_member', nowIso)
+    throw conflict('already_participant', `You are already participating in "${event.title}".`)
+  }
+
+  const state = invitationState(
+    {
+      consumedAt: invitation.consumed_at,
+      revokedAt: invitation.revoked_at,
+      expiresAt: invitation.expires_at,
+    },
+    now,
+  )
+  if (state === 'revoked') {
+    throw gone('invitation_revoked', 'This invitation was revoked.')
+  }
+  if (state === 'consumed') {
+    return idempotentConsumption(invitation, existing, user.id)
+  }
+  if (state === 'expired') {
+    throw gone('invitation_expired', 'This invitation has expired.')
+  }
+
+  if (event.status !== 'collecting') {
+    throw conflict('event_not_collecting', 'This event is no longer accepting participants.')
+  }
+  if (new Date(event.invitation_deadline).getTime() <= now.getTime()) {
+    throw gone('invitation_expired', 'The invitation deadline has passed.')
+  }
+
+  const claimed = await consumeInvitation(context.env.DB, invitation.id, user.id, nowIso)
+  if (claimed === 0) {
+    const latest = await findInvitationByTokenHash(context.env.DB, invitation.token_hash)
+    if (!latest) throw notFound('invitation_not_found', 'This invitation link is not valid.')
+    return idempotentConsumption(latest, existing, user.id)
+  }
+
+  try {
+    if (existing?.status === 'removed') {
+      const reactivated = await reactivateParticipant(context.env.DB, event.id, existing.id)
+      if (reactivated === 0) {
+        throw conflict('event_not_collecting', 'This event is no longer accepting participants.')
+      }
+      return json({
+        eventId: event.id,
+        participantId: existing.id,
+        alreadyParticipant: false,
+      } satisfies AcceptInvitationResponse)
+    }
+
+    const participantId = newId()
+    const inserted = await insertParticipant(context.env.DB, {
+      id: participantId,
+      eventId: event.id,
+      userId: user.id,
+      role: 'participant',
+      now: nowIso,
+    })
+    if (inserted === 0) {
+      throw conflict('event_not_collecting', 'This event is no longer accepting participants.')
+    }
+
+    return json({
+      eventId: event.id,
+      participantId,
+      alreadyParticipant: false,
+    } satisfies AcceptInvitationResponse)
+  } catch (error) {
+    await revokeInvitation(
+      context.env.DB,
+      invitation.id,
+      'membership_conflict',
+      new Date().toISOString(),
+    )
+
+    if (error instanceof Error && error.message.includes('UNIQUE')) {
+      throw conflict('already_participant', 'You are already participating in this event.')
+    }
+    throw error
+  }
+}
+
+const idempotentConsumption = async (
+  invitation: InvitationRow,
+  existing: ParticipantWithUser | null,
+  userId: string,
+): Promise<Response> => {
+  if (invitation.consumed_by === userId && existing?.status === 'accepted') {
+    return json({
+      eventId: invitation.event_id,
+      participantId: existing.id,
+      alreadyParticipant: true,
+    } satisfies AcceptInvitationResponse)
+  }
+
+  throw conflict('invitation_consumed', 'This invitation has already been used.')
+}
+
+const storedInvitationStatus = (
+  invitation: InvitationRow,
+  event: EventRow,
+  now: Date,
+): InvitationPreview['status'] => {
+  const state = invitationState(
+    {
+      consumedAt: invitation.consumed_at,
+      revokedAt: invitation.revoked_at,
+      expiresAt: invitation.expires_at,
+    },
+    now,
+  )
+  if (state === 'revoked') return 'revoked'
+  if (state === 'consumed') return 'consumed'
+  if (state === 'expired') return 'expired'
+  if (event.status !== 'collecting') return 'closed'
+  if (new Date(event.invitation_deadline).getTime() <= now.getTime()) return 'expired'
+  return 'open'
+}

@@ -1,0 +1,21 @@
+export interface Env {
+  DB: D1Database
+  ARCHIVE: R2Bucket
+  ASSETS: Fetcher
+  /** Service binding to the environment-specific email Worker. */
+  EMAIL?: Fetcher
+  APP_ENV: string
+  APP_ORIGIN: string
+  EXTRA_ALLOWED_ORIGINS?: string
+  ALLOW_DEV_LOGIN?: string
+  ARCHIVE_ENABLED?: string
+  ARCHIVE_SSEC_KEY?: string
+  SESSION_TTL_DAYS?: string
+  GOOGLE_CLIENT_ID?: string
+  GOOGLE_CLIENT_SECRET?: string
+}
+
+export const isProduction = (env: Env): boolean => env.APP_ENV === 'production'
+
+export const isDevLoginEnabled = (env: Env): boolean =>
+  env.ALLOW_DEV_LOGIN === 'true' && !isProduction(env)

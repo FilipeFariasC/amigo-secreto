@@ -1,93 +1,145 @@
-# Amigo Secreto
+# Secret Santa
 
+A small, private Secret Santa organizer. Create an event, invite your group with
+single-use links, wait for the deadline, then draw names exactly once. Every
+participant sees only their own recipient — unless the organizer explicitly
+opted in to seeing the full map before the draw.
 
+Built with Vue 3, TypeScript, Cloudflare Workers (static assets + API), D1, R2
+(SSE-C), Google OIDC, and an existing per-environment email Worker reached
+through a service binding.
 
-## Getting started
+## Features
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- Google sign-in (OIDC Authorization Code + PKCE) with server-side sessions.
+- Multiple events per organizer.
+- Unique, hashed, single-use invitation links. Authentication is required before
+  the link can be used; unauthenticated visitors are redirected to Google and
+  returned to the confirmation screen.
+- Invitation deadline per event. Names can only be drawn after it passes.
+- Minimum of three accepted participants; organizer can remove participants
+  before the draw.
+- Draw is atomic and idempotent: one-to-one assignments, no self-assignment,
+  single cycle (Sattolo). It cannot run twice.
+- Assignments are private by default. The organizer reveal map is opt-in at
+  event creation/settings and locked once the draw happens.
+- Organizer enters local date/time with an IANA timezone; the server stores UTC
+  and every viewer sees it converted to their own browser timezone.
+- Optional invitation email through the environment's email Worker; the link is
+  still returned to the organizer when email delivery fails.
+- 90 days after the event starts, data leaves the live app and is archived in R2
+  with SSE-C (AES-256). After another 90 days the archive object and live rows
+  are deleted.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Stack
 
-## Add your files
+| Layer    | Choice                                                                   |
+| -------- | ------------------------------------------------------------------------ |
+| Frontend | Vue 3 + TypeScript + Vite (`src/`)                                       |
+| API      | Cloudflare Worker with static assets (`worker/`)                         |
+| Database | Cloudflare D1 (`migrations/`)                                            |
+| Archive  | Cloudflare R2 with SSE-C AES-256                                         |
+| Auth     | Google OIDC, opaque session cookie hashed in D1                          |
+| Email    | Service binding to the existing staging/production email Worker          |
+| Tests    | Vitest: pure unit tests + Worker integration tests (D1, R2, real Worker) |
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Local development
 
+Prerequisites: Node.js >= 22.19 (Wrangler requirement), npm, no cloud account
+needed for the default flow.
+
+```bash
+npm ci
+cp .dev.vars.example .dev.vars   # already present in a checked-out workspace
+npm run db:migrate:local
+npm run build
+npm run dev:worker               # http://localhost:8787 (SPA + API)
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/FilipeFariasC/amigo-secreto.git
-git branch -M main
-git push -uf origin main
+
+For HMR on the frontend, run two terminals:
+
+```bash
+npm run dev:worker   # API on :8787
+npm run dev          # Vite on :5173, /api proxied to :8787
 ```
 
-## Integrate with your tools
+Development sign-in is enabled by `ALLOW_DEV_LOGIN=true` outside production.
+The login page shows a test-user form; no Google credentials are required.
 
-* [Set up project integrations](https://gitlab.com/FilipeFariasC/amigo-secreto/-/settings/integrations)
+### Real Google login locally (optional)
 
-## Collaborate with your team
+1. Create a Google OAuth client (Web application).
+2. Add `http://localhost:8787/api/auth/google/callback` as an authorized
+   redirect URI.
+3. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.dev.vars`.
+4. Keep `APP_ORIGIN=http://localhost:8787` so the callback origin matches.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## Scripts
 
-## Test and Deploy
+| Command                                        | Purpose                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| `npm run dev`                                  | Vite dev server (:5173)                                      |
+| `npm run dev:worker`                           | Wrangler local runtime (:8787) with assets + API             |
+| `npm run build`                                | Build the SPA into `dist/`                                   |
+| `npm run typecheck`                            | vue-tsc (app) + tsc (worker, tests)                          |
+| `npm run lint`                                 | ESLint                                                       |
+| `npm run format` / `format:check`              | Prettier                                                     |
+| `npm run test:unit`                            | Pure domain tests (draw, timezones, tokens, rules, security) |
+| `npm run test:worker`                          | Integration tests in the Workers runtime with local D1/R2    |
+| `npm run check`                                | format check + lint + typecheck + all tests + build          |
+| `npm run db:migrate:local`                     | Apply D1 migrations to the local database                    |
+| `npm run deploy:staging` / `deploy:production` | Build and deploy (placeholders below must be filled)         |
 
-Use the built-in continuous integration in GitLab.
+All tests run offline. The Google flow is exercised through the dev login; the
+Google token verification path itself is unit-shaped but not covered by an
+automated integration test (see limitations).
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## API surface
 
-***
+The SPA talks to a same-origin JSON API. Sessions are `HttpOnly`
+`SameSite=Lax` cookies; mutations require a trusted `Origin` and
+`Content-Type: application/json` (CSRF defence). Full contract:
+[docs/api.md](docs/api.md).
 
-# Editing this README
+## Deployment summary
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+1. Create D1 databases and R2 buckets for staging and production.
+2. Replace the all-zero D1 IDs and bucket names in `wrangler.jsonc`, plus the
+   email Worker service names (service bindings require the Worker script name,
+   not the numeric Worker ID).
+3. Set `APP_ORIGIN` per environment and register the exact Google redirect URI.
+4. Store secrets with `wrangler secret put`:
+   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ARCHIVE_SSEC_KEY` (64 hex chars).
+5. Apply migrations, deploy the email Worker contract compatibility, deploy the
+   app, and smoke-test with non-production data.
 
-## Suggestions for a good README
+Detailed runbook, rollback, email contract, retention and cost notes:
+[docs/operations.md](docs/operations.md).
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## Documentation
 
-## Name
-Choose a self-explaining name for your project.
+- [Architecture and invariants](docs/architecture.md)
+- [HTTP API](docs/api.md)
+- [Operations and deployment](docs/operations.md)
+- [Privacy and retention](docs/privacy.md)
+- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) ·
+  [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) ·
+  [invitations and draw](docs/adr/0003-invitations-and-draw.md) ·
+  [archive with SSE-C](docs/adr/0004-retention-sse-c.md)
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Known limitations
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- The Google OIDC exchange is not covered by an automated test (offline tests use
+  the dev login). Verify it in staging before production.
+- The email Worker contract is defined on this side; confirm the existing
+  Workers accept `POST https://email.internal/v1/send`.
+- Local R2/Miniflare validates SSE-C usage but is not a substitute for verifying
+  the real bucket policy and key handling in staging.
+- No Playwright/browser E2E suite is configured; integration tests drive the real
+  Worker over HTTP.
+- Edge rate limiting/WAF rules are a deployment control, not implemented in the
+  Worker.
+- Self-service data export/erasure is not implemented; requests are handled
+  operationally. See [privacy](docs/privacy.md).
+- `wrangler.jsonc` ships with placeholder resource IDs; deployment fails until
+  they are replaced.

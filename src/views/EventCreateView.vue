@@ -1,0 +1,178 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+
+import { api, ApiError } from '../lib/api'
+import { timezoneOptions, viewerTimeZone } from '../lib/format'
+
+const router = useRouter()
+const zones = timezoneOptions()
+
+const form = reactive({
+  title: '',
+  description: '',
+  location: '',
+  timezone: viewerTimeZone(),
+  startsAtLocal: '',
+  deadlineLocal: '',
+  revealToOrganizer: false,
+})
+
+const fieldErrors = ref<Record<string, string>>({})
+const formError = ref<string | null>(null)
+const submitting = ref(false)
+
+const zoneSuggestions = computed(() => zones.slice(0, 500))
+
+const pad = (value: number): string => String(value).padStart(2, '0')
+
+const toLocalInput = (date: Date): string =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+
+onMounted(() => {
+  const start = new Date()
+  start.setDate(start.getDate() + 14)
+  start.setHours(19, 0, 0, 0)
+
+  const deadline = new Date(start)
+  deadline.setDate(deadline.getDate() - 3)
+
+  form.startsAtLocal = toLocalInput(start)
+  form.deadlineLocal = toLocalInput(deadline)
+})
+
+const submit = async (): Promise<void> => {
+  fieldErrors.value = {}
+  formError.value = null
+  submitting.value = true
+
+  try {
+    const response = await api.createEvent({
+      title: form.title,
+      description: form.description || undefined,
+      location: form.location,
+      timezone: form.timezone,
+      startsAtLocal: form.startsAtLocal,
+      deadlineLocal: form.deadlineLocal,
+      revealToOrganizer: form.revealToOrganizer,
+    })
+
+    await router.push(`/events/${response.event.id}`)
+  } catch (problem) {
+    if (problem instanceof ApiError) {
+      formError.value = problem.message
+      fieldErrors.value = problem.fields ?? {}
+    } else {
+      formError.value = 'The event could not be created.'
+    }
+  } finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="container page narrow">
+    <RouterLink to="/" class="back-link">← All events</RouterLink>
+    <h1>Create a Secret Santa</h1>
+    <p class="muted">
+      Times are entered in the event timezone and stored in UTC. Every participant sees them in
+      their own timezone.
+    </p>
+
+    <form class="card form" novalidate @submit.prevent="submit">
+      <p v-if="formError" class="alert alert-danger" role="alert">{{ formError }}</p>
+
+      <div class="field">
+        <label for="title">Event title</label>
+        <input
+          id="title"
+          v-model="form.title"
+          type="text"
+          maxlength="120"
+          required
+          autocomplete="off"
+        />
+        <p v-if="fieldErrors.title" class="field-error" role="alert">{{ fieldErrors.title }}</p>
+      </div>
+
+      <div class="field">
+        <label for="description">Description <span class="muted">(optional)</span></label>
+        <textarea id="description" v-model="form.description" rows="3" maxlength="2000"></textarea>
+        <p v-if="fieldErrors.description" class="field-error" role="alert">
+          {{ fieldErrors.description }}
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="location">Location</label>
+        <input id="location" v-model="form.location" type="text" maxlength="200" required />
+        <p v-if="fieldErrors.location" class="field-error" role="alert">
+          {{ fieldErrors.location }}
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="timezone">Event timezone</label>
+        <input
+          id="timezone"
+          v-model="form.timezone"
+          list="timezone-options"
+          type="text"
+          required
+          autocomplete="off"
+          aria-describedby="timezone-help"
+        />
+        <datalist id="timezone-options">
+          <option v-for="zone in zoneSuggestions" :key="zone" :value="zone" />
+        </datalist>
+        <p id="timezone-help" class="hint">
+          IANA timezone, for example Europe/Lisbon. Defaults to your browser timezone.
+        </p>
+        <p v-if="fieldErrors.timezone" class="field-error" role="alert">
+          {{ fieldErrors.timezone }}
+        </p>
+      </div>
+
+      <div class="field-grid">
+        <div class="field">
+          <label for="starts-at">Event date and time</label>
+          <input id="starts-at" v-model="form.startsAtLocal" type="datetime-local" required />
+          <p class="hint">
+            Entered in the event timezone. Stored as UTC; each participant sees their own time.
+          </p>
+          <p v-if="fieldErrors.startsAtLocal" class="field-error" role="alert">
+            {{ fieldErrors.startsAtLocal }}
+          </p>
+        </div>
+
+        <div class="field">
+          <label for="deadline">Invitation deadline</label>
+          <input id="deadline" v-model="form.deadlineLocal" type="datetime-local" required />
+          <p class="hint">After this moment, names can be drawn.</p>
+          <p v-if="fieldErrors.deadlineLocal" class="field-error" role="alert">
+            {{ fieldErrors.deadlineLocal }}
+          </p>
+        </div>
+      </div>
+
+      <div class="field field-inline">
+        <input id="reveal" v-model="form.revealToOrganizer" type="checkbox" class="checkbox" />
+        <label for="reveal">
+          Let me see the full assignment map after the draw
+          <span class="hint block">
+            Off by default: even the organizer cannot see who gives to whom. This can be changed
+            only before the draw.
+          </span>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" :disabled="submitting">
+          {{ submitting ? 'Creating…' : 'Create event' }}
+        </button>
+        <RouterLink to="/" class="btn btn-ghost">Cancel</RouterLink>
+      </div>
+    </form>
+  </div>
+</template>

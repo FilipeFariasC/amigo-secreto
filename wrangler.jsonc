@@ -1,0 +1,95 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "amigo-secreto",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": {
+    "enabled": true,
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "secret-santa",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ARCHIVE",
+      "bucket_name": "secret-santa-archive-dev",
+    },
+  ],
+  "vars": {
+    "APP_ENV": "development",
+  },
+  "env": {
+    "staging": {
+      "name": "amigo-secreto-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "secret-santa-staging",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "ARCHIVE",
+          "bucket_name": "secret-santa-archive-staging",
+        },
+      ],
+      "services": [
+        {
+          // Replace with the staging email Worker's script name (resolved from its Worker ID).
+          "binding": "EMAIL",
+          "service": "secret-santa-email-staging",
+        },
+      ],
+      "vars": {
+        "APP_ENV": "staging",
+        "APP_ORIGIN": "https://staging.example.com",
+        "ARCHIVE_ENABLED": "false",
+      },
+    },
+    "production": {
+      "name": "amigo-secreto-production",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "secret-santa-production",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "ARCHIVE",
+          "bucket_name": "secret-santa-archive-production",
+        },
+      ],
+      "services": [
+        {
+          // Replace with the production email Worker's script name (resolved from its Worker ID).
+          "binding": "EMAIL",
+          "service": "secret-santa-email-production",
+        },
+      ],
+      "vars": {
+        "APP_ENV": "production",
+        "APP_ORIGIN": "https://example.com",
+        "ARCHIVE_ENABLED": "true",
+      },
+      "triggers": {
+        "crons": ["17 3 * * *"],
+      },
+    },
+  },
+}

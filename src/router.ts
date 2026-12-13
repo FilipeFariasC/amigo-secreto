@@ -1,0 +1,62 @@
+import { createRouter, createWebHistory } from 'vue-router'
+
+import { bootstrapped, bootstrap, config, currentUser } from './lib/session'
+import { googleLoginUrl } from './lib/api'
+
+const routes = [
+  {
+    path: '/',
+    name: 'dashboard',
+    component: () => import('./views/DashboardView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/login',
+    name: 'login',
+    component: () => import('./views/LoginView.vue'),
+  },
+  {
+    path: '/events/new',
+    name: 'event-create',
+    component: () => import('./views/EventCreateView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/events/:eventId',
+    name: 'event',
+    component: () => import('./views/EventView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/invite/:token',
+    name: 'invite',
+    component: () => import('./views/InviteView.vue'),
+    meta: { requiresAuth: true, authRedirect: true },
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('./views/NotFoundView.vue'),
+  },
+]
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior: () => ({ top: 0 }),
+})
+
+router.beforeEach(async (to) => {
+  if (!bootstrapped.value) await bootstrap()
+
+  if (!to.meta.requiresAuth || currentUser.value) return true
+
+  // Invitation links go straight to Google when possible: the user lands back
+  // on the confirmation screen after authenticating.
+  if (to.meta.authRedirect && config.value?.googleLoginEnabled && !config.value.devLoginEnabled) {
+    window.location.assign(googleLoginUrl(to.fullPath))
+    return false
+  }
+
+  return { name: 'login', query: { returnTo: to.fullPath } }
+})

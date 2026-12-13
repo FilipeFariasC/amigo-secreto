@@ -1,0 +1,122 @@
+import type { ParticipantRole, ParticipantStatus } from '../../shared/types'
+
+export interface ParticipantWithUser {
+  id: string
+  event_id: string
+  user_id: string
+  role: ParticipantRole
+  status: ParticipantStatus
+  joined_at: string
+  removed_at: string | null
+  name: string
+  picture_url: string | null
+  email: string
+}
+
+const SELECT_WITH_USER = `
+  SELECT p.id, p.event_id, p.user_id, p.role, p.status, p.joined_at, p.removed_at,
+         u.name, u.picture_url, u.email
+  FROM participants p
+  JOIN users u ON u.id = p.user_id
+`
+
+export const listAcceptedParticipants = async (
+  db: D1Database,
+  eventId: string,
+): Promise<ParticipantWithUser[]> => {
+  const result = await db
+    .prepare(
+      `${SELECT_WITH_USER}
+       WHERE p.event_id = ? AND p.status = 'accepted'
+       ORDER BY CASE p.role WHEN 'organizer' THEN 0 ELSE 1 END, p.joined_at ASC`,
+    )
+    .bind(eventId)
+    .all<ParticipantWithUser>()
+  return result.results
+}
+
+export const findMembership = async (
+  db: D1Database,
+  eventId: string,
+  userId: string,
+): Promise<ParticipantWithUser | null> =>
+  db
+    .prepare(`${SELECT_WITH_USER} WHERE p.event_id = ? AND p.user_id = ?`)
+    .bind(eventId, userId)
+    .first<ParticipantWithUser>()
+
+export const findParticipant = async (
+  db: D1Database,
+  eventId: string,
+  participantId: string,
+): Promise<ParticipantWithUser | null> =>
+  db
+    .prepare(`${SELECT_WITH_USER} WHERE p.event_id = ? AND p.id = ?`)
+    .bind(eventId, participantId)
+    .first<ParticipantWithUser>()
+
+export const countAcceptedParticipants = async (
+  db: D1Database,
+  eventId: string,
+): Promise<number> => {
+  const row = await db
+    .prepare(
+      "SELECT COUNT(*) AS count FROM participants WHERE event_id = ? AND status = 'accepted'",
+    )
+    .bind(eventId)
+    .first<{ count: number }>()
+  return row?.count ?? 0
+}
+
+/**
+ * Membership changes are conditional on the event still collecting. This
+ * serializes them with the draw claim: once the draw flips the event to
+ * `drawing`, no participant can be added or removed mid-draw.
+ */
+export const insertParticipant = async (
+  db: D1Database,
+  input: { id: string; eventId: string; userId: string; role: ParticipantRole; now: string },
+): Promise<number> => {
+  const result = await db
+    .prepare(
+      `INSERT INTO participants (id, event_id, user_id, role, status, joined_at)
+       SELECT ?, ?, ?, ?, 'accepted', ?
+       WHERE EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')`,
+    )
+    .bind(input.id, input.eventId, input.userId, input.role, input.now, input.eventId)
+    .run()
+  return result.meta?.changes ?? 0
+}
+
+export const removeParticipant = async (
+  db: D1Database,
+  eventId: string,
+  participantId: string,
+  now: string,
+): Promise<number> => {
+  const result = await db
+    .prepare(
+      `UPDATE participants SET status = 'removed', removed_at = ?
+       WHERE id = ? AND event_id = ? AND status = 'accepted' AND role = 'participant'
+         AND EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')`,
+    )
+    .bind(now, participantId, eventId, eventId)
+    .run()
+  return result.meta?.changes ?? 0
+}
+
+export const reactivateParticipant = async (
+  db: D1Database,
+  eventId: string,
+  participantId: string,
+): Promise<number> => {
+  const result = await db
+    .prepare(
+      `UPDATE participants SET status = 'accepted', removed_at = NULL
+       WHERE id = ? AND event_id = ? AND status = 'removed'
+         AND EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')`,
+    )
+    .bind(participantId, eventId, eventId)
+    .run()
+  return result.meta?.changes ?? 0
+}

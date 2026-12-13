@@ -1,0 +1,17 @@
+# Copy to `.dev.vars` for local development. Never commit `.dev.vars`.
+# Wrangler reads this file when you run `wrangler dev`.
+
+APP_ENV=development
+APP_ORIGIN=http://localhost:8787
+EXTRA_ALLOWED_ORIGINS=http://localhost:5173
+ALLOW_DEV_LOGIN=true
+SESSION_TTL_DAYS=30
+
+# Google OAuth client (optional locally; the dev login works without it).
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# R2 SSE-C key: 64 hexadecimal characters (32 bytes).
+# Generate with: openssl rand -hex 32
+ARCHIVE_SSEC_KEY=
+ARCHIVE_ENABLED=false

@@ -1,0 +1,142 @@
+export type EventStatus = 'collecting' | 'drawing' | 'drawn' | 'archived'
+export type ParticipantRole = 'organizer' | 'participant'
+export type ParticipantStatus = 'accepted' | 'removed'
+export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired'
+export type EmailDeliveryStatus = 'not_requested' | 'sent' | 'failed'
+
+export interface PublicUser {
+  id: string
+  name: string
+  email: string
+  pictureUrl: string | null
+}
+
+export interface AppConfig {
+  environment: string
+  devLoginEnabled: boolean
+  googleLoginEnabled: boolean
+  minParticipants: number
+  maxParticipants: number
+}
+
+export interface EventSummary {
+  id: string
+  title: string
+  startsAt: string
+  timezone: string
+  status: EventStatus
+  role: ParticipantRole
+}
+
+export interface EventParticipant {
+  id: string
+  userId: string
+  name: string
+  pictureUrl: string | null
+  role: ParticipantRole
+  joinedAt: string
+}
+
+export interface EventInvitation {
+  id: string
+  email: string | null
+  createdAt: string
+  expiresAt: string
+  status: InvitationStatus
+  emailDelivery: EmailDeliveryStatus
+}
+
+export interface DrawSummary {
+  drawnAt: string
+  participantCount: number
+}
+
+export interface AssignmentView {
+  giverName: string
+  giverPictureUrl: string | null
+  receiverName: string
+  receiverPictureUrl: string | null
+}
+
+export interface DrawReadiness {
+  acceptedCount: number
+  minParticipants: number
+  deadlinePassed: boolean
+  blockedReason: DrawBlockedReason | null
+}
+
+export type DrawBlockedReason =
+  'deadline_not_reached' | 'not_enough_participants' | 'already_drawn' | 'event_not_collecting'
+
+export interface EventDetail {
+  id: string
+  title: string
+  description: string | null
+  location: string
+  timezone: string
+  startsAt: string
+  deadline: string
+  status: EventStatus
+  revealToOrganizer: boolean
+  role: ParticipantRole
+  organizer: { name: string; pictureUrl: string | null }
+  participants: EventParticipant[]
+  invitations: EventInvitation[] | null
+  draw: DrawSummary | null
+  myAssignment: { receiverName: string; receiverPictureUrl: string | null } | null
+  assignments: AssignmentView[] | null
+  permissions: {
+    canInvite: boolean
+    canDraw: boolean
+    canRemoveParticipants: boolean
+    canChangeSettings: boolean
+    canRevealAssignments: boolean
+  }
+  drawReadiness: DrawReadiness
+  now: string
+}
+
+export interface EventListResponse {
+  events: EventSummary[]
+}
+
+export interface EventResponse {
+  event: EventDetail
+}
+
+export interface CreateInvitationResponse {
+  invitation: EventInvitation
+  token: string
+  url: string
+  emailDelivery: EmailDeliveryStatus
+}
+
+export interface InvitationsResponse {
+  invitations: EventInvitation[]
+}
+
+export interface InvitationPreview {
+  status: 'open' | 'already_participant' | 'removed' | 'expired' | 'revoked' | 'consumed' | 'closed'
+  eventId: string
+  eventTitle: string
+  organizerName: string
+  startsAt: string
+  timezone: string
+  deadline: string
+  eventStatus: EventStatus
+}
+
+export interface AcceptInvitationResponse {
+  eventId: string
+  participantId: string
+  alreadyParticipant: boolean
+}
+
+export interface ApiProblem {
+  type: string
+  title: string
+  status: number
+  detail: string
+  code: string
+  fields?: Record<string, string>
+}
