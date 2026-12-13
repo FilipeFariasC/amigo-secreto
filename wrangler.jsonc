@@ -50,7 +50,7 @@
         {
           // Replace with the staging email Worker's script name (resolved from its Worker ID).
           "binding": "EMAIL",
-          "service": "amigo-secreto-email-staging",
+          "service": "fmail-staging",
         },
       ],
       "vars": {
@@ -79,7 +79,7 @@
         {
           // Replace with the production email Worker's script name (resolved from its Worker ID).
           "binding": "EMAIL",
-          "service": "amigo-secreto-email-production",
+          "service": "fmail-production",
         },
       ],
       "vars": {
