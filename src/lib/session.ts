@@ -16,7 +16,8 @@ export const bootstrap = async (): Promise<void> => {
     config.value = await api.config()
   } catch {
     config.value = null
-    bootstrapError.value = 'The application could not reach its API. Refresh to try again.'
+    bootstrapError.value =
+      'Não foi possível conectar a aplicação à API. Atualize a página para tentar novamente.'
     bootstrapped.value = true
     return
   }

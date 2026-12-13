@@ -1,4 +1,4 @@
--- Secret Santa schema.
+-- Amigo Secreto schema.
 -- Timestamps are ISO-8601 UTC strings. Display conversion happens in the browser.
 -- Personal data is intentionally minimal: Google subject, display name, email, photo URL.
 

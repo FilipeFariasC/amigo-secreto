@@ -11,7 +11,7 @@
 | OAuth state/nonce/PKCE                            | D1 `oauth_states`     | Login integrity                  | 10 minutes                                      |
 | Event title, location, notes, UTC times, timezone | D1 `events`           | Run the exchange                 | Live 90 days after event start, archive 90 more |
 | Invitation email (optional)                       | D1 `invitations`      | Organizer record                 | With event; tokens are hashed                   |
-| Assignment relationships                          | D1 `assignments`      | Secret Santa result              | With event                                      |
+| Assignment relationships                          | D1 `assignments`      | Amigo Secreto result             | With event                                      |
 | Encrypted event snapshot                          | R2 `events/<id>.json` | Historical record after hiding   | 90 days, then deleted                           |
 
 No analytics, advertising pixels, tracking cookies, or third-party scripts are
@@ -20,7 +20,7 @@ used. The session cookie is the only cookie.
 ## Purposes and basis
 
 - **Account and session:** operate the service you asked to use.
-- **Event and assignment data:** produce and deliver the Secret Santa result.
+- **Event and assignment data:** produce and deliver the Amigo Secreto result.
 - **Optional invitation email:** requested by the organizer when they enter an
   address.
 

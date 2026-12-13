@@ -19,6 +19,9 @@ export interface EmailTransport {
  *   POST https://email.internal/v1/send
  *   { idempotencyKey, template, to, data: { eventTitle, organizerName, inviteUrl, deadline } }
  * A 2xx response means the provider accepted the message.
+ * The template ID is an external Worker contract: keep `secret-santa-invitation`
+ * until fmail-staging and fmail-production accept a renamed ID. The external
+ * Worker owns HTML escaping of the interpolated values.
  */
 export const createEmailTransport = (env: Env): EmailTransport | null => {
   const binding = env.EMAIL

@@ -2,16 +2,16 @@
 
 ## Environments
 
-| Setting           | Local (`wrangler dev`)  | Staging                        | Production                        |
-| ----------------- | ----------------------- | ------------------------------ | --------------------------------- |
-| Worker            | `amigo-secreto`         | `amigo-secreto-staging`        | `amigo-secreto-production`        |
-| D1                | local SQLite state      | `secret-santa-staging`         | `secret-santa-production`         |
-| R2                | local bucket            | `secret-santa-archive-staging` | `secret-santa-archive-production` |
-| Email             | no binding (link only)  | staging email Worker           | production email Worker           |
-| `APP_ORIGIN`      | `http://localhost:8787` | staging URL                    | production URL                    |
-| `ARCHIVE_ENABLED` | `false`                 | `false`                        | `true`                            |
-| Cron              | none                    | none                           | daily 03:17 UTC                   |
-| Google client     | optional                | separate client                | separate client                   |
+| Setting           | Local (`wrangler dev`)  | Staging                         | Production                         |
+| ----------------- | ----------------------- | ------------------------------- | ---------------------------------- |
+| Worker            | `amigo-secreto`         | `amigo-secreto-staging`         | `amigo-secreto-production`         |
+| D1                | local SQLite state      | `amigo-secreto-staging`         | `amigo-secreto-production`         |
+| R2                | local bucket            | `amigo-secreto-archive-staging` | `amigo-secreto-archive-production` |
+| Email             | no binding (link only)  | staging email Worker            | production email Worker            |
+| `APP_ORIGIN`      | `http://localhost:8787` | staging URL                     | production URL                     |
+| `ARCHIVE_ENABLED` | `false`                 | `false`                         | `true`                             |
+| Cron              | none                    | none                            | daily 03:17 UTC                    |
+| Google client     | optional                | separate client                 | separate client                    |
 
 Never share D1 databases, R2 buckets, Google clients, SSE-C keys, or email
 credentials between environments.
@@ -19,10 +19,10 @@ credentials between environments.
 ## 1. Cloudflare resources
 
 ```bash
-npx wrangler d1 create secret-santa-staging
-npx wrangler d1 create secret-santa-production
-npx wrangler r2 bucket create secret-santa-archive-staging
-npx wrangler r2 bucket create secret-santa-archive-production
+npx wrangler d1 create amigo-secreto-staging
+npx wrangler d1 create amigo-secreto-production
+npx wrangler r2 bucket create amigo-secreto-archive-staging
+npx wrangler r2 bucket create amigo-secreto-archive-production
 ```
 
 Copy each `database_id` into `wrangler.jsonc` under the matching environment.
@@ -152,6 +152,11 @@ Content-Type: application/json
 - `idempotencyKey` is stable per invitation; the email Worker must deduplicate
   on it.
 - The app never receives provider credentials.
+- The template ID remains `secret-santa-invitation` until fmail-staging and
+  fmail-production accept a renamed ID.
+- The external email Worker is the HTML rendering boundary. It must enable
+  output escaping and use context-appropriate encoding for `href` and address
+  fields; this app sends the values verbatim.
 
 ## 8. Retention job
 
@@ -185,7 +190,7 @@ The R2 archive is a retention artifact, not a live backup. Take periodic
 logical backups before risky migrations:
 
 ```bash
-npx wrangler d1 export secret-santa-production --remote --output backup.sql
+npx wrangler d1 export amigo-secreto-production --remote --output backup.sql
 ```
 
 Store backups encrypted and outside the application account.

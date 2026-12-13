@@ -51,7 +51,7 @@ const request = async <T>(method: string, path: string, body?: unknown): Promise
     const error = new ApiError(
       response.status,
       problem?.code ?? 'request_failed',
-      problem?.detail ?? 'The request could not be completed.',
+      problem?.detail ?? 'Não foi possível concluir a solicitação.',
       problem?.fields,
     )
     if (response.status === 401) unauthorizedHandler?.()

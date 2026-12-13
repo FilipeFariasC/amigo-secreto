@@ -1,145 +1,114 @@
-# Secret Santa
+# Amigo Secreto
 
-A small, private Secret Santa organizer. Create an event, invite your group with
-single-use links, wait for the deadline, then draw names exactly once. Every
-participant sees only their own recipient — unless the organizer explicitly
-opted in to seeing the full map before the draw.
+[English](README.en.md)
 
-Built with Vue 3, TypeScript, Cloudflare Workers (static assets + API), D1, R2
-(SSE-C), Google OIDC, and an existing per-environment email Worker reached
-through a service binding.
+O **Amigo Secreto** é um organizador privado de sorteio de presentes no estilo Secret Santa. Crie um evento, convide o grupo com links de uso único, defina o prazo para aceitar e sortee os nomes somente quando o organizador decidir. Cada participante vê apenas o próprio amigo secreto — por padrão, nem o organizador vê o mapa completo.
 
-## Features
+A interface está em português brasileiro. A documentação técnica em `docs/` está em inglês.
 
-- Google sign-in (OIDC Authorization Code + PKCE) with server-side sessions.
-- Multiple events per organizer.
-- Unique, hashed, single-use invitation links. Authentication is required before
-  the link can be used; unauthenticated visitors are redirected to Google and
-  returned to the confirmation screen.
-- Invitation deadline per event. Names can only be drawn after it passes.
-- Minimum of three accepted participants; organizer can remove participants
-  before the draw.
-- Draw is atomic and idempotent: one-to-one assignments, no self-assignment,
-  single cycle (Sattolo). It cannot run twice.
-- Assignments are private by default. The organizer reveal map is opt-in at
-  event creation/settings and locked once the draw happens.
-- Organizer enters local date/time with an IANA timezone; the server stores UTC
-  and every viewer sees it converted to their own browser timezone.
-- Optional invitation email through the environment's email Worker; the link is
-  still returned to the organizer when email delivery fails.
-- 90 days after the event starts, data leaves the live app and is archived in R2
-  with SSE-C (AES-256). After another 90 days the archive object and live rows
-  are deleted.
+## Recursos
+
+- Login com Google (OIDC Authorization Code + PKCE) e sessões no servidor.
+- Vários eventos por organizador.
+- Links de convite únicos, com hash no banco e uso único. É necessário entrar com o Google antes de usar o link; visitas não autenticadas são redirecionadas para o login e voltam à confirmação.
+- Prazo de aceitação por evento. O sorteio só acontece depois do prazo.
+- Mínimo de três participantes; o organizador pode remover participantes antes do sorteio.
+- Sorteio atômico e idempotente: atribuições um a um, sem tirar a si mesmo, com um único ciclo. Não é possível sortear duas vezes.
+- Atribuições privadas. O mapa para o organizador é opcional, definido antes do sorteio e bloqueado depois dele.
+- O organizador informa data/hora local e um fuso IANA; o servidor converte para UTC e cada participante vê no próprio fuso.
+- E-mail de convite opcional via Worker de e-mail por ambiente; se falhar, o link ainda é entregue ao organizador.
+- 90 dias após o evento, os dados saem da visão do app e são arquivados no R2 com SSE-C (AES-256). Após mais 90 dias, o objeto e os registros são excluídos.
 
 ## Stack
 
-| Layer    | Choice                                                                   |
-| -------- | ------------------------------------------------------------------------ |
-| Frontend | Vue 3 + TypeScript + Vite (`src/`)                                       |
-| API      | Cloudflare Worker with static assets (`worker/`)                         |
-| Database | Cloudflare D1 (`migrations/`)                                            |
-| Archive  | Cloudflare R2 with SSE-C AES-256                                         |
-| Auth     | Google OIDC, opaque session cookie hashed in D1                          |
-| Email    | Service binding to the existing staging/production email Worker          |
-| Tests    | Vitest: pure unit tests + Worker integration tests (D1, R2, real Worker) |
+| Camada   | Escolha                                                  |
+| -------- | -------------------------------------------------------- |
+| Frontend | Vue 3 + TypeScript + Vite (`src/`)                       |
+| API      | Cloudflare Worker com assets estáticos (`worker/`)       |
+| Banco    | Cloudflare D1 (`migrations/`)                            |
+| Arquivo  | Cloudflare R2 com SSE-C AES-256                          |
+| Auth     | Google OIDC, cookie de sessão opaco com hash no D1       |
+| E-mail   | Service binding para o Worker de e-mail de cada ambiente |
+| Testes   | Vitest: testes puros + integração no runtime Workers     |
 
-## Local development
+## Desenvolvimento local
 
-Prerequisites: Node.js >= 22.19 (Wrangler requirement), npm, no cloud account
-needed for the default flow.
+Pré-requisitos: Node.js >= 22.19 (exigido pelo Wrangler) e npm.
 
 ```bash
 npm ci
-cp .dev.vars.example .dev.vars   # already present in a checked-out workspace
+cp .dev.vars.example .dev.vars
 npm run db:migrate:local
 npm run build
 npm run dev:worker               # http://localhost:8787 (SPA + API)
 ```
 
-For HMR on the frontend, run two terminals:
+Para HMR no frontend, use dois terminais:
 
 ```bash
-npm run dev:worker   # API on :8787
-npm run dev          # Vite on :5173, /api proxied to :8787
+npm run dev:worker   # API na porta 8787
+npm run dev          # Vite na porta 5173, /api proxyado para 8787
 ```
 
-Development sign-in is enabled by `ALLOW_DEV_LOGIN=true` outside production.
-The login page shows a test-user form; no Google credentials are required.
+O login de desenvolvimento fica habilitado com `ALLOW_DEV_LOGIN=true` fora de produção. A página de login mostra um formulário de usuário de teste; credenciais do Google não são necessárias.
 
-### Real Google login locally (optional)
+### Login real com Google (opcional)
 
-1. Create a Google OAuth client (Web application).
-2. Add `http://localhost:8787/api/auth/google/callback` as an authorized
-   redirect URI.
-3. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.dev.vars`.
-4. Keep `APP_ORIGIN=http://localhost:8787` so the callback origin matches.
+1. Crie um cliente OAuth (aplicação Web).
+2. Cadastre `http://localhost:8787/api/auth/google/callback` como URI de redirecionamento autorizada.
+3. Coloque `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` em `.dev.vars`.
+4. Mantenha `APP_ORIGIN=http://localhost:8787` para que a origem do callback coincida.
 
-## Scripts
+## Comandos
 
-| Command                                        | Purpose                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| `npm run dev`                                  | Vite dev server (:5173)                                      |
-| `npm run dev:worker`                           | Wrangler local runtime (:8787) with assets + API             |
-| `npm run build`                                | Build the SPA into `dist/`                                   |
-| `npm run typecheck`                            | vue-tsc (app) + tsc (worker, tests)                          |
-| `npm run lint`                                 | ESLint                                                       |
-| `npm run format` / `format:check`              | Prettier                                                     |
-| `npm run test:unit`                            | Pure domain tests (draw, timezones, tokens, rules, security) |
-| `npm run test:worker`                          | Integration tests in the Workers runtime with local D1/R2    |
-| `npm run check`                                | format check + lint + typecheck + all tests + build          |
-| `npm run db:migrate:local`                     | Apply D1 migrations to the local database                    |
-| `npm run deploy:staging` / `deploy:production` | Build and deploy (placeholders below must be filled)         |
+| Comando                                        | Finalidade                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------- |
+| `npm run dev`                                  | Servidor Vite (:5173)                                         |
+| `npm run dev:worker`                           | Wrangler local (:8787) com SPA + API                          |
+| `npm run build`                                | Gera o SPA em `dist/`                                         |
+| `npm run typecheck`                            | vue-tsc + tsc (app, worker, testes)                           |
+| `npm run lint`                                 | ESLint                                                        |
+| `npm run format` / `format:check`              | Prettier                                                      |
+| `npm run test:unit`                            | Testes de domínio (sorteio, fusos, tokens, regras, segurança) |
+| `npm run test:worker`                          | Testes de integração com D1/R2 locais                         |
+| `npm run check`                                | Formatação + lint + tipos + testes + build                    |
+| `npm run db:migrate:local`                     | Aplica migrações no D1 local                                  |
+| `npm run deploy:staging` / `deploy:production` | Build + deploy (substitua os placeholders)                    |
 
-All tests run offline. The Google flow is exercised through the dev login; the
-Google token verification path itself is unit-shaped but not covered by an
-automated integration test (see limitations).
+Todos os testes rodam offline. O fluxo real do Google é verificado em staging.
 
-## API surface
+## API
 
-The SPA talks to a same-origin JSON API. Sessions are `HttpOnly`
-`SameSite=Lax` cookies; mutations require a trusted `Origin` and
-`Content-Type: application/json` (CSRF defence). Full contract:
-[docs/api.md](docs/api.md).
+O SPA usa uma API JSON na mesma origem. A sessão é um cookie `HttpOnly` `SameSite=Lax`; mutações exigem `Origin` confiável e `Content-Type: application/json`. Contrato completo: [docs/api.md](docs/api.md).
 
-## Deployment summary
+As mensagens de erro da API permanecem em inglês; a interface traduz apenas o texto do cliente.
 
-1. Create D1 databases and R2 buckets for staging and production.
-2. Replace the all-zero D1 IDs and bucket names in `wrangler.jsonc`, plus the
-   email Worker service names (service bindings require the Worker script name,
-   not the numeric Worker ID).
-3. Set `APP_ORIGIN` per environment and register the exact Google redirect URI.
-4. Store secrets with `wrangler secret put`:
-   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ARCHIVE_SSEC_KEY` (64 hex chars).
-5. Apply migrations, deploy the email Worker contract compatibility, deploy the
-   app, and smoke-test with non-production data.
+## Implantação
 
-Detailed runbook, rollback, email contract, retention and cost notes:
-[docs/operations.md](docs/operations.md).
+1. Crie os bancos D1 e buckets R2 de staging e produção.
+2. Substitua os IDs e nomes em `wrangler.jsonc`, incluindo os nomes dos Workers de e-mail.
+3. Defina `APP_ORIGIN` por ambiente e cadastre a URI exata de redirecionamento do Google.
+4. Armazene segredos com `wrangler secret put`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ARCHIVE_SSEC_KEY` (64 caracteres hexadecimais).
+5. Aplique as migrações, implante e faça um smoke test.
 
-## Documentation
+Detalhes: [docs/operations.md](docs/operations.md).
 
-- [Architecture and invariants](docs/architecture.md)
-- [HTTP API](docs/api.md)
-- [Operations and deployment](docs/operations.md)
-- [Privacy and retention](docs/privacy.md)
-- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) ·
-  [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) ·
-  [invitations and draw](docs/adr/0003-invitations-and-draw.md) ·
-  [archive with SSE-C](docs/adr/0004-retention-sse-c.md)
+## Documentação
 
-## Known limitations
+- [Arquitetura e invariantes](docs/architecture.md)
+- [API HTTP](docs/api.md)
+- [Operações e implantação](docs/operations.md)
+- [Privacidade e retenção](docs/privacy.md)
+- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md)
 
-- The Google OIDC exchange is not covered by an automated test (offline tests use
-  the dev login). Verify it in staging before production.
-- The email Worker contract is defined on this side; confirm the existing
-  Workers accept `POST https://email.internal/v1/send`.
-- Local R2/Miniflare validates SSE-C usage but is not a substitute for verifying
-  the real bucket policy and key handling in staging.
-- No Playwright/browser E2E suite is configured; integration tests drive the real
-  Worker over HTTP.
-- Edge rate limiting/WAF rules are a deployment control, not implemented in the
-  Worker.
-- Self-service data export/erasure is not implemented; requests are handled
-  operationally. See [privacy](docs/privacy.md).
-- `wrangler.jsonc` ships with placeholder resource IDs; deployment fails until
-  they are replaced.
+## Limitações conhecidas
+
+- O fluxo real de OIDC do Google não tem teste automatizado offline.
+- O contrato do Worker de e-mail precisa ser conferido com os Workers existentes.
+- Regras de WAF/rate limiting são configuradas na Cloudflare, não no Worker.
+- Não há suíte E2E com navegador configurada.
+- A exportação/exclusão de dados pelo usuário é feita operacionalmente. Veja [docs/privacy.md](docs/privacy.md).
+
+## Licença
+
+Mozilla Public License 2.0. Veja [LICENSE](LICENSE).

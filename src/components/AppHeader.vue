@@ -15,20 +15,18 @@ const handleLogout = async (): Promise<void> => {
 <template>
   <header class="app-header">
     <div class="container app-header-inner">
-      <RouterLink to="/" class="brand" aria-label="Secret Santa home">
+      <RouterLink to="/" class="brand" aria-label="Início do Amigo Secreto">
         <span class="brand-mark" aria-hidden="true">🎁</span>
-        <span class="brand-name">Secret Santa</span>
+        <span class="brand-name">Amigo Secreto</span>
       </RouterLink>
 
-      <nav v-if="currentUser" class="header-nav" aria-label="Account">
-        <RouterLink to="/events/new" class="btn btn-ghost btn-small">New event</RouterLink>
+      <nav v-if="currentUser" class="header-nav" aria-label="Conta">
+        <RouterLink to="/events/new" class="btn btn-ghost btn-small">Novo evento</RouterLink>
         <span class="header-user">
           <UserAvatar :name="currentUser.name" :picture-url="currentUser.pictureUrl" size="small" />
           <span class="header-user-name">{{ currentUser.name }}</span>
         </span>
-        <button type="button" class="btn btn-ghost btn-small" @click="handleLogout">
-          Sign out
-        </button>
+        <button type="button" class="btn btn-ghost btn-small" @click="handleLogout">Sair</button>
       </nav>
     </div>
   </header>

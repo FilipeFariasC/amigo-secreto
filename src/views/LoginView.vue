@@ -11,14 +11,14 @@ const router = useRouter()
 const returnTo = localReturnTo(route.query.returnTo)
 const googleHref = googleLoginUrl(returnTo)
 
-const devEmail = ref('organizer@example.com')
-const devName = ref('Test Organizer')
+const devEmail = ref('organizador@example.com')
+const devName = ref('Organizador de teste')
 const busy = ref(false)
 const error = ref<string | null>(null)
 
 const errorMessage = (): string | null => {
-  if (route.query.error === 'google_denied') return 'Google sign-in was cancelled.'
-  if (route.query.error) return 'Sign-in failed. Please try again.'
+  if (route.query.error === 'google_denied') return 'O login com Google foi cancelado.'
+  if (route.query.error) return 'Falha ao entrar. Tente novamente.'
   return null
 }
 
@@ -31,7 +31,7 @@ const signInWithDevUser = async (): Promise<void> => {
     await refreshMe()
     await router.push(returnTo)
   } catch (problem) {
-    error.value = problem instanceof ApiError ? problem.message : 'Sign-in failed.'
+    error.value = problem instanceof ApiError ? problem.message : 'Falha ao entrar.'
   } finally {
     busy.value = false
   }
@@ -48,49 +48,49 @@ onMounted(() => {
     <div class="auth-card card">
       <div class="auth-brand">
         <span class="auth-mark" aria-hidden="true">🎅</span>
-        <h1>Secret Santa</h1>
+        <h1>Amigo Secreto</h1>
       </div>
       <p class="muted">
-        Organize your group's gift exchange without spoiling the surprise. Sign in with Google to
-        continue.
+        Organize o sorteio de presentes do seu grupo sem revelar a surpresa. Entre com o Google para
+        continuar.
       </p>
 
       <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
 
       <a v-if="config?.googleLoginEnabled" :href="googleHref" class="btn btn-primary btn-block">
-        Continue with Google
+        Continuar com Google
       </a>
       <p v-else-if="!config?.devLoginEnabled" class="alert alert-warning" role="alert">
-        Sign-in is not configured for this environment. Contact the operator.
+        O login não está configurado neste ambiente. Contate o operador.
       </p>
       <p v-else class="hint">
-        Google sign-in is not configured locally. Use the development sign-in below.
+        O login com Google não está configurado localmente. Use o login de desenvolvimento abaixo.
       </p>
       <p class="hint center">
-        Your Google name and profile photo are shown to the group. Email is only visible to the
-        organizer's invitation records.
+        Seu nome e sua foto do Google são exibidos ao grupo. O e-mail só aparece nos registros de
+        convite do organizador.
       </p>
 
       <template v-if="config?.devLoginEnabled">
         <hr />
-        <p class="eyebrow">Local development</p>
+        <p class="eyebrow">Desenvolvimento local</p>
         <form class="form" @submit.prevent="signInWithDevUser">
           <div class="field">
-            <label for="dev-email">Email</label>
+            <label for="dev-email">E-mail</label>
             <input id="dev-email" v-model="devEmail" type="email" autocomplete="off" required />
           </div>
           <div class="field">
-            <label for="dev-name">Display name</label>
+            <label for="dev-name">Nome de exibição</label>
             <input id="dev-name" v-model="devName" type="text" autocomplete="off" required />
           </div>
           <button type="submit" class="btn btn-secondary btn-block" :disabled="busy">
-            {{ busy ? 'Signing in…' : 'Sign in as a test user' }}
+            {{ busy ? 'Entrando…' : 'Entrar como usuário de teste' }}
           </button>
         </form>
       </template>
 
       <p class="hint center">
-        <RouterLink to="/">Back to home</RouterLink>
+        <RouterLink to="/">Voltar ao início</RouterLink>
       </p>
     </div>
   </div>

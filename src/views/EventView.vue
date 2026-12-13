@@ -25,38 +25,39 @@ const actionNotice = ref<string | null>(null)
 const busy = ref(false)
 const inviteEmail = ref('')
 const lastInvite = ref<CreateInvitationResponse | null>(null)
-const copyLabel = ref('Copy link')
+const copyLabel = ref('Copiar link')
 const confirmDraw = ref(false)
 
 const statusLabels: Record<EventDetail['status'], string> = {
-  collecting: 'Collecting participants',
-  drawing: 'Drawing names',
-  drawn: 'Names drawn',
-  archived: 'Archived',
+  collecting: 'Recebendo participantes',
+  drawing: 'Sorteando nomes',
+  drawn: 'Sorteio concluído',
+  archived: 'Arquivado',
 }
 
 const invitationLabels: Record<EventInvitation['status'], string> = {
-  pending: 'Pending',
-  accepted: 'Accepted',
-  revoked: 'Revoked',
-  expired: 'Expired',
+  pending: 'Pendente',
+  accepted: 'Aceito',
+  revoked: 'Revogado',
+  expired: 'Expirado',
 }
 
 const emailLabels: Record<EventInvitation['emailDelivery'], string> = {
-  not_requested: 'Link only',
-  sent: 'Emailed',
-  failed: 'Email failed',
+  not_requested: 'Só link',
+  sent: 'E-mail enviado',
+  failed: 'Falha no e-mail',
 }
 
 const blockerLabels: Record<NonNullable<EventDetail['drawReadiness']['blockedReason']>, string> = {
-  deadline_not_reached: 'The invitation deadline has not passed yet.',
-  not_enough_participants: 'At least three accepted participants are needed.',
-  already_drawn: 'Names were already drawn.',
-  event_not_collecting: 'The event is no longer collecting participants.',
+  deadline_not_reached: 'Aguarde o prazo antes de sortear os nomes.',
+  not_enough_participants: 'São necessários pelo menos três participantes confirmados.',
+  already_drawn: 'Os nomes já foram sorteados.',
+  event_not_collecting:
+    'O sorteio só pode ser feito enquanto o evento estiver recebendo participantes.',
 }
 
 const messageFor = (problem: unknown): string =>
-  problem instanceof ApiError ? problem.message : 'Something went wrong. Please try again.'
+  problem instanceof ApiError ? problem.message : 'Algo deu errado. Tente novamente.'
 
 const load = async (): Promise<void> => {
   try {
@@ -92,8 +93,8 @@ const createInvitation = async (): Promise<void> => {
     inviteEmail.value = ''
     actionNotice.value =
       response.emailDelivery === 'sent'
-        ? 'Invitation created and emailed.'
-        : 'Invitation created. Copy the link and share it directly.'
+        ? 'Convite criado e enviado por e-mail.'
+        : 'Convite criado. Copie o link e compartilhe diretamente.'
     await load()
   } catch (problem) {
     actionError.value = messageFor(problem)
@@ -106,20 +107,18 @@ const copyInvite = async (): Promise<void> => {
   if (!lastInvite.value) return
   try {
     await navigator.clipboard.writeText(lastInvite.value.url)
-    copyLabel.value = 'Copied!'
+    copyLabel.value = 'Copiado!'
     setTimeout(() => {
-      copyLabel.value = 'Copy link'
+      copyLabel.value = 'Copiar link'
     }, 2000)
   } catch {
-    copyLabel.value = 'Select and copy'
+    copyLabel.value = 'Selecione e copie'
   }
 }
 
 const revokeInvitation = async (invitation: EventInvitation): Promise<void> => {
   if (!event.value) return
-  if (
-    !window.confirm('Revoke this invitation link? The recipient will no longer be able to use it.')
-  ) {
+  if (!window.confirm('Revogar este link de convite? O destinatário não poderá mais usá-lo.')) {
     return
   }
 
@@ -137,7 +136,7 @@ const revokeInvitation = async (invitation: EventInvitation): Promise<void> => {
 
 const removeParticipant = async (participant: EventParticipant): Promise<void> => {
   if (!event.value) return
-  if (!window.confirm(`Remove ${participant.name} from this event?`)) return
+  if (!window.confirm(`Remover ${participant.name} deste evento?`)) return
 
   resetMessages()
   busy.value = true
@@ -163,7 +162,8 @@ const drawNames = async (): Promise<void> => {
   try {
     await api.drawNames(event.value.id)
     confirmDraw.value = false
-    actionNotice.value = 'Names drawn. Each participant now sees only their own assignment.'
+    actionNotice.value =
+      'Nomes sorteados. Cada participante agora vê apenas o próprio amigo secreto.'
     await load()
   } catch (problem) {
     actionError.value = messageFor(problem)
@@ -190,15 +190,15 @@ const changeReveal = async (next: boolean): Promise<void> => {
 
 <template>
   <div class="container page">
-    <RouterLink to="/" class="back-link">← All events</RouterLink>
+    <RouterLink to="/" class="back-link">← Todos os eventos</RouterLink>
 
-    <p v-if="loading" class="muted" role="status">Loading event…</p>
+    <p v-if="loading" class="muted" role="status">Carregando evento…</p>
 
     <div v-else-if="loadError" class="card empty-state">
       <span class="empty-icon" aria-hidden="true">📭</span>
-      <h1>Event unavailable</h1>
+      <h1>Evento indisponível</h1>
       <p class="muted">{{ loadError }}</p>
-      <RouterLink to="/" class="btn btn-primary">Back to your events</RouterLink>
+      <RouterLink to="/" class="btn btn-primary">Voltar aos seus eventos</RouterLink>
     </div>
 
     <template v-else-if="event">
@@ -208,7 +208,9 @@ const changeReveal = async (next: boolean): Promise<void> => {
             <span class="badge" :class="`badge-${event.status}`">{{
               statusLabels[event.status]
             }}</span>
-            <span class="badge badge-quiet">{{ isOrganizer ? 'Organizer' : 'Participant' }}</span>
+            <span class="badge badge-quiet">{{
+              isOrganizer ? 'Organizador' : 'Participante'
+            }}</span>
           </div>
           <h1>{{ event.title }}</h1>
           <p class="event-organizer">
@@ -217,7 +219,7 @@ const changeReveal = async (next: boolean): Promise<void> => {
               :picture-url="event.organizer.pictureUrl"
               size="small"
             />
-            <span>Organized by {{ event.organizer.name }}</span>
+            <span>Organizado por {{ event.organizer.name }}</span>
           </p>
         </div>
       </header>
@@ -228,32 +230,32 @@ const changeReveal = async (next: boolean): Promise<void> => {
       <div class="event-layout">
         <div class="event-main">
           <section class="card" aria-labelledby="details-heading">
-            <h2 id="details-heading">Event details</h2>
+            <h2 id="details-heading">Detalhes do evento</h2>
             <dl class="detail-list">
               <div>
-                <dt>When</dt>
+                <dt>Quando</dt>
                 <dd>
                   {{ formatDateTimeWithZone(event.startsAt, event.timezone) }}
                   <span v-if="!sameTimezone" class="muted block small">
-                    Your time: {{ formatDateTimeWithZone(event.startsAt, viewerZone) }}
+                    Seu horário: {{ formatDateTimeWithZone(event.startsAt, viewerZone) }}
                   </span>
                 </dd>
               </div>
               <div>
-                <dt>Invitation deadline</dt>
+                <dt>Prazo para aceitar convites</dt>
                 <dd>
                   {{ formatDateTimeWithZone(event.deadline, event.timezone) }}
                   <span v-if="!sameTimezone" class="muted block small">
-                    Your time: {{ formatDateTimeWithZone(event.deadline, viewerZone) }}
+                    Seu horário: {{ formatDateTimeWithZone(event.deadline, viewerZone) }}
                   </span>
                 </dd>
               </div>
               <div>
-                <dt>Location</dt>
+                <dt>Local</dt>
                 <dd>{{ event.location }}</dd>
               </div>
               <div v-if="event.description">
-                <dt>Notes</dt>
+                <dt>Observações</dt>
                 <dd class="preserve-lines">{{ event.description }}</dd>
               </div>
             </dl>
@@ -261,9 +263,9 @@ const changeReveal = async (next: boolean): Promise<void> => {
 
           <section class="card" aria-labelledby="participants-heading">
             <div class="section-heading">
-              <h2 id="participants-heading">Participants</h2>
+              <h2 id="participants-heading">Participantes</h2>
               <span class="badge badge-quiet">
-                {{ event.participants.length }} accepted · min
+                {{ event.participants.length }} confirmados · mín.
                 {{ event.drawReadiness.minParticipants }}
               </span>
             </div>
@@ -274,7 +276,7 @@ const changeReveal = async (next: boolean): Promise<void> => {
                 <span class="participant-name">
                   {{ participant.name }}
                   <span v-if="participant.role === 'organizer'" class="badge badge-quiet"
-                    >Organizer</span
+                    >Organizador</span
                   >
                 </span>
                 <button
@@ -288,36 +290,36 @@ const changeReveal = async (next: boolean): Promise<void> => {
                   :disabled="busy"
                   @click="removeParticipant(participant)"
                 >
-                  Remove
+                  Remover
                 </button>
               </li>
             </ul>
             <p v-if="event.participants.length === 1" class="muted">
-              Invite at least two more people to draw names.
+              Convide pelo menos mais duas pessoas para realizar o sorteio.
             </p>
           </section>
 
           <section v-if="isOrganizer" class="card" aria-labelledby="invitations-heading">
-            <h2 id="invitations-heading">Invitations</h2>
+            <h2 id="invitations-heading">Convites</h2>
             <p class="muted">
-              Each link is unique, works once, and expires at the invitation deadline. Recipients
-              must sign in with Google before they can confirm.
+              Cada link é único, pode ser usado uma vez e expira no prazo do convite. Os convidados
+              precisam entrar com o Google antes de confirmar.
             </p>
 
             <form class="invite-form" @submit.prevent="createInvitation">
               <div class="field">
-                <label for="invite-email">Email <span class="muted">(optional)</span></label>
+                <label for="invite-email">E-mail <span class="muted">(opcional)</span></label>
                 <input
                   id="invite-email"
                   v-model="inviteEmail"
                   type="email"
                   autocomplete="off"
-                  placeholder="friend@example.com"
+                  placeholder="amigo@example.com"
                   :disabled="!event.permissions.canInvite"
                 />
                 <p class="hint">
-                  If provided, the email Worker is asked to send the link. Otherwise share it
-                  yourself.
+                  Se informado, o Worker de e-mail envia o link. Caso contrário, compartilhe você
+                  mesmo.
                 </p>
               </div>
               <button
@@ -325,23 +327,23 @@ const changeReveal = async (next: boolean): Promise<void> => {
                 class="btn btn-primary"
                 :disabled="busy || !event.permissions.canInvite"
               >
-                Create invitation
+                Criar convite
               </button>
             </form>
 
             <p v-if="!event.permissions.canInvite" class="muted small">
-              Invitations are closed because the deadline has passed or the event is no longer
-              collecting.
+              Os convites foram encerrados porque o prazo passou ou o evento não está mais recebendo
+              participantes.
             </p>
 
             <div v-if="lastInvite" class="invite-link" role="status">
               <p>
-                Link for
-                {{ lastInvite.invitation.email ?? 'the next participant' }} · expires
+                Link para
+                {{ lastInvite.invitation.email ?? 'o próximo participante' }} · expira em
                 {{ formatDateTimeWithZone(lastInvite.invitation.expiresAt, viewerZone) }}
               </p>
               <div class="invite-link-row">
-                <input :value="lastInvite.url" type="text" readonly aria-label="Invitation link" />
+                <input :value="lastInvite.url" type="text" readonly aria-label="Link do convite" />
                 <button type="button" class="btn btn-secondary" @click="copyInvite">
                   {{ copyLabel }}
                 </button>
@@ -349,8 +351,8 @@ const changeReveal = async (next: boolean): Promise<void> => {
               <p class="small muted">
                 {{
                   lastInvite.emailDelivery === 'sent'
-                    ? 'The email Worker accepted the message.'
-                    : 'Email was not sent. Share this link directly.'
+                    ? 'O Worker de e-mail aceitou a mensagem.'
+                    : 'O e-mail não foi enviado. Compartilhe este link diretamente.'
                 }}
               </p>
             </div>
@@ -358,9 +360,9 @@ const changeReveal = async (next: boolean): Promise<void> => {
             <ul v-if="invitations.length > 0" class="invitation-list">
               <li v-for="invitation in invitations" :key="invitation.id">
                 <div>
-                  <p class="invitation-email">{{ invitation.email ?? 'Shareable link' }}</p>
+                  <p class="invitation-email">{{ invitation.email ?? 'Link compartilhável' }}</p>
                   <p class="small muted">
-                    {{ emailLabels[invitation.emailDelivery] }} · expires
+                    {{ emailLabels[invitation.emailDelivery] }} · expira em
                     {{ formatDateTimeWithZone(invitation.expiresAt, viewerZone) }}
                   </p>
                 </div>
@@ -374,7 +376,7 @@ const changeReveal = async (next: boolean): Promise<void> => {
                   :disabled="busy"
                   @click="revokeInvitation(invitation)"
                 >
-                  Revoke
+                  Revogar
                 </button>
               </li>
             </ul>
@@ -385,9 +387,9 @@ const changeReveal = async (next: boolean): Promise<void> => {
             class="card assignment-card"
             aria-labelledby="assignment-heading"
           >
-            <h2 id="assignment-heading">Your assignment</h2>
+            <h2 id="assignment-heading">Seu amigo secreto</h2>
             <div v-if="event.myAssignment" class="assignment-reveal">
-              <p class="muted">You are the Secret Santa for</p>
+              <p class="muted">Seu amigo secreto é</p>
               <div class="assignment-person">
                 <UserAvatar
                   :name="event.myAssignment.receiverName"
@@ -397,7 +399,7 @@ const changeReveal = async (next: boolean): Promise<void> => {
                 <p class="assignment-name">{{ event.myAssignment.receiverName }}</p>
               </div>
               <p class="muted small">
-                Keep it secret. Other participants can only see their own assignment.
+                Mantenha em segredo. Os outros participantes veem apenas o próprio amigo secreto.
               </p>
             </div>
           </section>
@@ -407,9 +409,9 @@ const changeReveal = async (next: boolean): Promise<void> => {
             class="card"
             aria-labelledby="map-heading"
           >
-            <h2 id="map-heading">Assignment map</h2>
+            <h2 id="map-heading">Mapa de atribuições</h2>
             <p class="muted small">
-              Visible because you enabled “show the assignment map” before the draw.
+              Visível porque você habilitou “mostrar o mapa de atribuições” antes do sorteio.
             </p>
             <ul class="assignment-map">
               <li v-for="assignment in event.assignments" :key="assignment.giverName">
@@ -437,22 +439,18 @@ const changeReveal = async (next: boolean): Promise<void> => {
 
         <aside class="event-side">
           <section v-if="isOrganizer && event.status === 'collecting'" class="card">
-            <h2>Draw names</h2>
+            <h2>Sortear nomes</h2>
             <ul class="readiness-list">
               <li
                 :class="{
                   done: event.drawReadiness.acceptedCount >= event.drawReadiness.minParticipants,
                 }"
               >
-                {{ event.drawReadiness.acceptedCount }} of
-                {{ event.drawReadiness.minParticipants }} accepted participants
+                {{ event.drawReadiness.acceptedCount }} de
+                {{ event.drawReadiness.minParticipants }} participantes confirmados
               </li>
               <li :class="{ done: event.drawReadiness.deadlinePassed }">
-                {{
-                  event.drawReadiness.deadlinePassed
-                    ? 'Deadline passed'
-                    : 'Waiting for the deadline'
-                }}
+                {{ event.drawReadiness.deadlinePassed ? 'Prazo encerrado' : 'Aguardando o prazo' }}
               </li>
             </ul>
 
@@ -470,8 +468,8 @@ const changeReveal = async (next: boolean): Promise<void> => {
                 @change="changeReveal(($event.target as HTMLInputElement).checked)"
               />
               <label for="reveal-toggle">
-                Show me the assignment map after the draw
-                <span class="hint block">Locked once names are drawn.</span>
+                Mostrar o mapa de atribuições após o sorteio
+                <span class="hint block">Bloqueado após o sorteio.</span>
               </label>
             </div>
 
@@ -481,7 +479,7 @@ const changeReveal = async (next: boolean): Promise<void> => {
               :disabled="busy || !event.permissions.canDraw"
               @click="drawNames"
             >
-              {{ confirmDraw ? 'Confirm draw' : 'Draw names' }}
+              {{ confirmDraw ? 'Confirmar sorteio' : 'Sortear nomes' }}
             </button>
             <button
               v-if="confirmDraw"
@@ -489,34 +487,35 @@ const changeReveal = async (next: boolean): Promise<void> => {
               class="btn btn-ghost btn-block"
               @click="confirmDraw = false"
             >
-              Cancel
+              Cancelar
             </button>
             <p v-if="confirmDraw" class="alert alert-warning small" role="alert">
-              This is final. Each participant receives one recipient and no one draws themselves.
+              Esta ação é final. Cada participante recebe um amigo secreto e ninguém tira a si
+              mesmo.
             </p>
           </section>
 
           <section v-if="isOrganizer && event.status === 'drawn'" class="card">
-            <h2>Draw complete</h2>
+            <h2>Sorteio concluído</h2>
             <p class="muted">
-              {{ event.draw?.participantCount }} participants drew names. Assignments are private;
-              each person sees only their own recipient.
+              {{ event.draw?.participantCount }} participantes sortearam nomes. As atribuições são
+              privadas; cada pessoa vê apenas o próprio amigo secreto.
             </p>
             <p v-if="!event.revealToOrganizer" class="muted small">
-              You chose not to see the assignment map. It stays hidden from you too.
+              Você optou por não ver o mapa de atribuições. Ele permanece oculto para você também.
             </p>
           </section>
 
           <section v-if="!isOrganizer" class="card">
-            <h2>Your status</h2>
+            <h2>Seu status</h2>
             <p v-if="event.status === 'drawn'" class="muted">
-              Names are drawn. Your assignment is shown on this page.
+              Os nomes foram sorteados. Seu amigo secreto está nesta página.
             </p>
             <p v-else class="muted">
-              You are in. The organizer will draw names after the invitation deadline.
+              Você está confirmado. O organizador sorteará os nomes após o prazo do convite.
             </p>
             <p class="muted small">
-              Deadline: {{ formatDateTimeWithZone(event.deadline, viewerZone) }}
+              Prazo: {{ formatDateTimeWithZone(event.deadline, viewerZone) }}
             </p>
           </section>
         </aside>

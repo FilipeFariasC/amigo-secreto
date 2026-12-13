@@ -1,6 +1,6 @@
 import type { Env } from '../env'
 
-export const SESSION_COOKIE = 'santa_session'
+export const SESSION_COOKIE = 'amigo_secreto_session'
 
 export const parseCookies = (request: Request): Map<string, string> => {
   const header = request.headers.get('cookie') ?? ''

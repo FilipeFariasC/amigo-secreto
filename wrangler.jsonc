@@ -15,7 +15,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "secret-santa",
+      "database_name": "amigo-secreto",
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations",
     },
@@ -23,7 +23,7 @@
   "r2_buckets": [
     {
       "binding": "ARCHIVE",
-      "bucket_name": "secret-santa-archive-dev",
+      "bucket_name": "amigo-secreto-archive-dev",
     },
   ],
   "vars": {
@@ -35,7 +35,7 @@
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "secret-santa-staging",
+          "database_name": "amigo-secreto-staging",
           "database_id": "00000000-0000-0000-0000-000000000000",
           "migrations_dir": "migrations",
         },
@@ -43,14 +43,14 @@
       "r2_buckets": [
         {
           "binding": "ARCHIVE",
-          "bucket_name": "secret-santa-archive-staging",
+          "bucket_name": "amigo-secreto-archive-staging",
         },
       ],
       "services": [
         {
           // Replace with the staging email Worker's script name (resolved from its Worker ID).
           "binding": "EMAIL",
-          "service": "secret-santa-email-staging",
+          "service": "amigo-secreto-email-staging",
         },
       ],
       "vars": {
@@ -64,7 +64,7 @@
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "secret-santa-production",
+          "database_name": "amigo-secreto-production",
           "database_id": "00000000-0000-0000-0000-000000000000",
           "migrations_dir": "migrations",
         },
@@ -72,14 +72,14 @@
       "r2_buckets": [
         {
           "binding": "ARCHIVE",
-          "bucket_name": "secret-santa-archive-production",
+          "bucket_name": "amigo-secreto-archive-production",
         },
       ],
       "services": [
         {
           // Replace with the production email Worker's script name (resolved from its Worker ID).
           "binding": "EMAIL",
-          "service": "secret-santa-email-production",
+          "service": "amigo-secreto-email-production",
         },
       ],
       "vars": {

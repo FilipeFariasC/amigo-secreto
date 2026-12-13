@@ -20,7 +20,7 @@ const error = ref<string | null>(null)
 const accepting = ref(false)
 
 const messageFor = (problem: unknown): string =>
-  problem instanceof ApiError ? problem.message : 'Something went wrong. Please try again.'
+  problem instanceof ApiError ? problem.message : 'Algo deu errado. Tente novamente.'
 
 const load = async (): Promise<void> => {
   try {
@@ -57,40 +57,40 @@ const canAccept = computed(
 
 <template>
   <div class="container page narrow">
-    <p v-if="loading" class="muted" role="status">Checking your invitation…</p>
+    <p v-if="loading" class="muted" role="status">Verificando seu convite…</p>
 
     <div v-else-if="error && !preview" class="card empty-state">
       <span class="empty-icon" aria-hidden="true">✉️</span>
-      <h1>Invitation unavailable</h1>
+      <h1>Convite indisponível</h1>
       <p class="muted">{{ error }}</p>
-      <RouterLink to="/" class="btn btn-primary">Go to your events</RouterLink>
+      <RouterLink to="/" class="btn btn-primary">Ir para seus eventos</RouterLink>
     </div>
 
     <template v-else-if="preview">
       <div class="invite-hero card">
-        <p class="eyebrow">You are invited</p>
+        <p class="eyebrow">Você foi convidado</p>
         <h1>{{ preview.eventTitle }}</h1>
         <p class="muted">
-          Organized by {{ preview.organizerName }}. Times are shown in the event timezone and in
-          your own timezone.
+          Organizado por {{ preview.organizerName }}. Os horários aparecem no fuso do evento e no
+          seu fuso.
         </p>
 
         <dl class="detail-list compact">
           <div>
-            <dt>When</dt>
+            <dt>Quando</dt>
             <dd>
               {{ formatDateTimeWithZone(preview.startsAt, preview.timezone) }}
               <span class="muted block small">
-                Your time: {{ formatDateTimeWithZone(preview.startsAt, viewerZone) }}
+                Seu horário: {{ formatDateTimeWithZone(preview.startsAt, viewerZone) }}
               </span>
             </dd>
           </div>
           <div>
-            <dt>Accept by</dt>
+            <dt>Confirmar até</dt>
             <dd>
               {{ formatDateTimeWithZone(preview.deadline, preview.timezone) }}
               <span class="muted block small">
-                Your time: {{ formatDateTimeWithZone(preview.deadline, viewerZone) }}
+                Seu horário: {{ formatDateTimeWithZone(preview.deadline, viewerZone) }}
               </span>
             </dd>
           </div>
@@ -100,17 +100,18 @@ const canAccept = computed(
 
         <div v-if="preview.status === 'removed'" class="alert alert-warning" role="status">
           <p>
-            You were removed from this event earlier. The organizer created a new invitation, so you
-            can confirm below to rejoin.
+            Você foi removido deste evento anteriormente. O organizador criou um novo convite;
+            confirme abaixo para voltar.
           </p>
         </div>
 
         <div v-if="canAccept" class="invite-actions">
           <button type="button" class="btn btn-primary" :disabled="accepting" @click="accept">
-            {{ accepting ? 'Confirming…' : 'Confirm participation' }}
+            {{ accepting ? 'Confirmando…' : 'Confirmar participação' }}
           </button>
           <p class="hint">
-            The link works once. After confirming, the organizer will draw names after the deadline.
+            O link pode ser usado uma vez. Após confirmar, o organizador sorteará os nomes depois do
+            prazo.
           </p>
         </div>
 
@@ -119,32 +120,32 @@ const canAccept = computed(
           class="alert alert-warning"
           role="alert"
         >
-          <p>You are already participating in this event. The invitation link was expired.</p>
+          <p>Você já participa deste evento. O link de convite foi expirado.</p>
           <RouterLink :to="`/events/${preview.eventId}`" class="btn btn-secondary btn-small">
-            Open the event
+            Abrir o evento
           </RouterLink>
         </div>
 
         <div v-else-if="preview.status === 'expired'" class="alert alert-warning" role="status">
-          <p>The invitation deadline has passed. Ask the organizer to extend the event.</p>
+          <p>O prazo do convite passou. Peça ao organizador para estender o evento.</p>
         </div>
 
         <div v-else-if="preview.status === 'revoked'" class="alert alert-warning" role="status">
-          <p>This invitation was revoked by the organizer.</p>
+          <p>Este convite foi revogado pelo organizador.</p>
         </div>
 
         <div v-else-if="preview.status === 'consumed'" class="alert alert-warning" role="status">
-          <p>This invitation has already been used.</p>
+          <p>Este convite já foi usado.</p>
         </div>
 
         <div v-else-if="preview.status === 'closed'" class="alert alert-warning" role="status">
-          <p>This event is no longer accepting participants.</p>
+          <p>Este evento não está mais recebendo participantes.</p>
         </div>
       </div>
 
       <p v-if="currentUser" class="signed-in-note small muted">
         <UserAvatar :name="currentUser.name" :picture-url="currentUser.pictureUrl" size="small" />
-        Signed in as {{ currentUser.name }}
+        Conectado como {{ currentUser.name }}
       </p>
     </template>
   </div>

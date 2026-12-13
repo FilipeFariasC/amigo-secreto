@@ -12,10 +12,10 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 
 const statusLabels: Record<EventSummary['status'], string> = {
-  collecting: 'Collecting participants',
-  drawing: 'Drawing names',
-  drawn: 'Names drawn',
-  archived: 'Archived',
+  collecting: 'Recebendo participantes',
+  drawing: 'Sorteando nomes',
+  drawn: 'Sorteio concluído',
+  archived: 'Arquivado',
 }
 
 onMounted(async () => {
@@ -23,7 +23,8 @@ onMounted(async () => {
     const response = await api.listEvents()
     events.value = response.events
   } catch (problem) {
-    error.value = problem instanceof ApiError ? problem.message : 'Events could not be loaded.'
+    error.value =
+      problem instanceof ApiError ? problem.message : 'Não foi possível carregar os eventos.'
   } finally {
     loading.value = false
   }
@@ -34,23 +35,23 @@ onMounted(async () => {
   <div class="container page">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Your events</p>
-        <h1>Who is giving what?</h1>
+        <p class="eyebrow">Seus eventos</p>
+        <h1>Quem vai presentear quem?</h1>
         <p class="muted">
-          Invite your group, set the deadline, and draw the names when everyone is in.
+          Convide seu grupo, defina o prazo e sortee os nomes quando todos confirmarem.
         </p>
       </div>
-      <RouterLink to="/events/new" class="btn btn-primary">Create an event</RouterLink>
+      <RouterLink to="/events/new" class="btn btn-primary">Criar evento</RouterLink>
     </section>
 
-    <p v-if="loading" class="muted" role="status">Loading events…</p>
+    <p v-if="loading" class="muted" role="status">Carregando eventos…</p>
     <p v-else-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
 
     <div v-else-if="events.length === 0" class="empty-state card">
       <span class="empty-icon" aria-hidden="true">🎄</span>
-      <h2>No events yet</h2>
-      <p class="muted">Create your first Secret Santa and share the invitation links.</p>
-      <RouterLink to="/events/new" class="btn btn-primary">Create an event</RouterLink>
+      <h2>Nenhum evento ainda</h2>
+      <p class="muted">Crie seu primeiro Amigo Secreto e compartilhe os links de convite.</p>
+      <RouterLink to="/events/new" class="btn btn-primary">Criar evento</RouterLink>
     </div>
 
     <ul v-else class="event-grid">
@@ -61,7 +62,7 @@ onMounted(async () => {
               statusLabels[event.status]
             }}</span>
             <span class="badge badge-quiet">{{
-              event.role === 'organizer' ? 'Organizer' : 'Participant'
+              event.role === 'organizer' ? 'Organizador' : 'Participante'
             }}</span>
           </div>
           <h2>{{ event.title }}</h2>
@@ -69,7 +70,7 @@ onMounted(async () => {
             {{ formatDateTimeWithZone(event.startsAt, event.timezone) }}
           </p>
           <p class="muted small">
-            Shown in the event timezone · your time:
+            No fuso do evento · seu horário:
             {{ formatDateTimeWithZone(event.startsAt, viewerTimeZone()) }}
           </p>
         </RouterLink>

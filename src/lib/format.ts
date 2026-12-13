@@ -3,14 +3,20 @@ export const viewerTimeZone = (): string => {
   return zone || 'UTC'
 }
 
-export const formatDateTime = (iso: string, timeZone: string, locale?: string): string =>
+const LOCALE = 'pt-BR'
+
+export const formatDateTime = (iso: string, timeZone: string, locale: string = LOCALE): string =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone,
   }).format(new Date(iso))
 
-export const formatDateTimeWithZone = (iso: string, timeZone: string, locale?: string): string =>
+export const formatDateTimeWithZone = (
+  iso: string,
+  timeZone: string,
+  locale: string = LOCALE,
+): string =>
   new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'short',
@@ -21,7 +27,7 @@ export const formatDateTimeWithZone = (iso: string, timeZone: string, locale?: s
     timeZoneName: 'short',
   }).format(new Date(iso))
 
-export const formatDate = (iso: string, timeZone: string, locale?: string): string =>
+export const formatDate = (iso: string, timeZone: string, locale: string = LOCALE): string =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: 'full',
     timeZone,

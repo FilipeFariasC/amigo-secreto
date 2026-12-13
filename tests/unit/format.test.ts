@@ -27,6 +27,11 @@ describe('format helpers', () => {
     expect(formatDateTimeWithZone('2026-12-24T23:00:00.000Z', 'UTC', 'en-US')).toContain('UTC')
   })
 
+  it('uses pt-BR as the default locale', () => {
+    const instant = '2026-12-24T23:00:00.000Z'
+    expect(formatDateTime(instant, 'UTC')).not.toBe(formatDateTime(instant, 'UTC', 'en-US'))
+  })
+
   it('builds initials safely', () => {
     expect(initials('Ana Maria Silva')).toBe('AM')
     expect(initials('Ana')).toBe('A')

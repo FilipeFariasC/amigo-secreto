@@ -63,7 +63,7 @@ const submit = async (): Promise<void> => {
       formError.value = problem.message
       fieldErrors.value = problem.fields ?? {}
     } else {
-      formError.value = 'The event could not be created.'
+      formError.value = 'Não foi possível criar o evento.'
     }
   } finally {
     submitting.value = false
@@ -73,18 +73,18 @@ const submit = async (): Promise<void> => {
 
 <template>
   <div class="container page narrow">
-    <RouterLink to="/" class="back-link">← All events</RouterLink>
-    <h1>Create a Secret Santa</h1>
+    <RouterLink to="/" class="back-link">← Todos os eventos</RouterLink>
+    <h1>Criar um Amigo Secreto</h1>
     <p class="muted">
-      Times are entered in the event timezone and stored in UTC. Every participant sees them in
-      their own timezone.
+      Os horários são informados no fuso do evento e armazenados em UTC. Cada participante vê no
+      próprio fuso.
     </p>
 
     <form class="card form" novalidate @submit.prevent="submit">
       <p v-if="formError" class="alert alert-danger" role="alert">{{ formError }}</p>
 
       <div class="field">
-        <label for="title">Event title</label>
+        <label for="title">Título do evento</label>
         <input
           id="title"
           v-model="form.title"
@@ -97,7 +97,7 @@ const submit = async (): Promise<void> => {
       </div>
 
       <div class="field">
-        <label for="description">Description <span class="muted">(optional)</span></label>
+        <label for="description">Descrição <span class="muted">(opcional)</span></label>
         <textarea id="description" v-model="form.description" rows="3" maxlength="2000"></textarea>
         <p v-if="fieldErrors.description" class="field-error" role="alert">
           {{ fieldErrors.description }}
@@ -105,7 +105,7 @@ const submit = async (): Promise<void> => {
       </div>
 
       <div class="field">
-        <label for="location">Location</label>
+        <label for="location">Local</label>
         <input id="location" v-model="form.location" type="text" maxlength="200" required />
         <p v-if="fieldErrors.location" class="field-error" role="alert">
           {{ fieldErrors.location }}
@@ -113,7 +113,7 @@ const submit = async (): Promise<void> => {
       </div>
 
       <div class="field">
-        <label for="timezone">Event timezone</label>
+        <label for="timezone">Fuso horário do evento</label>
         <input
           id="timezone"
           v-model="form.timezone"
@@ -127,7 +127,7 @@ const submit = async (): Promise<void> => {
           <option v-for="zone in zoneSuggestions" :key="zone" :value="zone" />
         </datalist>
         <p id="timezone-help" class="hint">
-          IANA timezone, for example Europe/Lisbon. Defaults to your browser timezone.
+          Fuso IANA, por exemplo America/Sao_Paulo. Por padrão, usa o fuso do navegador.
         </p>
         <p v-if="fieldErrors.timezone" class="field-error" role="alert">
           {{ fieldErrors.timezone }}
@@ -136,10 +136,11 @@ const submit = async (): Promise<void> => {
 
       <div class="field-grid">
         <div class="field">
-          <label for="starts-at">Event date and time</label>
+          <label for="starts-at">Data e hora do evento</label>
           <input id="starts-at" v-model="form.startsAtLocal" type="datetime-local" required />
           <p class="hint">
-            Entered in the event timezone. Stored as UTC; each participant sees their own time.
+            Informado no fuso do evento. Armazenado em UTC; cada participante vê seu próprio
+            horário.
           </p>
           <p v-if="fieldErrors.startsAtLocal" class="field-error" role="alert">
             {{ fieldErrors.startsAtLocal }}
@@ -147,9 +148,9 @@ const submit = async (): Promise<void> => {
         </div>
 
         <div class="field">
-          <label for="deadline">Invitation deadline</label>
+          <label for="deadline">Prazo para aceitar convites</label>
           <input id="deadline" v-model="form.deadlineLocal" type="datetime-local" required />
-          <p class="hint">After this moment, names can be drawn.</p>
+          <p class="hint">Após este momento, os nomes poderão ser sorteados.</p>
           <p v-if="fieldErrors.deadlineLocal" class="field-error" role="alert">
             {{ fieldErrors.deadlineLocal }}
           </p>
@@ -159,19 +160,19 @@ const submit = async (): Promise<void> => {
       <div class="field field-inline">
         <input id="reveal" v-model="form.revealToOrganizer" type="checkbox" class="checkbox" />
         <label for="reveal">
-          Let me see the full assignment map after the draw
+          Ver o mapa completo de atribuições após o sorteio
           <span class="hint block">
-            Off by default: even the organizer cannot see who gives to whom. This can be changed
-            only before the draw.
+            Desativado por padrão: nem o organizador vê quem presentea quem. Só pode ser alterado
+            antes do sorteio.
           </span>
         </label>
       </div>
 
       <div class="form-actions">
         <button type="submit" class="btn btn-primary" :disabled="submitting">
-          {{ submitting ? 'Creating…' : 'Create event' }}
+          {{ submitting ? 'Criando…' : 'Criar evento' }}
         </button>
-        <RouterLink to="/" class="btn btn-ghost">Cancel</RouterLink>
+        <RouterLink to="/" class="btn btn-ghost">Cancelar</RouterLink>
       </div>
     </form>
   </div>

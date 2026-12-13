@@ -97,7 +97,7 @@ export const createEvent = async (
   overrides: EventOverrides = {},
 ): Promise<EventDetail> => {
   const response = await client.post('/api/events', {
-    title: 'Christmas Secret Santa',
+    title: 'Christmas Amigo Secreto',
     location: 'The living room',
     timezone: 'UTC',
     startsAtLocal: '2030-12-24T20:00',
