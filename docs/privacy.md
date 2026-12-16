@@ -99,8 +99,9 @@ the request and completion.
   `must-revalidate` and contains no user-specific HTML.
 - Logs omit tokens, emails, names, photo URLs, wishlists, assignments, and
   email bodies.
-- Assignment emails are sent as plain text through FMail RPC with stable
-  idempotency keys; the receiver name stays out of the subject, and only the
+- Invitation and assignment emails are branded HTML sent through FMail RPC with
+  stable idempotency keys, escaped dynamic values, and no external images or
+  tracking pixels; the receiver name stays out of the subject, and only the
   giver's own assignment is sent.
 - Wishlist text is rendered with Vue text interpolation only (no HTML or link
   previews), and the database enforces trimmed length limits.

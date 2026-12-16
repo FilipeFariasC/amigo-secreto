@@ -12,6 +12,7 @@ import type {
 import AssignmentReveal from '../components/AssignmentReveal.vue'
 import BrandArt from '../components/BrandArt.vue'
 import BudgetCard from '../components/BudgetCard.vue'
+import FirstGifterPicker from '../components/FirstGifterPicker.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import WishlistCard from '../components/WishlistCard.vue'
 import { api, ApiError } from '../lib/api'
@@ -469,6 +470,8 @@ const retryAssignmentEmails = async (): Promise<void> => {
         </div>
 
         <aside class="event-side">
+          <FirstGifterPicker v-if="event.status === 'drawn'" :participants="event.participants" />
+
           <section v-if="isOrganizer && event.status === 'collecting'" class="card">
             <h2>Sortear nomes</h2>
             <ul class="readiness-list">

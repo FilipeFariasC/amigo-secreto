@@ -132,9 +132,10 @@ Constraints for that future work:
 - Deliver PIN e-mails only through the environment FMail Worker via the `EMAIL`
   Service Binding RPC method `sendEmail` (`fmail-staging` /
   `fmail-production`), using a dedicated idempotency-key prefix such as
-  `email-otp:`. Current invitation and assignment emails send direct plain-text
-  `SendEmailRequest` content (no stored template); the future OTP body should be
-  built the same way or use a separate stored template added deliberately.
+  `email-otp:`. Current invitation and assignment emails send direct branded
+  HTML `SendEmailRequest` content (no stored template); the future OTP body
+  should be built the same way with escaped values or use a separate stored
+  template added deliberately.
 - Store only hashed PINs with short expiry (for example 10 minutes), enforce
   single use, attempt limits, and rate limits per e-mail/address and IP, and
   avoid account enumeration in responses.

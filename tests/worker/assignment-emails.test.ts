@@ -147,7 +147,7 @@ describe('assignment email deliveries', () => {
     expect(participantDetail.event.assignmentEmails).toBeNull()
   })
 
-  it('sends each participant only their own assigned recipient via plain-text FMail RPC', async () => {
+  it('sends each participant only their own assigned recipient via branded HTML FMail RPC', async () => {
     const { event, organizer } = await setupDrawnEvent()
     const recipients = await recipientMap(event.id)
     const binding = new FakeFmail()
@@ -162,11 +162,11 @@ describe('assignment email deliveries', () => {
     for (const call of binding.calls) {
       const expected = recipients.get(call.to)
       expect(expected).toBeTruthy()
-      expect(call.contentType).toBe('text/plain')
+      expect(call.contentType).toBe('text/html')
       expect(call.from).toBe('noreply@example.com')
       expect(call.fromDisplayName).toBe('Amigo Secreto')
       expect(call.subject).not.toContain(expected?.receiver_name ?? '')
-      expect(call.content).toContain(`Olá, ${expected?.giver_name}!`)
+      expect(call.content).toContain(`Olá, <strong>${expected?.giver_name}</strong>!`)
       expect(call.content).toContain(expected?.receiver_name ?? '')
       expect(call.content).toContain(`/events/${event.id}`)
       expect(call.idempotencyKey).toMatch(/^assignment-email:[0-9a-f-]+:1$/)
@@ -337,7 +337,7 @@ describe('assignment email deliveries', () => {
     )
   })
 
-  it('sends plain-text invitation emails through the FMail RPC binding', async () => {
+  it('sends branded HTML invitation emails through the FMail RPC binding', async () => {
     const binding = new FakeFmail(sentResult(), resultWithStatus('FAILED'))
     const transport = createEmailTransport(envWith(binding))
     expect(transport).not.toBeNull()
@@ -358,7 +358,7 @@ describe('assignment email deliveries', () => {
       from: 'noreply@example.com',
       fromDisplayName: 'Amigo Secreto',
       to: 'friend@example.com',
-      contentType: 'text/plain',
+      contentType: 'text/html',
     })
     expect(binding.calls[0]?.content).toContain('http://localhost:8787/invite/token')
 

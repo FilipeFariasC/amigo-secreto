@@ -1322,6 +1322,44 @@ textarea::placeholder {
   justify-content: center;
 }
 
+.first-gifter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.first-gifter-card h2 {
+  margin: 0;
+}
+
+.first-gifter-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.first-gifter-result:empty {
+  display: none;
+}
+
+.first-gifter-label {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.first-gifter-name {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--forest-900);
+  padding: 0.45rem 0.75rem;
+  background: var(--paper-100);
+  border: 1.5px dashed var(--border-tag);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
 .email-summary {
   margin-top: 1rem;
   padding-top: 1rem;

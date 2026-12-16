@@ -41,7 +41,7 @@ public-facing for invitees.
 | `worker/domain/`  | Pure rules: identity contracts, timezone conversion, draw, tokens, eligibility                           |
 | `worker/data/`    | D1 SQL adapters and row mappers                                                                          |
 | `worker/api/`     | Use cases: events, budgets, wishlists, invitations, participants, assignments                            |
-| `worker/email/`   | FMail RPC binding contract, plain-text message builders, invitation + assignment delivery outbox         |
+| `worker/email/`   | FMail RPC binding contract, branded HTML message builders, invitation + assignment delivery outbox       |
 | `worker/archive/` | Snapshot builder and 90+90-day retention job                                                             |
 
 Dependencies point inward: `api` may use `data` and `domain`, `domain` imports
@@ -162,6 +162,10 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
   amigo secreto”, with reduced-motion users receiving the final state
   immediately. The assignment response and event detail include the recipient's
   latest wishlist (`receiverWishlist`).
+- After the draw, the event page also offers a visual-only “Quem começa a
+  presentear?” picker. It chooses randomly among accepted participants with the
+  browser crypto RNG and is never sent to the API or stored in D1; reloading
+  clears the result.
 - Archive snapshots (`schemaVersion: 2`) include the budget and accepted
   participants' hints; the purge job deletes both tables with the event rows.
 
@@ -215,10 +219,12 @@ The setting can change only while `collecting`.
   completed draw.
 - Delivery joins the assignment to the giver's email/name and the receiver's
   name, then calls FMail RPC `env.EMAIL.sendEmail(SendEmailRequest)` with
-  `contentType: 'text/plain'` and sender `EMAIL_FROM` + display name
-  `Amigo Secreto`. The subject omits the receiver name; the body contains only
-  the giver's own recipient, event link, and event date. Wishlists and the full
-  assignment map are never emailed.
+  `contentType: 'text/html'` and sender `EMAIL_FROM` + display name
+  `Amigo Secreto`. Messages use the Papel & Surpresa palette, inline styles, and
+  table layout; all dynamic values are HTML-escaped by the app. The subject
+  omits the receiver name; the body contains only the giver's own recipient,
+  event link, and event date. Wishlists and the full assignment map are never
+  emailed, and emails contain no external images or tracking pixels.
 - FMail results drive state: `SENT` → `sent`; `PENDING` or transport exception
   keep `pending` with the same key and exponential backoff; `FAILED`/`ERROR` →
   `failed` (manual retry uses a new attempt key); `UNKNOWN` → `unknown` (not
@@ -270,9 +276,10 @@ The setting can change only while `collecting`.
 - Error logs contain event names/statuses and stable email reason codes, never
   tokens, emails, names, wishlists, or assignments. Assignment email bodies,
   addresses, and receiver names are not logged.
-- Assignment emails are plain text via FMail RPC; the receiver name stays out of
-  the subject, and only the giver's own assignment is included. `EMAIL_FROM`
-  must match FMail's `ALLOWED_SENDERS`; the Service Binding RPC consumer must be
+- Assignment emails are branded HTML via FMail RPC; every dynamic value is
+  escaped (`escapeHtml`) before insertion, the receiver name stays out of the
+  subject, and only the giver's own assignment is included. `EMAIL_FROM` must
+  match FMail's `ALLOWED_SENDERS`; the Service Binding RPC consumer must be
   allowlisted in FMail.
 - Wishlist text is user content: Vue escapes interpolation, there is no
   `v-html`, and the API accepts only plain text with a 2,000-character limit.

@@ -17,7 +17,8 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 - Mínimo de três participantes; o organizador pode remover participantes antes do sorteio.
 - Sorteio atômico e idempotente: atribuições um a um, sem tirar a si mesmo, com um único ciclo. Não é possível sortear duas vezes.
 - Revelação em envelope selado: o nome do amigo secreto e a pista mais recente só aparecem após abrir o envelope, com respeito a `prefers-reduced-motion`.
-- Depois do sorteio, cada participante recebe por e-mail (via FMail RPC, texto simples) apenas o nome de quem vai presentear; o organizador acompanha o envio e pode verificar/reenviar pendências após confirmação.
+- Depois do sorteio, cada participante recebe por e-mail (via FMail RPC, HTML com a identidade visual) apenas o nome de quem vai presentear; o organizador acompanha o envio e pode verificar/reenviar pendências após confirmação.
+- Escolha visual “Quem começa a presentear?”: sorteia localmente a primeira pessoa entre os participantes, sem salvar no banco.
 - Atribuições privadas. O mapa para o organizador é opcional, definido antes do sorteio e bloqueado depois dele.
 - O organizador informa data/hora local e um fuso IANA; o servidor converte para UTC e cada participante vê no próprio fuso.
 - E-mail de convite opcional via Worker de e-mail por ambiente; se falhar, o link ainda é entregue ao organizador.

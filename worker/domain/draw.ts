@@ -74,9 +74,10 @@ export const drawAssignments = <T>(
     positions[swapWith] = current as number
   }
 
-  return items.map((giver, index) => {
-    const position = positions.indexOf(index)
-    const nextPosition = positions[(position + 1) % positions.length] as number
-    return { giver, receiver: items[nextPosition] as T }
-  })
+  // `positions` is one cyclic order: each participant gives to the next
+  // participant in that same cycle, so separate sub-groups cannot form.
+  return positions.map((giverIndex, position) => ({
+    giver: items[giverIndex] as T,
+    receiver: items[positions[(position + 1) % positions.length] as number] as T,
+  }))
 }

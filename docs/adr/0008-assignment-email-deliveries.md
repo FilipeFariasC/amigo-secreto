@@ -24,8 +24,9 @@ assignment map or wishlists by email.
 - Define the FMail binding contract locally (`worker/email/fmail-contract.ts`),
   mirroring FMail contract v1.3.0 `SendEmailRequest`/`SendEmailResult`; call
   `env.EMAIL.sendEmail(...)` via Service Binding RPC. Both invitation and
-  assignment emails are direct `contentType: 'text/plain'` messages built by the
-  app; no stored template or HTML rendering is used.
+  assignment emails are direct `contentType: 'text/html'` branded messages
+  built by the app with table layout, inline styles, the Papel & Surpresa
+  palette, and HTML-escaped dynamic values. No stored template is used.
 - Sender is the `EMAIL_FROM` secret with display name `Amigo Secreto`.
   `EMAIL_FROM` must match FMail `ALLOWED_SENDERS`, and the app Worker must be
   allowlisted as an FMail RPC consumer.
@@ -59,9 +60,10 @@ assignment map or wishlists by email.
   regenerating the draw.
 - Retry safety depends on stable keys and FMail deduplication. Pending rows must
   reuse their key; failed/error attempts deliberately generate a new key.
-- Plain-text messages avoid HTML/template injection and remove the old
-  `secret-santa-invitation` template dependency, at the cost of simpler
-  formatting.
+- Branded HTML messages keep the visual identity and remove the old
+  `secret-santa-invitation` template dependency. The app owns the markup and
+  must escape every dynamic value; FMail does not sanitize caller markup. Emails
+  use inline styles/table layout and no external images or tracking pixels.
 - Real delivery, allowlists, quotas (staging 20/month, production 300/month by
   default), and provider retention are verified in staging; local tests use a
   fake FMail binding.

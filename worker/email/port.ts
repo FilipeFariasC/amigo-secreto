@@ -56,7 +56,7 @@ const buildRequest = (
   input: {
     idempotencyKey: string
     to: string
-    message: { subject: string; content: string }
+    message: { subject: string; content: string; contentType: 'text/html' }
   },
 ): SendEmailRequest => ({
   idempotencyKey: input.idempotencyKey,
@@ -65,7 +65,7 @@ const buildRequest = (
   to: input.to,
   subject: input.message.subject,
   content: input.message.content,
-  contentType: 'text/plain',
+  contentType: input.message.contentType,
 })
 
 const classifyAssignmentResult = (result: SendEmailResult): AssignmentEmailSendResult => {
@@ -86,8 +86,8 @@ const classifyAssignmentResult = (result: SendEmailResult): AssignmentEmailSendR
  * FMail is reached through the environment Service Binding RPC surface
  * (`sendEmail`). Missing binding or sender configuration disables delivery
  * without throwing; the caller decides whether a pending/failed state is
- * recorded. The application sends direct plain-text content, so no stored
- * template or HTML rendering is involved.
+ * recorded. The application sends direct branded HTML content built with
+ * escaped values, so no stored template is involved.
  */
 export const createEmailTransport = (env: Env): EmailTransport | null => {
   const binding = env.EMAIL

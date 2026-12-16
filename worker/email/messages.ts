@@ -2,6 +2,20 @@ export const EMAIL_FROM_DISPLAY_NAME = 'Amigo Secreto'
 
 const MAX_SUBJECT_LENGTH = 255
 
+const COLORS = {
+  paper: '#FAF6F0',
+  paperSoft: '#F3ECE1',
+  paperBorder: '#E7DAC7',
+  forest: '#1B3B2B',
+  forestMuted: '#4E6457',
+  textOnForest: '#D7E1DA',
+  wax: '#C83E37',
+  waxInk: '#FFFFFF',
+} as const
+
+const FONT_DISPLAY = "Georgia, 'Times New Roman', serif"
+const FONT_BODY = 'Arial, Helvetica, sans-serif'
+
 /** FMail rejects control characters in subjects; collapse them defensively. */
 export const safeSubject = (value: string): string => {
   let cleaned = ''
@@ -11,6 +25,14 @@ export const safeSubject = (value: string): string => {
   }
   return cleaned.replace(/\s+/g, ' ').trim().slice(0, MAX_SUBJECT_LENGTH)
 }
+
+export const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
 
 const formatDateTime = (iso: string, timezone: string): string => {
   try {
@@ -24,9 +46,73 @@ const formatDateTime = (iso: string, timezone: string): string => {
   }
 }
 
+const paragraph = (html: string): string =>
+  `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${COLORS.forest};">${html}</p>`
+
+interface EmailShellInput {
+  title: string
+  preheader: string
+  heading: string
+  bodyHtml: string
+  actionUrl: string
+  actionLabel: string
+  footerNote: string
+}
+
+const renderEmailShell = (input: EmailShellInput): string => {
+  const safeUrl = escapeHtml(input.actionUrl)
+  return `<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>${escapeHtml(input.title)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:${COLORS.paper};color:${COLORS.forest};font-family:${FONT_BODY};">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(input.preheader)}</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:${COLORS.paper};">
+      <tr>
+        <td align="center" style="padding:24px 12px;">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:${COLORS.paper};border:1px solid ${COLORS.paperBorder};border-radius:12px;overflow:hidden;">
+            <tr>
+              <td style="background-color:${COLORS.forest};padding:24px 28px;border-bottom:4px solid ${COLORS.wax};">
+                <div style="font-family:${FONT_DISPLAY};font-size:26px;font-weight:700;line-height:1.1;color:${COLORS.paper};letter-spacing:-0.02em;">amigo secreto</div>
+                <div style="padding-top:4px;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:${COLORS.textOnForest};">amizade é tudo</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px;">
+                <h1 style="margin:0 0 16px;font-family:${FONT_DISPLAY};font-size:28px;line-height:1.15;color:${COLORS.forest};">${escapeHtml(input.heading)}</h1>
+                ${input.bodyHtml}
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px;">
+                  <tr>
+                    <td style="background-color:${COLORS.wax};border-radius:10px;">
+                      <a href="${safeUrl}" style="display:inline-block;padding:12px 20px;font-family:${FONT_BODY};font-size:15px;font-weight:700;color:${COLORS.waxInk};text-decoration:none;">${escapeHtml(input.actionLabel)}</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:${COLORS.forestMuted};word-break:break-all;">Se o botão não funcionar, copie e cole este link: <a href="${safeUrl}" style="color:${COLORS.forest};">${safeUrl}</a></p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 28px;border-top:1px solid ${COLORS.paperBorder};font-size:12px;line-height:1.5;color:${COLORS.forestMuted};">
+                ${escapeHtml(input.footerNote)}<br />
+                Amigo Secreto · amizade é tudo · © 2026 Filipe Farias Chagas
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`
+}
+
 export interface InvitationEmailMessage {
   subject: string
   content: string
+  contentType: 'text/html'
 }
 
 export const buildInvitationEmailMessage = (input: {
@@ -35,23 +121,40 @@ export const buildInvitationEmailMessage = (input: {
   inviteUrl: string
   deadline: string
   timezone: string
-}): InvitationEmailMessage => ({
-  subject: safeSubject(`Convite para o Amigo Secreto: ${input.eventTitle}`),
-  content: [
-    'Olá!',
-    '',
-    `${input.organizerName} está organizando o Amigo Secreto "${input.eventTitle}" e convidou você.`,
-    '',
-    `Confirme sua participação até ${formatDateTime(input.deadline, input.timezone)} (${input.timezone}):`,
-    input.inviteUrl,
-    '',
-    'Entre com o Google para aceitar o convite. O link é único e pode ser usado uma vez.',
-  ].join('\n'),
-})
+}): InvitationEmailMessage => {
+  const title = escapeHtml(input.eventTitle)
+  const organizer = escapeHtml(input.organizerName)
+  const when = escapeHtml(formatDateTime(input.deadline, input.timezone))
+  const timezone = escapeHtml(input.timezone)
+
+  const bodyHtml = [
+    paragraph(`Olá!`),
+    paragraph(
+      `<strong>${organizer}</strong> está organizando o Amigo Secreto <strong>&ldquo;${title}&rdquo;</strong> e convidou você.`,
+    ),
+    paragraph(`Confirme sua participação até <strong>${when}</strong> (${timezone}).`),
+    `<div style="margin:0 0 14px;padding:16px;border:1.5px dashed rgba(27,59,43,0.4);border-radius:10px;background-color:${COLORS.paperSoft};font-size:14px;line-height:1.5;color:${COLORS.forest};">O link é único, pode ser usado uma vez e exige login com o Google para confirmar.</div>`,
+  ].join('')
+
+  return {
+    subject: safeSubject(`Convite para o Amigo Secreto: ${input.eventTitle}`),
+    content: renderEmailShell({
+      title: `Convite para o Amigo Secreto: ${input.eventTitle}`,
+      preheader: `Você foi convidado para o Amigo Secreto de ${input.eventTitle}`,
+      heading: 'Vamos brincar de Amigo Secreto?',
+      bodyHtml,
+      actionUrl: input.inviteUrl,
+      actionLabel: 'Confirmar participação',
+      footerNote: 'O segredo fica entre a gente.',
+    }),
+    contentType: 'text/html',
+  }
+}
 
 export interface AssignmentEmailMessage {
   subject: string
   content: string
+  contentType: 'text/html'
 }
 
 export const buildAssignmentEmailMessage = (input: {
@@ -61,20 +164,41 @@ export const buildAssignmentEmailMessage = (input: {
   eventUrl: string
   startsAt: string
   timezone: string
-}): AssignmentEmailMessage => ({
-  // The recipient's name stays out of the subject/preheader.
-  subject: safeSubject(`Seu amigo secreto no evento "${input.eventTitle}"`),
-  content: [
-    `Olá, ${input.giverName}!`,
-    '',
-    `O sorteio do Amigo Secreto "${input.eventTitle}" foi realizado. Você vai presentear:`,
-    '',
-    input.receiverName,
-    '',
-    `Data do evento: ${formatDateTime(input.startsAt, input.timezone)} (${input.timezone})`,
-    'Veja a pista mais recente e os detalhes do evento:',
-    input.eventUrl,
-    '',
-    'O segredo fica entre a gente.',
-  ].join('\n'),
-})
+}): AssignmentEmailMessage => {
+  const giver = escapeHtml(input.giverName)
+  const title = escapeHtml(input.eventTitle)
+  const receiver = escapeHtml(input.receiverName)
+  const when = escapeHtml(formatDateTime(input.startsAt, input.timezone))
+  const timezone = escapeHtml(input.timezone)
+
+  const bodyHtml = [
+    paragraph(`Olá, <strong>${giver}</strong>!`),
+    paragraph(`O sorteio do Amigo Secreto <strong>&ldquo;${title}&rdquo;</strong> foi realizado.`),
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 16px;border:1.5px dashed rgba(27,59,43,0.4);border-radius:10px;background-color:${COLORS.paperSoft};">
+      <tr>
+        <td align="center" style="padding:18px 16px;">
+          <div style="font-family:${FONT_BODY};font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${COLORS.wax};">Você vai presentear</div>
+          <div style="padding-top:8px;font-family:${FONT_DISPLAY};font-size:28px;font-weight:700;line-height:1.2;color:${COLORS.forest};">${receiver}</div>
+        </td>
+      </tr>
+    </table>`,
+    paragraph(`Data do evento: <strong>${when}</strong> (${timezone}).`),
+    paragraph('Veja a pista mais recente e os detalhes do evento:'),
+  ].join('')
+
+  return {
+    // The recipient's name stays out of the subject/preheader.
+    subject: safeSubject(`Seu amigo secreto no evento "${input.eventTitle}"`),
+    content: renderEmailShell({
+      title: `Seu amigo secreto no evento "${input.eventTitle}"`,
+      preheader: `O sorteio do Amigo Secreto de ${input.eventTitle} foi realizado.`,
+      heading: 'Seu amigo secreto está definido',
+      bodyHtml,
+      actionUrl: input.eventUrl,
+      actionLabel: 'Ver evento e pistas',
+      footerNote:
+        'O segredo fica entre a gente. Os outros participantes veem apenas o próprio amigo secreto.',
+    }),
+    contentType: 'text/html',
+  }
+}

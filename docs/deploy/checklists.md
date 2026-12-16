@@ -59,10 +59,13 @@ evidence (command output or smoke-test result).
       accept, reopen → already-member alert, draw with >= 3 participants,
       verify sealed-envelope reveal and latest recipient hint, private
       assignment view verified, settings/budget locked after draw.
-- [ ] Each participant receives an FMail assignment email with only their own
-      recipient; organizer summary shows sent counts. Trigger retry with a
-      pending/failed/unknown case: cancel sends nothing; confirm re-checks and
-      never resends sent rows.
+- [ ] Each participant receives a branded HTML FMail assignment email with only
+      their own recipient; organizer summary shows sent counts. Trigger retry
+      with a pending/failed/unknown case: cancel sends nothing; confirm
+      re-checks and never resends sent rows.
+- [ ] “Quem começa a presentear?” picks locally, changes on repeat, and resets
+      on reload without any API/DB write.
+- [ ] Draw assignments form one single cycle (no separate sub-groups).
 - [ ] `/` response has `Cache-Control: public, max-age=300, must-revalidate`;
       `/api/*` stays `no-store`; hashed assets remain immutable.
 - [ ] Worker tail shows no unexpected `access_denied`, `id_token_rejected`,

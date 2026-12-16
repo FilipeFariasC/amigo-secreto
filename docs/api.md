@@ -121,8 +121,8 @@ Assignment map items use camelCase (`giverName`, `giverPictureUrl`,
 
 The draw creates a pending delivery row for every assignment and attempts
 delivery in the background through the environment FMail RPC binding. Each
-participant receives only their own recipient name plus the event link/date as
-plain text; wishlists and the full map are never included.
+participant receives only their own recipient name plus the event link/date in
+a branded HTML email; wishlists and the full map are never included.
 
 `POST /api/events/:eventId/assignment-emails/retry` is organizer-only and
 requires the event to be `drawn` and email configuration (`EMAIL` binding +

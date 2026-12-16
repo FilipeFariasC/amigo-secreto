@@ -63,8 +63,8 @@ binding only.
 - production: `fmail-production`
 
 Update `wrangler.jsonc` if the actual script names differ. The app calls FMail
-through the Worker RPC Service Binding method `sendEmail` with direct
-plain-text content (no stored template ID); the app Worker must be allowlisted
+through the Worker RPC Service Binding method `sendEmail` with direct branded
+HTML content (no stored template ID); the app Worker must be allowlisted
 as an FMail RPC consumer, and `EMAIL_FROM` must match the FMail
 `ALLOWED_SENDERS` secret. See [operations.md §7](../operations.md#7-email-contract).
 

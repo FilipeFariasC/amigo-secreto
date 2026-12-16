@@ -17,7 +17,8 @@ The UI is in Brazilian Portuguese. Technical documentation under `docs/` is in E
 - Minimum of three accepted participants; organizer can remove participants before the draw.
 - Atomic and idempotent draw: one-to-one assignments, no self-assignment, single cycle. It cannot run twice.
 - Sealed-envelope reveal: the recipient name and latest hint appear only after “Abrir meu amigo secreto”, respecting `prefers-reduced-motion`.
-- After the draw, each participant receives a plain-text FMail RPC email naming only their own assigned recipient; the organizer sees delivery counts and can verify/resend pending or failed emails after a confirmation prompt.
+- After the draw, each participant receives a branded HTML FMail RPC email naming only their own assigned recipient; the organizer sees delivery counts and can verify/resend pending or failed emails after a confirmation prompt.
+- Visual-only “Quem começa a presentear?” picker: randomly chooses the first gifter locally among accepted participants without saving to the database.
 - Assignments are private by default. The organizer map is opt-in before the draw and locked afterward.
 - Organizer enters local date/time with an IANA timezone; the server stores UTC and viewers see their own timezone.
 - Optional invitation email through the environment-specific email Worker; the link is still returned if email delivery fails.

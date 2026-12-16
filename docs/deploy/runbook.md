@@ -63,8 +63,8 @@ false`, `googleLoginEnabled: true`.
    time and timezone; inspect the stored/displayed time and range.
 7. Add a participant wishlist (“Deixar uma pista”), edit it, and verify accepted
    members see it while the invitation preview shows only the budget.
-8. Create invitations with and without email; verify FMail accepts the
-   plain-text RPC request (or records `failed` while still returning the link).
+8. Create invitations with and without email; verify FMail accepts the branded
+   HTML RPC request (or records `failed` while still returning the link).
 9. Open an invite link signed out → Google → confirmation screen; accept once;
    reopen the link → already-member/revoked response.
 10. Add participants, pass a disposable deadline (staging data only), draw.

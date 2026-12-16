@@ -5,9 +5,9 @@
  *   - cloudflare/fmail/src/domain/types.ts (SendEmailRequest / SendEmailResult)
  *   - cloudflare/fmail/src/index.ts (FmailWorker.sendEmail)
  *
- * The app currently sends direct plain-text `SendEmailRequest` messages. FMail
- * validates the request authoritatively; callers must never send unknown fields
- * or parse error message text for control flow.
+ * The app currently sends direct branded HTML `SendEmailRequest` messages.
+ * FMail validates the request authoritatively; callers must never send unknown
+ * fields or parse error message text for control flow.
  */
 export type ContentType = 'text/plain' | 'text/html'
 

@@ -96,6 +96,7 @@ legal text stay direct and recovery-oriented.
 | Wishlist saved      | **Pista guardada.**                                                              |
 | Spending rules      | **Regras do presente**                                                           |
 | Email retry         | **Verificar e reenviar e-mails** (confirmation required; sent rows never resent) |
+| First gifter picker | **Quem começa a presentear?** / **Escolher a primeira pessoa**                   |
 | Empty dashboard     | **Nenhum evento ainda**                                                          |
 
 One term per concept: evento, participante, organizador, convite, sorteio,
@@ -105,6 +106,19 @@ Event forms are intentionally lean: the budget shows only minimum/maximum
 fields (no enable checkbox), and helper paragraphs are omitted from event
 creation, budget, and reveal settings. Leave-and-clear rules: both budget fields
 blank means no budget; a maximum with a blank minimum starts at zero.
+
+## Email identity
+
+Invitation and assignment emails are HTML documents sent through FMail RPC. The
+markup is owned by this app (`worker/email/messages.ts`): table-based layout,
+inline styles, 600px content width, paper background (`#FAF6F0`), forest header
+(`#1B3B2B`) with a wax accent border (`#C83E37`), Georgia/serif display headings
+with system sans-serif body copy, dashed gift-tag highlight blocks, and the
+`amigo secreto` wordmark plus `amizade é tudo` tagline and copyright footer. The
+logo image is not embedded in email to avoid blocking external images and
+tracking pixels. Every dynamic value is escaped before insertion (`escapeHtml`);
+FMail does not sanitize caller HTML. Subjects omit the assigned recipient's
+name and contain no control characters.
 
 ## Public and private surfaces
 

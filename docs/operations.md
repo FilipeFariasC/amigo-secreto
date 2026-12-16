@@ -164,18 +164,19 @@ Staging smoke checklist:
    accepted members and not exposed on the invitation preview; edit it and see
    “Pista guardada.”.
 5. Create an invitation with and without email; verify FMail accepts the
-   plain-text RPC request (or records `failed`) and that the preview shows the
+   branded HTML RPC request (or records `failed`) and that the preview shows the
    budget but no wishlists.
 6. Open the link while signed out → Google → confirmation screen.
 7. Accept, try the link again → revoked/already-member alerts.
 8. Add two more participants, pass the deadline, draw. Verify the sealed
    envelope stays closed until “Abrir meu amigo secreto”, reveals the recipient
    and their latest hint, and respects reduced motion.
-9. Verify each participant received only their own recipient by email through
-   FMail, and the organizer summary shows sent counts. Trigger a retry when
-   pending/failed/unknown counts exist: verify the confirmation prompt, cancel
-   performs no request, and confirm re-checks/re-sends without resending sent
-   rows.
+9. Verify each participant received only their own recipient in the branded
+   HTML email through FMail, and the organizer summary shows sent counts. Trigger
+   a retry when pending/failed/unknown counts exist: verify the confirmation
+   prompt, cancel performs no request, and confirm re-checks/re-sends without
+   resending sent rows. Check “Quem começa a presentear?” changes only locally
+   and resets on reload.
 10. Participant sees only their own assignment; organizer map follows the
     configured reveal setting; settings/budget are locked after the draw.
 11. Check the public `/` response has `Cache-Control: public, max-age=300,
@@ -234,8 +235,11 @@ npx wrangler rollback <deployment-id> --env production
 The app calls the environment FMail Worker through the `EMAIL` Service Binding
 RPC method `sendEmail(input)` (FMail contract v1.3.0; local types in
 `worker/email/fmail-contract.ts`). Both invitation and assignment emails use
-direct `SendEmailRequest` plain-text content; no stored/inline template is
-used.
+direct `SendEmailRequest` branded HTML content (`contentType: 'text/html'`); no
+stored/inline template is used. The app owns email markup and escapes every
+dynamic value (`escapeHtml`), uses inline styles/table layout and the brand
+palette (`#FAF6F0`, `#1B3B2B`, `#C83E37`), and includes no external images or
+tracking pixels. FMail does not sanitize caller markup.
 
 ```json
 {
@@ -244,8 +248,8 @@ used.
   "fromDisplayName": "Amigo Secreto",
   "to": "friend@example.com",
   "subject": "Convite para o Amigo Secreto: Christmas 2030",
-  "content": "Olá! ...",
-  "contentType": "text/plain"
+  "content": "<!doctype html>...",
+  "contentType": "text/html"
 }
 ```
 
