@@ -4,6 +4,7 @@ import {
   invitationInputSchema,
   inviteReturnTo,
   MAX_PENDING_INVITATIONS,
+  wishlistInputSchema,
 } from '../../shared/contracts'
 import type { CreateInvitationResponse, EmailDeliveryStatus } from '../../shared/types'
 import { requireUser, type RequestContext } from '../context'
@@ -13,9 +14,10 @@ import {
   findEvent,
   listEventsForUser,
   releaseDrawClaim,
-  updateRevealSetting,
+  updateEventSettings,
 } from '../data/events'
 import { commitDraw, findDrawByEvent } from '../data/draws'
+import { saveParticipantWishlist } from '../data/gifts'
 import {
   countPendingInvitations,
   insertInvitation,
@@ -89,6 +91,7 @@ export const createEventHandler = async (context: RequestContext): Promise<Respo
       startsAt: startsAt.toISOString(),
       deadline: deadline.toISOString(),
       revealToOrganizer: input.revealToOrganizer,
+      budget: input.budget ?? null,
       now: nowIso,
     },
     newId(),
@@ -126,10 +129,15 @@ export const updateEventSettingsHandler = async (context: RequestContext): Promi
   const input = parseBody(eventSettingsSchema, await readJson(context.request))
   const now = new Date()
 
-  const changed = await updateRevealSetting(
+  const changed = await updateEventSettings(
     context.env.DB,
     access.event.id,
-    input.revealToOrganizer,
+    {
+      ...(input.revealToOrganizer === undefined
+        ? {}
+        : { revealToOrganizer: input.revealToOrganizer }),
+      ...(input.budget === undefined ? {} : { budget: input.budget }),
+    },
     now.toISOString(),
   )
 
@@ -144,6 +152,28 @@ export const updateEventSettingsHandler = async (context: RequestContext): Promi
     event: await buildEventDetail({
       env: context.env,
       event,
+      membership: access.membership,
+      now,
+    }),
+  })
+}
+
+export const updateWishlistHandler = async (context: RequestContext): Promise<Response> => {
+  const access = await requireEventAccess(context)
+  const input = parseBody(wishlistInputSchema, await readJson(context.request))
+  const now = new Date()
+  const content = input.content.length === 0 ? null : input.content
+
+  await saveParticipantWishlist(context.env.DB, {
+    participantId: access.membership.id,
+    content,
+    now: now.toISOString(),
+  })
+
+  return json({
+    event: await buildEventDetail({
+      env: context.env,
+      event: access.event,
       membership: access.membership,
       now,
     }),

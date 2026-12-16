@@ -1,0 +1,92 @@
+# Deployment checklists
+
+Owner: `<deployment-owner>`
+
+Copy the relevant checklist into the release record and check every item with
+evidence (command output or smoke-test result).
+
+## Pre-deployment
+
+- [ ] Release commit is identified and `git status` is clean.
+- [ ] `npm ci` and `npm run check` pass.
+- [ ] `wrangler.jsonc` has real D1 `database_id` values for the target
+      environment (no `00000000-0000-0000-0000-000000000000`).
+- [ ] Staging only: `ACCESS_AUD` is the real staging AUD (no `REPLACE_WITH_`).
+- [ ] Staging only: `ACCESS_TEAM_DOMAIN` is
+      `filipefariasc.cloudflareaccess.com`, `ACCESS_REQUIRED=true`, and
+      `SESSION_TTL_HOURS=6`.
+- [ ] Production only: `ACCESS_REQUIRED=false`, no Access application exists on
+      `amigosecreto.filipefariasc.dev`, and `SESSION_TTL_HOURS` is unset.
+- [ ] `workers_dev` and `preview_urls` are `false`; custom-domain routes match
+      the environment hostnames.
+- [ ] Google OAuth client exists for the environment with the exact redirect
+      URI; credentials are stored as Worker secrets.
+- [ ] `ARCHIVE_SSEC_KEY` (64 hex chars) is stored in the secret manager and
+      Worker secrets (production; staging only if enabling archive tests).
+- [ ] Email Worker service binding names are `fmail-staging` /
+      `fmail-production` and the Workers are deployed.
+- [ ] No secrets, real allowlist emails, or personal data are staged in git.
+- [ ] Migrations `0002_auth_identities.sql` and
+      `0003_gift_rules_and_wishlists.sql` are additive and applied before deploy.
+- [ ] Previous successful deployment ID is recorded for rollback.
+- [ ] `npx wrangler deploy --dry-run --env <environment>` lists the expected
+      bindings and vars.
+
+## Staging deployment
+
+- [ ] Access application has a 6-hour session, Google IdP, and an email
+      allowlist policy only (no Bypass/Everyone).
+- [ ] Reviewers are Google test users in `amigo-secreto-staging`.
+- [ ] `npm run db:migrate:staging` applied successfully.
+- [ ] `npm run deploy:staging` succeeded; custom domain route is active.
+- [ ] Unauthenticated staging request redirects to Cloudflare Access.
+- [ ] Non-allowlisted Google account is denied by Access.
+- [ ] Allowlisted Google account signs in; `amigo_secreto_session` cookie has
+      `Max-Age=21600`.
+- [ ] `GET /api/config` shows staging, dev login disabled, Google login
+      enabled.
+- [ ] `/`, `/privacidade`, and `/termos` render in the brand style and pt-BR
+      after Access login without an app session; last-updated date and footer
+      links are visible. `/painel` signed out redirects to login.
+- [ ] Create event with/without BRL range, set a wishlist, verify accepted
+      members see it while invitation preview shows only the budget; send
+      invitation email, open invite link signed out → Google → confirmation,
+      accept, reopen → already-member alert, draw with >= 3 participants,
+      verify sealed-envelope reveal and latest recipient hint, private
+      assignment view verified, settings/budget locked after draw.
+- [ ] Worker tail shows no unexpected `access_denied`, `id_token_rejected`, or
+      unhandled errors.
+- [ ] Staging data used for destructive tests is disposable and cleaned up.
+
+## Production deployment
+
+- [ ] Staging verification passed and release approval recorded.
+- [ ] `wrangler deploy --dry-run --env production` passes.
+- [ ] `npm run db:migrate:production` applied successfully (or reported no
+      pending migrations).
+- [ ] `npm run deploy:production` succeeded.
+- [ ] Production hostname responds without an Access redirect.
+- [ ] `/`, `/privacidade`, and `/termos` load publicly without an app session,
+      show the footer links, operator/contact, last-updated date, and the
+      wishlist/budget disclosures; `/painel` signed out redirects to login.
+- [ ] Google login works for a non-test Google account and lands on `/painel`.
+- [ ] Invitation link flow, budget preview, wishlist, and sealed-envelope reveal
+      work for an invited participant.
+- [ ] `/api/health` returns `status: "ok"`.
+- [ ] Worker tail shows no unhandled errors.
+- [ ] Retention cron schedule `17 3 * * *` is active; retention failure logs
+      are included in monitoring.
+
+## Rollback readiness
+
+- [ ] Rollback owner is identified and available.
+- [ ] Current deployment ID is recorded; `wrangler deployments list` works for
+      the environment.
+- [ ] Rollback triggers defined: elevated 5xx, auth failure for all users,
+      data corruption risk, or Access misconfiguration that cannot be fixed
+      quickly.
+- [ ] Data safety: migrations are additive; a destructive migration has a
+      verified pre-change D1 export.
+- [ ] After rollback: `/api/health`, login, invitation flow, and (staging)
+      Access login are re-verified.
+- [ ] Incident/rollback notes recorded in the release record.

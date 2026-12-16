@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ApiProblem, AppConfig, PublicUser } from '../../shared/types'
+import { createSession } from '../../worker/auth/sessions'
+import type { Env } from '../../worker/env'
 import { anonymous, failure, fetchApp, ORIGIN, signIn } from './helpers'
+import { testEnv } from './setup'
 
 describe('session and authentication boundary', () => {
   it('exposes safe configuration values', async () => {
@@ -28,6 +31,19 @@ describe('session and authentication boundary', () => {
     const payload = (await response.json()) as { user: PublicUser }
     expect(payload.user.email).toBe('olga@example.com')
     expect(payload.user.name).toBe('Olga Organizer')
+  })
+
+  it('creates a 6-hour session when SESSION_TTL_HOURS matches the staging Access session', async () => {
+    const client = await signIn('staging-ttl@example.com', 'Staging TTL')
+    const env = {
+      DB: testEnv.DB,
+      APP_ORIGIN: ORIGIN,
+      SESSION_TTL_HOURS: '6',
+    } as Env
+
+    const session = await createSession(env, client.user.id)
+    expect(session.maxAgeSeconds).toBe(6 * 60 * 60)
+    expect(new Date(session.expiresAt).getTime()).toBeGreaterThan(Date.now() + 5 * 60 * 60 * 1000)
   })
 
   it('revokes the session on logout', async () => {

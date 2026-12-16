@@ -11,6 +11,10 @@ export interface Env {
   ARCHIVE_ENABLED?: string
   ARCHIVE_SSEC_KEY?: string
   SESSION_TTL_DAYS?: string
+  SESSION_TTL_HOURS?: string
+  ACCESS_REQUIRED?: string
+  ACCESS_TEAM_DOMAIN?: string
+  ACCESS_AUD?: string
   GOOGLE_CLIENT_ID?: string
   GOOGLE_CLIENT_SECRET?: string
 }

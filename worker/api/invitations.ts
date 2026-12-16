@@ -1,6 +1,7 @@
 import type { AcceptInvitationResponse, InvitationPreview } from '../../shared/types'
 import { requireUser, type RequestContext } from '../context'
 import { findEvent, type EventRow } from '../data/events'
+import { findEventBudget, toEventBudget } from '../data/gifts'
 import { consumeInvitation, findInvitationByTokenHash, revokeInvitation } from '../data/invitations'
 import type { InvitationRow } from '../data/invitations'
 import {
@@ -70,6 +71,7 @@ export const previewInvitationHandler = async (context: RequestContext): Promise
     status = storedInvitationStatus(invitation, event, now)
   }
 
+  const budget = toEventBudget(await findEventBudget(context.env.DB, event.id))
   const preview: InvitationPreview = {
     status,
     eventId: event.id,
@@ -79,6 +81,7 @@ export const previewInvitationHandler = async (context: RequestContext): Promise
     timezone: event.timezone,
     deadline: event.invitation_deadline,
     eventStatus: event.status,
+    budget,
   }
 
   return json(preview)

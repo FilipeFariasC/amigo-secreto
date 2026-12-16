@@ -2,6 +2,9 @@
 
 - Status: accepted
 - Date: 2026-12-13
+- Identity storage extended by [ADR 0006](0006-provider-neutral-auth.md)
+  (`auth_identities` keyed by provider + subject; Google remains the first
+  implemented provider).
 
 ## Context
 

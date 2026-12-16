@@ -36,14 +36,15 @@ All API responses are `Cache-Control: no-store`.
 
 ## Events
 
-| Method | Path                                               | Role      | Notes                                                 |
-| ------ | -------------------------------------------------- | --------- | ----------------------------------------------------- |
-| GET    | `/api/events`                                      | member    | Events the user participates in, archived excluded    |
-| POST   | `/api/events`                                      | user      | Create event; organizer membership created atomically |
-| GET    | `/api/events/:eventId`                             | member    | Role-aware detail (invitations only for organizer)    |
-| PATCH  | `/api/events/:eventId/settings`                    | organizer | `{ revealToOrganizer }` while collecting only         |
-| DELETE | `/api/events/:eventId/participants/:participantId` | organizer | Before the draw; organizer cannot be removed          |
-| POST   | `/api/events/:eventId/draw`                        | organizer | After deadline, ≥3 accepted; idempotent               |
+| Method | Path                                               | Role      | Notes                                                   |
+| ------ | -------------------------------------------------- | --------- | ------------------------------------------------------- |
+| GET    | `/api/events`                                      | member    | Events the user participates in, archived excluded      |
+| POST   | `/api/events`                                      | user      | Create event; organizer membership created atomically   |
+| GET    | `/api/events/:eventId`                             | member    | Role-aware detail (invitations only for organizer)      |
+| PATCH  | `/api/events/:eventId/settings`                    | organizer | `{ revealToOrganizer?, budget? }` while collecting only |
+| PUT    | `/api/events/:eventId/wishlist`                    | member    | Set/clear own wishlist (`{ content }`)                  |
+| DELETE | `/api/events/:eventId/participants/:participantId` | organizer | Before the draw; organizer cannot be removed            |
+| POST   | `/api/events/:eventId/draw`                        | organizer | After deadline, ≥3 accepted; idempotent                 |
 
 Create body:
 
@@ -55,12 +56,28 @@ Create body:
   "timezone": "America/Sao_Paulo",
   "startsAtLocal": "2030-12-24T20:00",
   "deadlineLocal": "2030-12-20T20:00",
-  "revealToOrganizer": false
+  "revealToOrganizer": false,
+  "budget": { "minMinor": 5000, "maxMinor": 10000 }
 }
 ```
 
 Validation: deadline must be in the future and before the event start; timezone
-must be a valid IANA zone; local time must exist (DST gaps rejected).
+must be a valid IANA zone; local time must exist (DST gaps rejected). `budget`
+is optional/null; `minMinor` defaults to 0, `maxMinor` must be positive and at
+least `minMinor`, both are safe integers in centavos up to `99_999_999`.
+`currency` is always `BRL`.
+
+`EventDetail` includes `budget` (`EventBudget | null`), each accepted
+participant's `wishlist` (`string | null`), and `myAssignment` with
+`receiverWishlist`. `PATCH /api/events/:eventId/settings` accepts
+`revealToOrganizer` and/or `budget` (`null` clears it); omitted fields stay
+unchanged. Both are organizer-only and return 409 `settings_locked` after the
+draw.
+
+`PUT /api/events/:eventId/wishlist` accepts `{ "content": "..." }` (trimmed,
+max 2,000 chars; empty clears). It edits only the caller's hint and returns the
+updated `EventDetail`. Members can update after the draw until archival;
+non-members and removed participants get 404.
 
 ## Invitations
 
@@ -73,7 +90,9 @@ must be a valid IANA zone; local time must exist (DST gaps rejected).
 | POST   | `/api/invitations/:token/accept`                 | authenticated | Consumes atomically; 409 if already used/member      |
 
 Preview statuses: `open`, `already_participant`, `removed`, `expired`,
-`revoked`, `consumed`, `closed`.
+`revoked`, `consumed`, `closed`. The preview includes the event `budget` (so
+invitees see the spending rule before accepting) and never includes participant
+wishlists or participant lists.
 
 Important responses:
 
@@ -90,8 +109,15 @@ Important responses:
 
 | Method | Path                               | Role      | Notes                                                |
 | ------ | ---------------------------------- | --------- | ---------------------------------------------------- |
-| GET    | `/api/events/:eventId/assignment`  | member    | Own recipient after the draw; 409 before             |
+| GET    | `/api/events/:eventId/assignment`  | member    | Own recipient + `receiverWishlist`; 409 before       |
 | GET    | `/api/events/:eventId/assignments` | organizer | Full map only when reveal was enabled; 403 otherwise |
+
+Assignment map items use camelCase (`giverName`, `giverPictureUrl`,
+`receiverName`, `receiverPictureUrl`).
+
+Staging only: when `ACCESS_REQUIRED=true`, requests that fail Cloudflare Access
+JWT verification receive `403 access_denied` (problem+json) before routing,
+including static routes. Production does not enable this check.
 
 ## Common status codes
 
@@ -99,7 +125,7 @@ Important responses:
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | `validation_failed`, `invalid_json`, `invalid_datetime`, `deadline_in_past`, `deadline_after_event`, `cannot_remove_organizer`                                                     |
 | 401    | `unauthenticated`                                                                                                                                                                  |
-| 403    | `untrusted_origin`, `unsupported_media_type`, `organizer_only`, `organizer_reveal_disabled`                                                                                        |
+| 403    | `access_denied`, `untrusted_origin`, `unsupported_media_type`, `organizer_only`, `organizer_reveal_disabled`                                                                       |
 | 404    | `not_found`, `event_not_found`, `participant_not_found`, `invitation_not_found`                                                                                                    |
 | 409    | `draw_in_progress`, `draw_already_completed`, `not_enough_participants`, `deadline_not_reached`, `settings_locked`, `removal_closed`, `invitations_closed`, `too_many_invitations` |
 | 410    | `event_archived`, `invitation_expired`, `invitation_revoked`                                                                                                                       |
@@ -111,3 +137,5 @@ Important responses:
 - Max 100 pending invitations per event.
 - JSON bodies capped at 64 KB.
 - Titles 120 chars, descriptions 2000, locations 200, emails 254.
+- Wishlist content 2000 chars (trimmed); budget amounts are centavos in
+  `0..99_999_999` with `maxMinor >= minMinor >= 0` and `maxMinor > 0` when set.

@@ -40,7 +40,7 @@ const archiveDueEvents = async (env: Env, now: Date, ssecKey: string): Promise<n
 
     await env.ARCHIVE.put(objectKey, JSON.stringify(snapshot), {
       httpMetadata: { contentType: 'application/json' },
-      customMetadata: { eventId: event.id, schemaVersion: '1' },
+      customMetadata: { eventId: event.id, schemaVersion: '2' },
       ssecKey,
     })
 

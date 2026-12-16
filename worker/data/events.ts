@@ -33,6 +33,7 @@ export interface NewEvent {
   startsAt: string
   deadline: string
   revealToOrganizer: boolean
+  budget: { minMinor: number; maxMinor: number } | null
   now: string
 }
 
@@ -79,7 +80,7 @@ const insertEventStatement = (db: D1Database, event: NewEvent): D1PreparedStatem
       event.now,
     )
 
-/** Event and organizer membership are created atomically. */
+/** Event, organizer membership, and optional gift budget are created atomically. */
 export const createEvent = async (
   db: D1Database,
   event: NewEvent,
@@ -92,7 +93,20 @@ export const createEvent = async (
     )
     .bind(organizerParticipantId, event.id, event.organizerId, event.now)
 
-  await db.batch([insertEventStatement(db, event), organizerStatement])
+  const statements = [insertEventStatement(db, event), organizerStatement]
+  if (event.budget) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO event_budgets
+             (event_id, currency, min_minor, max_minor, created_at, updated_at)
+           VALUES (?, 'BRL', ?, ?, ?, ?)`,
+        )
+        .bind(event.id, event.budget.minMinor, event.budget.maxMinor, event.now, event.now),
+    )
+  }
+
+  await db.batch(statements)
 }
 
 export const claimForDraw = async (
@@ -137,20 +151,64 @@ export const markDrawnStatement = (
     )
     .bind(now, now, eventId)
 
-export const updateRevealSetting = async (
+export interface EventSettingsUpdate {
+  revealToOrganizer?: boolean
+  budget?: { minMinor: number; maxMinor: number } | null
+}
+
+/**
+ * Settings are only editable while collecting. The first statement touches the
+ * event conditionally; subsequent budget statements repeat the same status
+ * guard so a concurrent draw claim can never leave partial settings behind.
+ */
+export const updateEventSettings = async (
   db: D1Database,
   eventId: string,
-  reveal: boolean,
+  settings: EventSettingsUpdate,
   now: string,
 ): Promise<number> => {
-  const result = await db
-    .prepare(
-      `UPDATE events SET reveal_to_organizer = ?, updated_at = ?
-       WHERE id = ? AND status = 'collecting'`,
+  const reveal =
+    settings.revealToOrganizer === undefined ? null : settings.revealToOrganizer ? 1 : 0
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `UPDATE events
+         SET reveal_to_organizer = COALESCE(?, reveal_to_organizer), updated_at = ?
+         WHERE id = ? AND status = 'collecting'`,
+      )
+      .bind(reveal, now, eventId),
+  ]
+
+  if (settings.budget === null) {
+    statements.push(
+      db
+        .prepare(
+          `DELETE FROM event_budgets
+           WHERE event_id = ?
+             AND EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')`,
+        )
+        .bind(eventId, eventId),
     )
-    .bind(reveal ? 1 : 0, now, eventId)
-    .run()
-  return result.meta?.changes ?? 0
+  } else if (settings.budget !== undefined) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO event_budgets
+             (event_id, currency, min_minor, max_minor, created_at, updated_at)
+           SELECT ?, 'BRL', ?, ?, ?, ?
+           WHERE EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')
+           ON CONFLICT (event_id) DO UPDATE SET
+             currency = excluded.currency,
+             min_minor = excluded.min_minor,
+             max_minor = excluded.max_minor,
+             updated_at = excluded.updated_at`,
+        )
+        .bind(eventId, settings.budget.minMinor, settings.budget.maxMinor, now, now, eventId),
+    )
+  }
+
+  const results = await db.batch(statements)
+  return results[0]?.meta?.changes ?? 0
 }
 
 export const eventsReadyToArchive = async (
@@ -208,7 +266,14 @@ export const purgeEvent = async (db: D1Database, eventId: string): Promise<void>
     db.prepare('DELETE FROM assignments WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM draws WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM invitations WHERE event_id = ?').bind(eventId),
+    db
+      .prepare(
+        `DELETE FROM participant_wishlists
+         WHERE participant_id IN (SELECT id FROM participants WHERE event_id = ?)`,
+      )
+      .bind(eventId),
     db.prepare('DELETE FROM participants WHERE event_id = ?').bind(eventId),
+    db.prepare('DELETE FROM event_budgets WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM events WHERE id = ?').bind(eventId),
   ])
 }

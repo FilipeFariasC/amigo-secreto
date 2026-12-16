@@ -6,6 +6,8 @@
   "observability": {
     "enabled": true,
   },
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -32,6 +34,21 @@
   "env": {
     "staging": {
       "name": "amigo-secreto-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [
+        {
+          "pattern": "staging.amigosecreto.filipefariasc.dev",
+          "custom_domain": true,
+        },
+      ],
+      "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        // Access verification must run for static routes too, not only /api/*.
+        "run_worker_first": true,
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -55,12 +72,33 @@
       ],
       "vars": {
         "APP_ENV": "staging",
-        "APP_ORIGIN": "https://staging.example.com",
+        "APP_ORIGIN": "https://staging.amigosecreto.filipefariasc.dev",
         "ARCHIVE_ENABLED": "false",
+        "ACCESS_REQUIRED": "true",
+        "ACCESS_TEAM_DOMAIN": "filipefariasc.cloudflareaccess.com",
+        // Replace with the staging Access application's AUD tag before deploying.
+        // The Worker fails closed while this placeholder is present.
+        "ACCESS_AUD": "REPLACE_WITH_STAGING_ACCESS_AUD",
+        // Match the 6-hour Cloudflare Access session so both expire together.
+        "SESSION_TTL_HOURS": "6",
       },
     },
     "production": {
       "name": "amigo-secreto-production",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [
+        {
+          "pattern": "amigosecreto.filipefariasc.dev",
+          "custom_domain": true,
+        },
+      ],
+      "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"],
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -84,8 +122,9 @@
       ],
       "vars": {
         "APP_ENV": "production",
-        "APP_ORIGIN": "https://example.com",
+        "APP_ORIGIN": "https://amigosecreto.filipefariasc.dev",
         "ARCHIVE_ENABLED": "true",
+        "ACCESS_REQUIRED": "false",
       },
       "triggers": {
         "crons": ["17 3 * * *"],

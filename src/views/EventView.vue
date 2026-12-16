@@ -9,9 +9,14 @@ import type {
   EventParticipant,
 } from '@shared/types'
 
+import AssignmentReveal from '../components/AssignmentReveal.vue'
+import BrandArt from '../components/BrandArt.vue'
+import BudgetCard from '../components/BudgetCard.vue'
 import UserAvatar from '../components/UserAvatar.vue'
+import WishlistCard from '../components/WishlistCard.vue'
 import { api, ApiError } from '../lib/api'
 import { formatDateTimeWithZone, viewerTimeZone } from '../lib/format'
+import { currentUser } from '../lib/session'
 
 const route = useRoute()
 const eventId = computed(() => String(route.params.eventId ?? ''))
@@ -58,6 +63,10 @@ const blockerLabels: Record<NonNullable<EventDetail['drawReadiness']['blockedRea
 
 const messageFor = (problem: unknown): string =>
   problem instanceof ApiError ? problem.message : 'Algo deu errado. Tente novamente.'
+
+const applyEvent = (updated: EventDetail): void => {
+  event.value = updated
+}
 
 const load = async (): Promise<void> => {
   try {
@@ -190,15 +199,15 @@ const changeReveal = async (next: boolean): Promise<void> => {
 
 <template>
   <div class="container page">
-    <RouterLink to="/" class="back-link">← Todos os eventos</RouterLink>
+    <RouterLink to="/painel" class="back-link">← Todos os eventos</RouterLink>
 
     <p v-if="loading" class="muted" role="status">Carregando evento…</p>
 
     <div v-else-if="loadError" class="card empty-state">
-      <span class="empty-icon" aria-hidden="true">📭</span>
+      <BrandArt variant="tag" size="medium" />
       <h1>Evento indisponível</h1>
       <p class="muted">{{ loadError }}</p>
-      <RouterLink to="/" class="btn btn-primary">Voltar aos seus eventos</RouterLink>
+      <RouterLink to="/painel" class="btn btn-primary">Voltar aos seus eventos</RouterLink>
     </div>
 
     <template v-else-if="event">
@@ -227,8 +236,13 @@ const changeReveal = async (next: boolean): Promise<void> => {
       <p v-if="actionError" class="alert alert-danger" role="alert">{{ actionError }}</p>
       <p v-if="actionNotice" class="alert alert-success" role="status">{{ actionNotice }}</p>
 
-      <div class="event-layout">
+      <div class="event-layout" :class="{ 'draw-complete': event.status === 'drawn' }">
         <div class="event-main">
+          <AssignmentReveal
+            v-if="event.status === 'drawn' && event.myAssignment"
+            :assignment="event.myAssignment"
+          />
+
           <section class="card" aria-labelledby="details-heading">
             <h2 id="details-heading">Detalhes do evento</h2>
             <dl class="detail-list">
@@ -260,6 +274,19 @@ const changeReveal = async (next: boolean): Promise<void> => {
               </div>
             </dl>
           </section>
+
+          <BudgetCard
+            :event-id="event.id"
+            :budget="event.budget"
+            :can-edit="event.permissions.canChangeSettings"
+            @updated="applyEvent"
+          />
+
+          <WishlistCard
+            :event="event"
+            :current-user-id="currentUser?.id ?? ''"
+            @updated="applyEvent"
+          />
 
           <section class="card" aria-labelledby="participants-heading">
             <div class="section-heading">
@@ -380,28 +407,6 @@ const changeReveal = async (next: boolean): Promise<void> => {
                 </button>
               </li>
             </ul>
-          </section>
-
-          <section
-            v-if="event.status === 'drawn'"
-            class="card assignment-card"
-            aria-labelledby="assignment-heading"
-          >
-            <h2 id="assignment-heading">Seu amigo secreto</h2>
-            <div v-if="event.myAssignment" class="assignment-reveal">
-              <p class="muted">Seu amigo secreto é</p>
-              <div class="assignment-person">
-                <UserAvatar
-                  :name="event.myAssignment.receiverName"
-                  :picture-url="event.myAssignment.receiverPictureUrl"
-                  size="large"
-                />
-                <p class="assignment-name">{{ event.myAssignment.receiverName }}</p>
-              </div>
-              <p class="muted small">
-                Mantenha em segredo. Os outros participantes veem apenas o próprio amigo secreto.
-              </p>
-            </div>
           </section>
 
           <section

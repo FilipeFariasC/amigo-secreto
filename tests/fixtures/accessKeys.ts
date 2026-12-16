@@ -1,0 +1,23 @@
+// Test-only RSA key pair used to sign Access JWT fixtures offline.
+// Never used in any deployed environment.
+
+export const TEST_ACCESS_PUBLIC_JWK: JsonWebKey & { kid: string } = {
+  kty: 'RSA',
+  n: 'tdRBLa1_F9M_T4VIh1Gh8UxamshQBHwTkMJxkEQ3JqDdr4V4b0D82zg3o8jSiohzqpYTNeMUpKRnygfHMatjq5IH_Z_1R8PvwtB30sIhpHmxnzcsGmTjjV93LoUN6Pd0lOneAxf6gFcBAU_v767BAHcCJp_1PwCzh1KbiisUjSby6NybcXBweDO4TFGgjWQy6haEZ02S1c_Sp51Ks2hahpVNtivaUOrhbOHjOphl52gZT04JX2JKm-_TZMD6eebVwZmmksV9KbmCrV6ryL3OOodQQ7dDiehwO879st9-L_fRNQXw0ur7fFwBDuVmA9ghen4rYlAwdr2eMmi74Rl1Yw',
+  e: 'AQAB',
+  kid: 'test-key-1',
+  alg: 'RS256',
+  use: 'sig',
+}
+
+export const TEST_ACCESS_PRIVATE_JWK: JsonWebKey = {
+  kty: 'RSA',
+  n: 'tdRBLa1_F9M_T4VIh1Gh8UxamshQBHwTkMJxkEQ3JqDdr4V4b0D82zg3o8jSiohzqpYTNeMUpKRnygfHMatjq5IH_Z_1R8PvwtB30sIhpHmxnzcsGmTjjV93LoUN6Pd0lOneAxf6gFcBAU_v767BAHcCJp_1PwCzh1KbiisUjSby6NybcXBweDO4TFGgjWQy6haEZ02S1c_Sp51Ks2hahpVNtivaUOrhbOHjOphl52gZT04JX2JKm-_TZMD6eebVwZmmksV9KbmCrV6ryL3OOodQQ7dDiehwO879st9-L_fRNQXw0ur7fFwBDuVmA9ghen4rYlAwdr2eMmi74Rl1Yw',
+  e: 'AQAB',
+  d: 'Fhr9Z4-5rUxV3JWQGT9v6DWHqFyk-b6Z5FX3V3ormEsjWGTqHOByPTaK8SMHkacAJOOE5165kkCYi6PBcETtY5zn0spBGB32hqEwiBNo4qWW1gvvlS_hyDyscR_k7oczCa2a-5ZNMpAhQ6cTvPhqZ2OQg-CbgLLVoKSG21fcckJu_JldcRK4rvZ_4P26StM_kCh4dVAjt1KHd7jp4MWxRtRT7gplges3zfWzSZKCtphIisQMGRkrjNvxPRlECJ2NI3fu26O7pLm_C_SYMRLdXOM1ZC1ZwiH9SgaeA3pU2eYrTZC-FWQnPzHBKoDDtQI5o5OoYTaM1K9EL_sQA02vEQ',
+  p: '2X0RLGvDoIomQpK9g3LJPP8quprmgWSVY1L9wHh83HJ1S3hetZBzVhy5UNKFv4FUt9PJhs5h1Npd3yphvkqAdux7irabzRKglBaOpMBoeTuuLqyMCj5g0wK7NXIX6alxKBXb0kOOcuahz_EQJ3QD1xBNh_GWOkjUE7DIkdnw8XE',
+  q: '1ga3ftD5yepiQeYPUz3-7BrTmzdUcpL5N3arWD7B2YmXRNorjr2FEGBBdxIdNjYrUEqEBDE-g-y83HdW7NOZqJ6fNwIKtHYYR9dbue4Qlz2UqwxwAFQBFgygsH1NbOaxKa88gmKgznUlm9Ru2ov5zF-DXCF6jPXbgQ1SNzjLKhM',
+  dp: 'Sl9NXx5e4Gg9myho7Cl1jYlIiFVuG7NUrolzwryxHgV5_Nvlrzr9ZeYerPfAyvMkEFS5JoMuy0X9MdJhaFw7v-8wdAfsEV2cUefA0bAGSebRsp5IqTwZii7169nfOYU679VBvY5iiQI7NUufFY7DvWiSyrkfgUDkXPNoMxAPJ9E',
+  dq: 'hQa7uojtGMEjvU3fLKAV-G5cI9dqF6SeXgjWSw0Gs80_Rj5MYHYPZLRPPFD38yAMH-WQ1II_FwRoBqfuUVjb4uBkmW4ddTkJsm16x7_edAKEiyQ54RpVan0Cy2-2Vf-1EfGnLGtdA7XwYEDTfecOpiafoP32C_MsMbQz67rTHB0',
+  qi: 'BmMmdtbZYf4Z8mTpNYvjvkCqI__0-p0kDEvHgoTZPFQLQoCX5L9VFadbXSkyjgGMLKF0JCM5GbSPHqqKLMJhPVQbg2OSKVa02Jq--5fr7odGAq0VoMBD_eApqRwppovNpnuUXjAg3UNyJQmkOdeKkJ6jqi2TLM8kpzLdTxYq5MI',
+}

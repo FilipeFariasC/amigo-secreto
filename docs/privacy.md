@@ -1,40 +1,63 @@
 # Privacy and retention
 
+Public-facing legal text (pt-BR) lives in the SPA at `/privacidade` and
+`/termos`, linked from the footer. Those pages are a product draft, not legal
+advice. This document is the technical privacy and data-protection reference for
+engineers and operators.
+
+Controller/operator: Filipe Farias Chagas, individual creator in João Pessoa,
+Paraíba, Brazil. Privacy contact: `contato@filipefariasc.dev`. Last updated:
+2026-12-15.
+
 ## Data inventory
 
-| Data                                              | Where                 | Purpose                          | Retention                                       |
-| ------------------------------------------------- | --------------------- | -------------------------------- | ----------------------------------------------- |
-| Google subject (`sub`)                            | D1 `users`            | Stable identity                  | Until erasure request; not recycled             |
-| Name, email                                       | D1 `users`            | Display, organizer communication | Same as event/account                           |
-| Profile photo URL                                 | D1 `users`            | Show who is who                  | Same as account; image fetched from Google      |
-| Session token hash                                | D1 `sessions`         | Authentication                   | 30 days, revoked on logout                      |
-| OAuth state/nonce/PKCE                            | D1 `oauth_states`     | Login integrity                  | 10 minutes                                      |
-| Event title, location, notes, UTC times, timezone | D1 `events`           | Run the exchange                 | Live 90 days after event start, archive 90 more |
-| Invitation email (optional)                       | D1 `invitations`      | Organizer record                 | With event; tokens are hashed                   |
-| Assignment relationships                          | D1 `assignments`      | Amigo Secreto result             | With event                                      |
-| Encrypted event snapshot                          | R2 `events/<id>.json` | Historical record after hiding   | 90 days, then deleted                           |
+| Data                                              | Where                      | Purpose                           | Retention                                              |
+| ------------------------------------------------- | -------------------------- | --------------------------------- | ------------------------------------------------------ |
+| Login identity (`provider`, `provider_subject`)   | D1 `auth_identities`       | Stable identity, provider-neutral | Until erasure request; not recycled                    |
+| Legacy Google subject (`google_sub`)              | D1 `users`                 | Rollback compatibility only       | Same as account; removed in a later contract migration |
+| Name, e-mail, verified-e-mail flag                | D1 `users`                 | Display, organizer communication  | Same as event/account                                  |
+| Profile photo URL                                 | D1 `users`                 | Show who is who                   | Same as account; image fetched from Google             |
+| Session token hash                                | D1 `sessions`              | Authentication                    | 30 days production; 6 hours staging; revoked on logout |
+| OAuth state/nonce/PKCE                            | D1 `oauth_states`          | Login integrity                   | 10 minutes                                             |
+| Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) | Request header only        | Staging edge access control       | Processed per request, not stored by the app           |
+| Event title, location, notes, UTC times, timezone | D1 `events`                | Run the exchange                  | Live 90 days after event start, archive 90 more        |
+| Gift budget range (BRL, centavos)                 | D1 `event_budgets`         | Spending rule for the group       | With event                                             |
+| Wishlist/hint text (max 2,000 chars)              | D1 `participant_wishlists` | Help the group choose gifts       | With event; visible to accepted members only           |
+| Invitation email (optional)                       | D1 `invitations`           | Organizer record                  | With event; tokens are hashed                          |
+| Assignment relationships                          | D1 `assignments`           | Amigo Secreto result              | With event                                             |
+| Encrypted event snapshot                          | R2 `events/<id>.json`      | Historical record after hiding    | 90 days, then deleted                                  |
 
 No analytics, advertising pixels, tracking cookies, or third-party scripts are
 used. The session cookie is the only cookie.
+
+Only Google login and local development login are implemented today. The
+provider-neutral structure (`auth_identities`) prepares for future providers
+(such as Facebook login or e-mail one-time PINs) but does not collect or process
+data for them yet. The public privacy policy must be updated before any future
+provider is enabled. Accounts are not merged by e-mail across providers.
 
 ## Purposes and basis
 
 - **Account and session:** operate the service you asked to use.
 - **Event and assignment data:** produce and deliver the Amigo Secreto result.
+- **Gift budget and hints:** help the group agree on a spending range and gift
+  ideas; hints are visible only to accepted members of the event.
 - **Optional invitation email:** requested by the organizer when they enter an
   address.
 
 The organizer decides who is invited and what event details are entered; that
 content must be lawful and minimal. Do not enter special-category data,
-children's data, or unnecessary personal details in titles, notes, or locations.
+children's data, or unnecessary personal details in titles, notes, locations,
+hints, or budget descriptions. Removed participants' hints are excluded from
+event views; their rows remain until event purge.
 
 ## Processors and transfers
 
-| Processor                    | Role                  | Notes                                                                              |
-| ---------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| Google                       | Identity provider     | OIDC claims; browser also loads the profile photo from `*.googleusercontent.com`   |
-| Cloudflare                   | Hosting, D1, R2, logs | Data is processed in Cloudflare's network; check account jurisdiction requirements |
-| Transactional email provider | Email delivery        | Reached only by the environment email Worker through a service binding             |
+| Processor                    | Role                                  | Notes                                                                                                                                                |
+| ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google                       | Identity provider                     | OIDC claims; browser also loads the profile photo from `*.googleusercontent.com`                                                                     |
+| Cloudflare                   | Hosting, D1, R2, logs, staging Access | Data is processed in Cloudflare's network; check account jurisdiction requirements. Access identity/audit logs are retained per Zero Trust settings. |
+| Transactional email provider | Email delivery                        | Reached only by the environment email Worker through a service binding                                                                               |
 
 Profile images are loaded by the browser directly from Google with
 `referrerpolicy="no-referrer"`. The image host sees the viewer's IP address and
@@ -43,17 +66,21 @@ the requested image URL.
 ## Retention and deletion
 
 1. Event is visible for **90 days after it starts**.
-2. The retention job archives a snapshot to R2 encrypted with SSE-C
+2. The retention job archives a snapshot (schema version 2, including the gift
+   budget and accepted participants' hints) to R2 encrypted with SSE-C
    (AES-256) and hides the event from the app.
-3. After **another 90 days**, the snapshot object and the event's D1 rows are
-   deleted. User accounts and sessions are not deleted by event retention.
+3. After **another 90 days**, the snapshot object and the event's D1 rows
+   (including `event_budgets` and `participant_wishlists`) are deleted. User
+   accounts and sessions are not deleted by event retention.
 4. If archiving fails, the event stays visible (fail-safe: never hide data that
    was not archived).
 
-Erasure/access requests: the MVP has no self-service export/delete. Handle
-requests operationally: verify the requester, delete/export the user's account
-and relevant events, and remove archive objects. The organizer may need to be
-informed when shared event data is affected. Record the request and completion.
+Erasure/access requests: the MVP has no self-service export/delete. The public
+policy directs data subjects to `contato@filipefariasc.dev`. Handle requests
+operationally: verify the requester, delete/export the user's account, its
+`auth_identities` rows, and relevant events, and remove archive objects. The
+organizer may need to be informed when shared event data is affected. Record
+the request and completion.
 
 ## Security controls relevant to privacy
 
@@ -62,9 +89,20 @@ informed when shared event data is affected. Record the request and completion.
   never attach them to analytics.
 - API responses use `Cache-Control: no-store`; no personalized content is cached
   at the edge.
-- Logs omit tokens, emails, photo URLs, and assignments.
+- Logs omit tokens, emails, photo URLs, wishlists, and assignments.
+- Wishlist text is rendered with Vue text interpolation only (no HTML or link
+  previews), and the database enforces trimmed length limits.
 - Archive objects are private, SSE-C encrypted, and never served by the app.
 - Staging must not contain production personal data.
+- Staging is gated by Cloudflare Access with a Google identity provider and an
+  email allowlist; allowlist identities live in Cloudflare, not in the
+  repository. The Worker verifies the Access JWT on every route and logs only a
+  reason code, never the token or email.
+- Production intentionally has no Cloudflare Access application because
+  invitees are public; invitees authenticate to Amigo Secreto with Google and
+  receive an opaque session cookie.
+- App sessions last 30 days in production and 6 hours in staging, matching the
+  staging Access session duration.
 
 ## Known risks / follow-ups
 
@@ -73,5 +111,9 @@ informed when shared event data is affected. Record the request and completion.
 - Google photo URLs can change or stop resolving; the UI falls back to initials.
 - Cloudflare request logs may capture invitation URLs if full-URL logging is
   enabled. Prefer minimal retention and check Logpush configuration.
+- Cloudflare Zero Trust/Access logs may retain reviewer emails, login events,
+  and source IPs for the staging hostname according to account settings.
+  Restrict Zero Trust dashboard access, review retention, and keep staging
+  allowlists minimal.
 - No DPIA has been produced. For large-scale or special-category use, complete
   one before production.

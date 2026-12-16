@@ -75,17 +75,22 @@ const safeOrigin = (value: string): string | null => {
   }
 }
 
+/** Post-login default for authenticated pages; `/` is the public home. */
+export const DEFAULT_RETURN_TO = '/painel'
+
 /** Prevent open redirects: only same-site absolute paths are honoured. */
 export const safeReturnTo = (value: string | null | undefined): string => {
-  if (!value) return '/'
-  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/'
-  if (value.length > 512) return '/'
+  if (!value) return DEFAULT_RETURN_TO
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+    return DEFAULT_RETURN_TO
+  }
+  if (value.length > 512) return DEFAULT_RETURN_TO
 
   try {
     const url = new URL(value, 'https://app.local')
-    if (url.origin !== 'https://app.local') return '/'
+    if (url.origin !== 'https://app.local') return DEFAULT_RETURN_TO
     return `${url.pathname}${url.search}${url.hash}`
   } catch {
-    return '/'
+    return DEFAULT_RETURN_TO
   }
 }

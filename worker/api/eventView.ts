@@ -1,6 +1,7 @@
 import type { EventDetail, EventInvitation, EventParticipant } from '../../shared/types'
 import type { EventRow } from '../data/events'
 import { findDrawByEvent, findAssignmentForParticipant, listAssignments } from '../data/draws'
+import { findEventBudget, listWishlistsForEvent, toEventBudget } from '../data/gifts'
 import type { InvitationRow } from '../data/invitations'
 import { listEventInvitations } from '../data/invitations'
 import type { ParticipantWithUser } from '../data/participants'
@@ -8,13 +9,17 @@ import { listAcceptedParticipants } from '../data/participants'
 import { drawBlocker, invitationStatusLabel, MIN_DRAW_PARTICIPANTS } from '../domain/rules'
 import type { Env } from '../env'
 
-export const toEventParticipant = (participant: ParticipantWithUser): EventParticipant => ({
+export const toEventParticipant = (
+  participant: ParticipantWithUser,
+  wishlist: string | null,
+): EventParticipant => ({
   id: participant.id,
   userId: participant.user_id,
   name: participant.name,
   pictureUrl: participant.picture_url,
   role: participant.role,
   joinedAt: participant.joined_at,
+  wishlist,
 })
 
 export const toEventInvitation = (row: InvitationRow, now: Date): EventInvitation => ({
@@ -42,7 +47,11 @@ export const buildEventDetail = async (options: {
   const { env, event, membership, now } = options
   const isOrganizer = membership.role === 'organizer'
 
-  const participants = await listAcceptedParticipants(env.DB, event.id)
+  const [participants, budgetRow, wishlists] = await Promise.all([
+    listAcceptedParticipants(env.DB, event.id),
+    findEventBudget(env.DB, event.id),
+    listWishlistsForEvent(env.DB, event.id),
+  ])
   const organizer = participants.find((participant) => participant.role === 'organizer')
 
   const blocker = drawBlocker({
@@ -63,6 +72,7 @@ export const buildEventDetail = async (options: {
     ? {
         receiverName: myAssignmentRow.receiver_name,
         receiverPictureUrl: myAssignmentRow.receiver_picture_url,
+        receiverWishlist: myAssignmentRow.receiver_wishlist,
       }
     : null
 
@@ -91,12 +101,15 @@ export const buildEventDetail = async (options: {
     deadline: event.invitation_deadline,
     status: event.status,
     revealToOrganizer: event.reveal_to_organizer === 1,
+    budget: toEventBudget(budgetRow),
     role: membership.role,
     organizer: {
       name: organizer?.name ?? membership.name,
       pictureUrl: organizer?.picture_url ?? null,
     },
-    participants: participants.map(toEventParticipant),
+    participants: participants.map((participant) =>
+      toEventParticipant(participant, wishlists.get(participant.id) ?? null),
+    ),
     invitations: invitations ? invitations.map((row) => toEventInvitation(row, now)) : null,
     draw: draw ? { drawnAt: draw.created_at, participantCount: draw.participant_count } : null,
     myAssignment,

@@ -5,7 +5,15 @@ APP_ENV=development
 APP_ORIGIN=http://localhost:8787
 EXTRA_ALLOWED_ORIGINS=http://localhost:5173
 ALLOW_DEV_LOGIN=true
+# SESSION_TTL_HOURS overrides SESSION_TTL_DAYS when positive (staging uses 6).
 SESSION_TTL_DAYS=30
+SESSION_TTL_HOURS=
+
+# Cloudflare Access verification is disabled locally. Staging sets
+# ACCESS_REQUIRED=true; production sets it to false (public for invitees).
+ACCESS_REQUIRED=false
+ACCESS_TEAM_DOMAIN=
+ACCESS_AUD=
 
 # Google OAuth client (optional locally; the dev login works without it).
 GOOGLE_CLIENT_ID=

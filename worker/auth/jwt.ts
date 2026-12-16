@@ -6,6 +6,8 @@
  * authorization request that this Worker started.
  */
 
+import { decodeJwtJson, splitJwt, verifyRs256Signature, type JwtHeader } from './jwt-crypto'
+
 const GOOGLE_ISSUERS = new Set(['accounts.google.com', 'https://accounts.google.com'])
 const CLOCK_SKEW_SECONDS = 60
 
@@ -38,12 +40,6 @@ interface JsonWebKeySet {
 
 interface GoogleJwk extends JsonWebKey {
   kid?: string
-}
-
-interface JwtHeader {
-  alg: string
-  kid?: string
-  typ?: string
 }
 
 interface JwtPayload {
@@ -99,49 +95,13 @@ const getJwks = async (forceRefresh = false): Promise<JsonWebKeySet> => {
   return jwks
 }
 
-const decodeBase64UrlJson = <T>(segment: string): T => {
-  const normalized = segment.replace(/-/g, '+').replace(/_/g, '/')
-  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')
-  const binary = atob(padded)
-  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
-  return JSON.parse(new TextDecoder().decode(bytes)) as T
-}
+const findSigningKey = async (kid: string | undefined): Promise<JsonWebKey | null> => {
+  const jwks = await getJwks()
+  const cached = jwks.keys.find((candidate) => candidate.kid === kid)
+  if (cached) return cached
 
-const decodeBase64UrlBytes = (segment: string): Uint8Array => {
-  const normalized = segment.replace(/-/g, '+').replace(/_/g, '/')
-  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')
-  const binary = atob(padded)
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0))
-}
-
-const importRsaKey = async (jwk: JsonWebKey): Promise<CryptoKey> =>
-  crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, [
-    'verify',
-  ])
-
-const verifySignature = async (token: string, jwks: JsonWebKeySet): Promise<void> => {
-  const segments = token.split('.')
-  if (segments.length !== 3) throw new IdTokenError('Malformed ID token.')
-  const [headerSegment, payloadSegment, signatureSegment] = segments as [string, string, string]
-
-  const header = decodeBase64UrlJson<JwtHeader>(headerSegment)
-  if (header.alg !== 'RS256') throw new IdTokenError('Unexpected ID token algorithm.')
-
-  let jwk = jwks.keys.find((candidate) => candidate.kid === header.kid)
-  if (!jwk) {
-    jwk = (await getJwks(true)).keys.find((candidate) => candidate.kid === header.kid)
-  }
-  if (!jwk) throw new IdTokenError('ID token signing key not found.')
-
-  const key = await importRsaKey(jwk)
-  const signedData = new TextEncoder().encode(`${headerSegment}.${payloadSegment}`)
-  const valid = await crypto.subtle.verify(
-    'RSASSA-PKCS1-v1_5',
-    key,
-    decodeBase64UrlBytes(signatureSegment),
-    signedData,
-  )
-  if (!valid) throw new IdTokenError('ID token signature is invalid.')
+  const refreshed = await getJwks(true)
+  return refreshed.keys.find((candidate) => candidate.kid === kid) ?? null
 }
 
 export const verifyGoogleIdToken = async (options: {
@@ -154,10 +114,21 @@ export const verifyGoogleIdToken = async (options: {
   const now = options.now ?? new Date()
   const nowSeconds = Math.floor(now.getTime() / 1000)
 
-  const jwks = await getJwks()
-  await verifySignature(idToken, jwks)
+  const segments = splitJwt(idToken)
+  if (!segments) throw new IdTokenError('Malformed ID token.')
 
-  const payload = decodeBase64UrlJson<JwtPayload>(idToken.split('.')[1] as string)
+  const header = decodeJwtJson<JwtHeader>(segments.headerSegment)
+  if (!header) throw new IdTokenError('Malformed ID token.')
+  if (header.alg !== 'RS256') throw new IdTokenError('Unexpected ID token algorithm.')
+
+  const jwk = await findSigningKey(typeof header.kid === 'string' ? header.kid : undefined)
+  if (!jwk) throw new IdTokenError('ID token signing key not found.')
+
+  const valid = await verifyRs256Signature(segments, jwk).catch(() => false)
+  if (!valid) throw new IdTokenError('ID token signature is invalid.')
+
+  const payload = decodeJwtJson<JwtPayload>(segments.payloadSegment)
+  if (!payload) throw new IdTokenError('Malformed ID token.')
 
   if (typeof payload.iss !== 'string' || !GOOGLE_ISSUERS.has(payload.iss)) {
     throw new IdTokenError('Unexpected ID token issuer.')

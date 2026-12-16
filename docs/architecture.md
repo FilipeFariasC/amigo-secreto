@@ -5,8 +5,11 @@
 ```mermaid
 flowchart LR
   B[Browser SPA] -->|HTTPS| W[Cloudflare Worker]
-  W -->|static assets| A[dist/]
-  W -->|JSON /api/*| H[HTTP layer]
+  AC[Cloudflare Access, staging only] -.->|edge login| B
+  AC -.-> W
+  W -->|access JWT check when required| X[Access guard]
+  X -->|static assets| A[dist/]
+  X -->|JSON /api/*| H[HTTP layer]
   H --> D[Domain rules]
   H --> DB[(D1)]
   H --> S[Session + OIDC adapter]
@@ -17,24 +20,28 @@ flowchart LR
   R --> DB
 ```
 
-One deployable Worker serves the built SPA and the API. `run_worker_first` is
-limited to `/api/*`; everything else is served from the asset binding with
-single-page-application fallback.
+One deployable Worker serves the built SPA and the API. Production limits
+`run_worker_first` to `/api/*`; static files are served from the asset binding
+with single-page-application fallback. Staging runs the Worker first for every
+route (`run_worker_first: true`) because Cloudflare Access is enforced at the
+edge and the JWT is verified in the Worker before either assets or API
+handlers run. Staging is the only environment with Access; production is
+public-facing for invitees.
 
 ## Layers
 
-| Path              | Responsibility                                                        |
-| ----------------- | --------------------------------------------------------------------- |
-| `src/`            | Vue views, router, API client, session state, formatting              |
-| `shared/`         | Zod input contracts and API DTO types shared by both sides            |
-| `worker/app.ts`   | Routing, CSRF/origin checks, session resolution, error mapping        |
-| `worker/http/`    | Responses (JSON + RFC 9457-style problems), cookies, security headers |
-| `worker/auth/`    | Google OIDC adapter, ID-token verification, sessions                  |
-| `worker/domain/`  | Pure rules: timezone conversion, draw, tokens, eligibility            |
-| `worker/data/`    | D1 SQL adapters and row mappers                                       |
-| `worker/api/`     | Use cases: events, invitations, participants, assignments             |
-| `worker/email/`   | Service-binding transport for invitation email                        |
-| `worker/archive/` | Snapshot builder and 90+90-day retention job                          |
+| Path              | Responsibility                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `src/`            | Vue views (public home/legal, private app), brand tokens/components, router, API client, session state   |
+| `shared/`         | Zod input contracts, DTO types, and BRL minor-unit money helpers shared by both sides                    |
+| `worker/app.ts`   | Routing, CSRF/origin checks, session resolution, error mapping                                           |
+| `worker/http/`    | Responses (JSON + RFC 9457-style problems), cookies, security headers                                    |
+| `worker/auth/`    | Provider-neutral identity/login use case, Google + dev adapters, OAuth state, Access JWT guard, sessions |
+| `worker/domain/`  | Pure rules: identity contracts, timezone conversion, draw, tokens, eligibility                           |
+| `worker/data/`    | D1 SQL adapters and row mappers                                                                          |
+| `worker/api/`     | Use cases: events, budgets, wishlists, invitations, participants, assignments                            |
+| `worker/email/`   | Service-binding transport for invitation email                                                           |
+| `worker/archive/` | Snapshot builder and 90+90-day retention job                                                             |
 
 Dependencies point inward: `api` may use `data` and `domain`, `domain` imports
 neither HTTP nor D1. The draw algorithm and timezone conversion are pure and
@@ -42,13 +49,25 @@ tested without the Workers runtime.
 
 ## Data model
 
-`users` (Google subject, name, email, photo), `sessions` (hashed opaque token),
-`oauth_states` (hashed state + nonce + PKCE verifier), `events`,
-`participants`, `invitations`, `draws`, `assignments`.
+`users` (profile + legacy `google_sub`), `auth_identities` (provider +
+provider subject → user), `sessions` (hashed opaque token), `oauth_states`
+(hashed state + provider + nonce + PKCE verifier), `events`, `participants`,
+`invitations`, `draws`, `assignments`, `event_budgets` (optional BRL range in
+integer centavos), `participant_wishlists` (one plain-text hint per
+participant).
 
 Key constraints:
 
-- `users.google_sub` unique; email/name/photo are mutable profile attributes.
+- `auth_identities` primary key `(provider, provider_subject)`; one user may
+  have multiple identities in the future. Provider ids are non-empty text, not a
+  database enum. Email/name/photo are mutable profile attributes.
+- `users.google_sub` remains unique as a temporary dual-write compatibility
+  column for rollback during expand/contract; login lookup uses
+  `auth_identities`, never e-mail or the legacy column first.
+- `event_budgets` is one-to-one with `events` (`currency = 'BRL'`,
+  `max_minor >= min_minor >= 0`); absence means no spending range.
+- `participant_wishlists` is one-to-one with `participants`, trimmed non-empty
+  text up to 2,000 characters; absence means no hint.
 - `participants(event_id, user_id)` unique; role `organizer|participant`,
   status `accepted|removed`.
 - `invitations.token_hash` unique; raw tokens are never stored.
@@ -60,18 +79,86 @@ All timestamps are ISO-8601 UTC strings. Personal data is intentionally minimal.
 
 ## Authentication and sessions
 
+Sign-in is provider-neutral: adapters verify provider credentials and return a
+`VerifiedIdentity`; the shared `signIn` use case resolves the user by
+`(provider, subject)` in `auth_identities` and issues the session. See
+[docs/auth.md](auth.md) and [ADR 0006](adr/0006-provider-neutral-auth.md).
+
 1. `GET /api/auth/google/start` creates random `state`, `nonce` and PKCE
-   verifier; only the state hash is stored, with a 10-minute expiry.
+   verifier; only the state hash is stored, bound to provider `google`, with a
+   10-minute expiry.
 2. Google redirects to `GET /api/auth/google/callback`.
 3. The Worker validates the ID token signature against Google JWKS, plus
    `iss`, `aud`, `exp`, `iat`, `nbf`, `azp`, `nonce`, and requires a verified
-   email and `sub`. JWKS/discovery are cached in-isolate for one hour.
-4. A random 32-byte session token is stored in a `HttpOnly`, `SameSite=Lax`
-   cookie. Only its SHA-256 hash is persisted, with a 30-day expiry.
-5. Logout deletes the session row and clears the cookie.
+   email and `sub`. JWKS/discovery are cached in-isolate for one hour. The
+   callback consumes the state only when its stored provider matches.
+4. The Google adapter returns `{ identity, returnTo }`; the shared sign-in use
+   case upserts the user by `auth_identities` and dual-writes
+   `users.google_sub` for rollback compatibility.
+5. A random 32-byte session token is stored in a `HttpOnly`, `SameSite=Lax`
+   cookie. Only its SHA-256 hash is persisted. Expiry defaults to 30 days
+   (`SESSION_TTL_DAYS`); staging sets `SESSION_TTL_HOURS=6` to match its
+   Cloudflare Access session.
+6. Logout deletes the session row and clears the cookie.
 
-Dev login creates `google_sub = dev:<email>` and is refused when
-`APP_ENV=production`, regardless of the flag.
+Dev login uses provider `dev` with the lowercased e-mail as subject; the legacy
+column receives `dev:<email>`, matching pre-migration rows. It is refused when
+`APP_ENV=production`, regardless of the flag. Accounts are never merged by
+e-mail across providers.
+
+### Public and private routes
+
+| Route                             | Access             | Purpose                                                                            |
+| --------------------------------- | ------------------ | ---------------------------------------------------------------------------------- |
+| `/`                               | Public             | Branded landing page and “Começar um Amigo Secreto” CTA                            |
+| `/privacidade`, `/termos`         | Public             | pt-BR privacy policy and terms                                                     |
+| `/login`                          | Public             | Google/development authentication                                                  |
+| `/painel`                         | Private            | Event dashboard                                                                    |
+| `/events/new`, `/events/:eventId` | Private            | Event creation and event workspace                                                 |
+| `/invite/:token`                  | Private after auth | Invitation confirmation; unauthenticated visits go through login/Google and return |
+
+Login defaults to `/painel` when no valid same-site `returnTo` is supplied.
+Route guards are a UX control; Worker API authorization (`requireUser`,
+`requireEventAccess`, `requireOrganizer`) remains the security boundary. Public
+pages contain no event or participant data. On staging every route (including
+public SPA pages) still requires Cloudflare Access; production is public-facing
+for `/`, `/privacidade`, `/termos`, and `/login`.
+
+### Cloudflare Access (staging)
+
+When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
+`Cf-Access-Jwt-Assertion` header before routing, assets, or API handling:
+
+- RS256 only, using the team JWKS at
+  `https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs` cached for one hour.
+  Unknown key ids trigger one forced refresh with a 60-second cooldown; concurrent
+  refreshes coalesce.
+- Validates `iss` (`https://<ACCESS_TEAM_DOMAIN>`), `aud` contains
+  `ACCESS_AUD`, and `exp`, `iat`, `nbf` with 60 seconds of clock skew.
+- Missing/placeholder config, missing header, invalid token, or JWKS failure
+  fails closed with `403 access_denied` and logs only a reason code. See
+  [ADR 0005](adr/0005-cloudflare-access-staging.md) and
+  [deploy/cloudflare-access.md](deploy/cloudflare-access.md).
+
+## Gift rules, wishlists, and reveal
+
+- The organizer may set an optional BRL budget (`minMinor`, `maxMinor` in
+  centavos) at creation or with `PATCH /api/events/:eventId/settings`. Budget
+  changes are locked once the event leaves `collecting`. Invitation previews
+  include the budget so invitees see the rule before accepting, but never
+  include participant hints.
+- Each accepted participant can set, update, or clear only their own plain-text
+  wishlist (up to 2,000 characters). Non-members and removed participants get
+  `404`. Hints are visible to accepted event members, stay editable after the
+  draw until archival, and are rendered strictly as text (Vue interpolation; no
+  HTML or link previews).
+- When the draw exists, the event page presents the assignment inside a sealed
+  envelope. The recipient name appears only after the user activates “Abrir meu
+  amigo secreto”, with reduced-motion users receiving the final state
+  immediately. The assignment response and event detail include the recipient's
+  latest wishlist (`receiverWishlist`).
+- Archive snapshots (`schemaVersion: 2`) include the budget and accepted
+  participants' hints; the purge job deletes both tables with the event rows.
 
 ## Invitation lifecycle
 
@@ -131,7 +218,7 @@ The setting can change only while `collecting`.
   successful write is the event hidden. If the key is missing or invalid,
   nothing is hidden.
 - `archived_at <= now - 90 days`: delete the R2 object and the live event rows
-  (assignments, draw, invitations, participants, event).
+  (assignments, draw, invitations, wishlists, participants, budget, event).
 - The daily cron runs at 03:17 UTC in production; staging keeps it disabled.
 - Archive objects are never served by the application.
 
@@ -148,4 +235,15 @@ The setting can change only while `collecting`.
 - Static SPA responses get the same baseline from `public/_headers`
   (plus `X-Robots-Tag: noindex`; `robots.txt` disallows crawling). Hashed assets
   under `/assets/*` are cached immutably.
-- Error logs contain event names/statuses, never tokens, emails, or assignments.
+- Error logs contain event names/statuses, never tokens, emails, wishlists, or
+  assignments.
+- Wishlist text is user content: Vue escapes interpolation, there is no
+  `v-html`, and the API accepts only plain text with a 2,000-character limit.
+  Removed participants' hints are filtered out of event views.
+- Brand identity, assets, contrast, motion, and voice are documented in
+  [docs/brand.md](brand.md); tokens and assets are static and require no
+  external hosts.
+- Staging Access bypass/misconfiguration fails closed in the Worker; the
+  staging AUD placeholder fails closed until replaced at deploy time.
+  `workers_dev` and preview URLs are disabled so Access cannot be bypassed via
+  an alternate hostname.

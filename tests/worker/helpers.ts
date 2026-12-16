@@ -18,6 +18,7 @@ export interface TestClient {
   user: PublicUser
   get(path: string): Promise<Response>
   post(path: string, body?: unknown): Promise<Response>
+  put(path: string, body?: unknown): Promise<Response>
   patch(path: string, body?: unknown): Promise<Response>
   delete(path: string): Promise<Response>
 }
@@ -66,6 +67,7 @@ export const signIn = async (email: string, name: string): Promise<TestClient> =
     user: payload.user,
     get: (path) => fetchApp(path, { headers: { cookie } }),
     post: (path, body = {}) => client('POST')(path, body),
+    put: (path, body = {}) => client('PUT')(path, body),
     patch: (path, body = {}) => client('PATCH')(path, body),
     delete: (path) => client('DELETE')(path, {}),
   }
@@ -90,6 +92,7 @@ export interface EventOverrides {
   startsAtLocal?: string
   deadlineLocal?: string
   revealToOrganizer?: boolean
+  budget?: { minMinor?: number; maxMinor: number } | null
 }
 
 export const createEvent = async (

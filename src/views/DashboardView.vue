@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 
 import type { EventSummary } from '@shared/types'
 
+import BrandArt from '../components/BrandArt.vue'
 import { api, ApiError } from '../lib/api'
 import { formatDateTimeWithZone, viewerTimeZone } from '../lib/format'
 
@@ -33,25 +34,29 @@ onMounted(async () => {
 
 <template>
   <div class="container page">
-    <section class="page-heading">
+    <section class="page-heading dashboard-heading" :class="{ compact: events.length > 0 }">
       <div>
         <p class="eyebrow">Seus eventos</p>
         <h1>Quem vai presentear quem?</h1>
         <p class="muted">
-          Convide seu grupo, defina o prazo e sortee os nomes quando todos confirmarem.
+          Convide seu grupo, combine pistas e valor, defina o prazo e sorteie os nomes quando todos
+          confirmarem.
         </p>
       </div>
-      <RouterLink to="/events/new" class="btn btn-primary">Criar evento</RouterLink>
+      <div class="dashboard-heading-actions">
+        <BrandArt v-if="events.length === 0" variant="gift" size="small" />
+        <RouterLink to="/events/new" class="btn btn-primary">Criar um Amigo Secreto</RouterLink>
+      </div>
     </section>
 
     <p v-if="loading" class="muted" role="status">Carregando eventos…</p>
     <p v-else-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
 
-    <div v-else-if="events.length === 0" class="empty-state card">
-      <span class="empty-icon" aria-hidden="true">🎄</span>
+    <div v-else-if="events.length === 0" class="empty-state card gift-tag">
+      <BrandArt variant="gift" size="medium" />
       <h2>Nenhum evento ainda</h2>
       <p class="muted">Crie seu primeiro Amigo Secreto e compartilhe os links de convite.</p>
-      <RouterLink to="/events/new" class="btn btn-primary">Criar evento</RouterLink>
+      <RouterLink to="/events/new" class="btn btn-primary">Começar um Amigo Secreto</RouterLink>
     </div>
 
     <ul v-else class="event-grid">

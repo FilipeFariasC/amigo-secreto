@@ -2,6 +2,9 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
+import { parseBrlToMinor } from '@shared/money'
+
+import BrandArt from '../components/BrandArt.vue'
 import { api, ApiError } from '../lib/api'
 import { timezoneOptions, viewerTimeZone } from '../lib/format'
 
@@ -16,6 +19,9 @@ const form = reactive({
   startsAtLocal: '',
   deadlineLocal: '',
   revealToOrganizer: false,
+  budgetEnabled: false,
+  budgetMin: '',
+  budgetMax: '',
 })
 
 const fieldErrors = ref<Record<string, string>>({})
@@ -41,9 +47,27 @@ onMounted(() => {
   form.deadlineLocal = toLocalInput(deadline)
 })
 
+const budgetForSubmit = (): { minMinor: number; maxMinor: number } | null | string => {
+  if (!form.budgetEnabled) return null
+
+  const minMinor = form.budgetMin.trim() === '' ? 0 : parseBrlToMinor(form.budgetMin)
+  const maxMinor = parseBrlToMinor(form.budgetMax)
+  if (minMinor === null) return 'Informe um valor mínimo válido, como 50,00.'
+  if (maxMinor === null) return 'Informe um valor máximo válido, como 100,00.'
+  if (maxMinor < minMinor) return 'O valor máximo precisa ser maior ou igual ao mínimo.'
+  return { minMinor, maxMinor }
+}
+
 const submit = async (): Promise<void> => {
   fieldErrors.value = {}
   formError.value = null
+
+  const budget = budgetForSubmit()
+  if (typeof budget === 'string') {
+    fieldErrors.value = { budgetMax: budget }
+    return
+  }
+
   submitting.value = true
 
   try {
@@ -55,6 +79,7 @@ const submit = async (): Promise<void> => {
       startsAtLocal: form.startsAtLocal,
       deadlineLocal: form.deadlineLocal,
       revealToOrganizer: form.revealToOrganizer,
+      budget,
     })
 
     await router.push(`/events/${response.event.id}`)
@@ -73,12 +98,18 @@ const submit = async (): Promise<void> => {
 
 <template>
   <div class="container page narrow">
-    <RouterLink to="/" class="back-link">← Todos os eventos</RouterLink>
-    <h1>Criar um Amigo Secreto</h1>
-    <p class="muted">
-      Os horários são informados no fuso do evento e armazenados em UTC. Cada participante vê no
-      próprio fuso.
-    </p>
+    <RouterLink to="/painel" class="back-link">← Todos os eventos</RouterLink>
+    <div class="create-heading">
+      <div>
+        <p class="eyebrow">Novo evento</p>
+        <h1>Criar um Amigo Secreto</h1>
+        <p class="muted">
+          Os horários são informados no fuso do evento e armazenados em UTC. Cada participante vê no
+          próprio fuso.
+        </p>
+      </div>
+      <BrandArt variant="tag" size="small" />
+    </div>
 
     <form class="card form" novalidate @submit.prevent="submit">
       <p v-if="formError" class="alert alert-danger" role="alert">{{ formError }}</p>
@@ -168,11 +199,70 @@ const submit = async (): Promise<void> => {
         </label>
       </div>
 
+      <section class="gift-card form-section" aria-labelledby="budget-heading">
+        <p class="eyebrow">Regras do presente</p>
+        <h2 id="budget-heading">Faixa de valores (opcional)</h2>
+        <div class="field field-inline">
+          <input
+            id="budget-enabled"
+            v-model="form.budgetEnabled"
+            type="checkbox"
+            class="checkbox"
+          />
+          <label for="budget-enabled">Combinar uma faixa de presente em reais</label>
+        </div>
+
+        <div v-if="form.budgetEnabled" class="field-grid">
+          <div class="field">
+            <label for="budget-min">Valor mínimo (R$)</label>
+            <input
+              id="budget-min"
+              v-model="form.budgetMin"
+              type="text"
+              inputmode="decimal"
+              placeholder="0,00"
+              autocomplete="off"
+            />
+            <p class="hint">Deixe em branco para começar em zero.</p>
+          </div>
+          <div class="field">
+            <label for="budget-max">Valor máximo (R$)</label>
+            <input
+              id="budget-max"
+              v-model="form.budgetMax"
+              type="text"
+              inputmode="decimal"
+              placeholder="100,00"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <p
+          v-if="
+            fieldErrors.budgetMax ||
+            fieldErrors['budget.maxMinor'] ||
+            fieldErrors.budgetMin ||
+            fieldErrors['budget.minMinor']
+          "
+          class="field-error"
+          role="alert"
+        >
+          {{
+            fieldErrors.budgetMax ||
+            fieldErrors['budget.maxMinor'] ||
+            fieldErrors.budgetMin ||
+            fieldErrors['budget.minMinor']
+          }}
+        </p>
+        <p class="hint">Opcional. O organizador pode ajustar antes do sorteio.</p>
+      </section>
+
       <div class="form-actions">
         <button type="submit" class="btn btn-primary" :disabled="submitting">
           {{ submitting ? 'Criando…' : 'Criar evento' }}
         </button>
-        <RouterLink to="/" class="btn btn-ghost">Cancelar</RouterLink>
+        <RouterLink to="/painel" class="btn btn-ghost">Cancelar</RouterLink>
       </div>
     </form>
   </div>

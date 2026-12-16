@@ -18,6 +18,7 @@ export const getMyAssignmentHandler = async (context: RequestContext): Promise<R
     assignment: {
       receiverName: assignment.receiver_name,
       receiverPictureUrl: assignment.receiver_picture_url,
+      receiverWishlist: assignment.receiver_wishlist,
     },
   })
 }
@@ -37,5 +38,12 @@ export const listAssignmentsHandler = async (context: RequestContext): Promise<R
   }
 
   const assignments = await listAssignments(context.env.DB, access.event.id)
-  return json({ assignments })
+  return json({
+    assignments: assignments.map((row) => ({
+      giverName: row.giver_name,
+      giverPictureUrl: row.giver_picture_url,
+      receiverName: row.receiver_name,
+      receiverPictureUrl: row.receiver_picture_url,
+    })),
+  })
 }

@@ -9,17 +9,36 @@ export interface CreatedSession {
   maxAgeSeconds: number
 }
 
+const MAX_SESSION_SECONDS = 90 * 24 * 60 * 60
+const MIN_SESSION_HOURS = 1
+const DEFAULT_SESSION_DAYS = 30
+
 const sessionTtlDays = (env: Env): number => {
-  const configured = Number(env.SESSION_TTL_DAYS ?? '30')
-  if (!Number.isFinite(configured)) return 30
+  const configured = Number(env.SESSION_TTL_DAYS ?? String(DEFAULT_SESSION_DAYS))
+  if (!Number.isFinite(configured)) return DEFAULT_SESSION_DAYS
   return Math.min(90, Math.max(1, Math.floor(configured)))
+}
+
+/**
+ * `SESSION_TTL_HOURS` wins over `SESSION_TTL_DAYS` when it is a positive
+ * number, allowing staging to match Cloudflare Access's 6-hour session.
+ */
+export const sessionMaxAgeSeconds = (env: Env): number => {
+  if (env.SESSION_TTL_HOURS !== undefined && env.SESSION_TTL_HOURS.trim() !== '') {
+    const hours = Number(env.SESSION_TTL_HOURS)
+    if (Number.isFinite(hours) && hours > 0) {
+      const seconds = Math.floor(hours * 60 * 60)
+      return Math.min(MAX_SESSION_SECONDS, Math.max(MIN_SESSION_HOURS * 60 * 60, seconds))
+    }
+  }
+  return sessionTtlDays(env) * 24 * 60 * 60
 }
 
 export const createSession = async (env: Env, userId: string): Promise<CreatedSession> => {
   const token = randomToken(32)
   const tokenHash = await sha256Hex(token)
   const now = new Date()
-  const maxAgeSeconds = sessionTtlDays(env) * 24 * 60 * 60
+  const maxAgeSeconds = sessionMaxAgeSeconds(env)
   const expiresAt = new Date(now.getTime() + maxAgeSeconds * 1000).toISOString()
 
   await env.DB.prepare(

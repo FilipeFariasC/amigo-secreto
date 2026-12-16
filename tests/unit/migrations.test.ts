@@ -1,0 +1,190 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
+
+import { describe, expect, it } from 'vitest'
+
+const migrationSql = (name: string): string =>
+  readFileSync(fileURLToPath(new URL(`../../migrations/${name}`, import.meta.url).href), 'utf8')
+
+const oldSchema = (): DatabaseSync => {
+  const db = new DatabaseSync(':memory:')
+  db.exec('PRAGMA foreign_keys = ON')
+  db.exec(migrationSql('0001_init.sql'))
+  return db
+}
+
+const insertLegacyUser = (
+  db: DatabaseSync,
+  row: { id: string; googleSub: string; email: string; name: string },
+): void => {
+  db.prepare(
+    `INSERT INTO users (id, google_sub, email, email_verified, name, picture_url, created_at, updated_at)
+     VALUES (?, ?, ?, 1, ?, NULL, '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z')`,
+  ).run(row.id, row.googleSub, row.email, row.name)
+}
+
+describe('migration 0002_auth_identities', () => {
+  it('backfills Google and development identities and oauth state providers', () => {
+    const db = oldSchema()
+    insertLegacyUser(db, {
+      id: 'user-google',
+      googleSub: '109876543210987654321',
+      email: 'google@example.com',
+      name: 'Google User',
+    })
+    insertLegacyUser(db, {
+      id: 'user-dev',
+      googleSub: 'dev:olga@example.com',
+      email: 'olga@example.com',
+      name: 'Olga Dev',
+    })
+    db.prepare(
+      `INSERT INTO oauth_states (state_hash, nonce, code_verifier, return_to, created_at, expires_at)
+       VALUES ('hash-1', 'nonce', 'verifier', '/', '2026-01-01T00:00:00.000Z', '2026-01-01T00:10:00.000Z')`,
+    ).run()
+
+    db.exec(migrationSql('0002_auth_identities.sql'))
+
+    const identities = db
+      .prepare(
+        `SELECT provider, provider_subject, user_id, created_at, updated_at
+         FROM auth_identities
+         ORDER BY provider`,
+      )
+      .all()
+
+    expect(identities).toEqual([
+      {
+        provider: 'dev',
+        provider_subject: 'olga@example.com',
+        user_id: 'user-dev',
+        created_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-02T00:00:00.000Z',
+      },
+      {
+        provider: 'google',
+        provider_subject: '109876543210987654321',
+        user_id: 'user-google',
+        created_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-02T00:00:00.000Z',
+      },
+    ])
+
+    const state = db
+      .prepare('SELECT provider FROM oauth_states WHERE state_hash = ?')
+      .get('hash-1') as { provider: string }
+    expect(state.provider).toBe('google')
+
+    db.close()
+  })
+
+  it('enforces unique provider subjects and allows multiple identities per user', () => {
+    const db = oldSchema()
+    insertLegacyUser(db, {
+      id: 'user-1',
+      googleSub: 'google-subject',
+      email: 'person@example.com',
+      name: 'Person',
+    })
+    db.exec(migrationSql('0002_auth_identities.sql'))
+
+    const insertIdentity = db.prepare(
+      `INSERT INTO auth_identities (provider, provider_subject, user_id, created_at, updated_at)
+       VALUES (?, ?, ?, '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z')`,
+    )
+
+    expect(() => insertIdentity.run('google', 'google-subject', 'user-1')).toThrow()
+    expect(() => insertIdentity.run('dev', 'person@example.com', 'user-1')).not.toThrow()
+    expect(() => insertIdentity.run('google', 'other-subject', 'user-1')).not.toThrow()
+    expect(() => insertIdentity.run('google', 'missing-user', 'user-2')).toThrow()
+    expect(() => insertIdentity.run('', 'subject', 'user-1')).toThrow()
+
+    db.close()
+  })
+
+  it('defaults legacy oauth state inserts to google after the migration', () => {
+    const db = oldSchema()
+    db.exec(migrationSql('0002_auth_identities.sql'))
+
+    db.prepare(
+      `INSERT INTO oauth_states (state_hash, nonce, code_verifier, return_to, created_at, expires_at)
+       VALUES ('hash-2', 'nonce', 'verifier', '/', '2026-01-01T00:00:00.000Z', '2026-01-01T00:10:00.000Z')`,
+    ).run()
+
+    const state = db
+      .prepare('SELECT provider FROM oauth_states WHERE state_hash = ?')
+      .get('hash-2') as { provider: string }
+    expect(state.provider).toBe('google')
+
+    db.close()
+  })
+})
+
+const schemaWithEvent = (): DatabaseSync => {
+  const db = oldSchema()
+  db.exec(migrationSql('0002_auth_identities.sql'))
+  db.exec(migrationSql('0003_gift_rules_and_wishlists.sql'))
+  insertLegacyUser(db, {
+    id: 'user-1',
+    googleSub: 'google-1',
+    email: 'person@example.com',
+    name: 'Person',
+  })
+  db.prepare(
+    `INSERT INTO events
+       (id, organizer_id, title, location, timezone, starts_at, invitation_deadline,
+        created_at, updated_at)
+     VALUES ('event-1', 'user-1', 'Event', 'Room', 'UTC', '2030-12-24T20:00:00.000Z',
+             '2030-12-20T20:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+  ).run()
+  db.prepare(
+    `INSERT INTO participants (id, event_id, user_id, role, status, joined_at)
+     VALUES ('participant-1', 'event-1', 'user-1', 'organizer', 'accepted',
+             '2026-01-01T00:00:00.000Z')`,
+  ).run()
+  return db
+}
+
+describe('migration 0003_gift_rules_and_wishlists', () => {
+  it('enforces budget currency, non-negative amounts, and range ordering', () => {
+    const db = schemaWithEvent()
+    const insertBudget = db.prepare(
+      `INSERT INTO event_budgets (event_id, currency, min_minor, max_minor, created_at, updated_at)
+       VALUES (?, ?, ?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    )
+
+    expect(() => insertBudget.run('event-1', 'BRL', 0, 10000)).not.toThrow()
+    expect(() => insertBudget.run('event-1', 'BRL', 0, 10000)).toThrow()
+    expect(() => insertBudget.run('event-missing', 'BRL', 0, 10000)).toThrow()
+
+    const updateBudget = db.prepare(
+      'UPDATE event_budgets SET min_minor = ?, max_minor = ?, currency = ? WHERE event_id = ?',
+    )
+    expect(() => updateBudget.run(5000, 1000, 'BRL', 'event-1')).toThrow()
+    expect(() => updateBudget.run(-1, 1000, 'BRL', 'event-1')).toThrow()
+    expect(() => updateBudget.run(0, 1000, 'USD', 'event-1')).toThrow()
+
+    db.close()
+  })
+
+  it('stores one non-empty wishlist per participant within the length limit', () => {
+    const db = schemaWithEvent()
+    const insertWishlist = db.prepare(
+      `INSERT INTO participant_wishlists (participant_id, content, created_at, updated_at)
+       VALUES (?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    )
+
+    expect(() => insertWishlist.run('participant-1', 'Livro de receitas')).not.toThrow()
+    expect(() => insertWishlist.run('participant-1', 'Outra pista')).toThrow()
+    expect(() => insertWishlist.run('participant-missing', 'Pista')).toThrow()
+
+    db.prepare('DELETE FROM participant_wishlists WHERE participant_id = ?').run('participant-1')
+    expect(() => insertWishlist.run('participant-1', '   ')).toThrow()
+    expect(() => insertWishlist.run('participant-1', 'x'.repeat(2001))).toThrow()
+    expect(() => insertWishlist.run('participant-1', 'x'.repeat(2000))).not.toThrow()
+
+    db.close()
+  })
+})

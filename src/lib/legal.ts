@@ -1,0 +1,5 @@
+export const LEGAL_OPERATOR = 'Filipe Farias Chagas'
+export const LEGAL_CONTACT_EMAIL = 'contato@filipefariasc.dev'
+export const LEGAL_LOCATION = 'João Pessoa, Paraíba, Brasil'
+export const LEGAL_LAST_UPDATED_ISO = '2026-12-15'
+export const LEGAL_LAST_UPDATED = '15 de dezembro de 2026'

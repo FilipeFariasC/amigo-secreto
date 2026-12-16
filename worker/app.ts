@@ -1,3 +1,4 @@
+import { checkAccess, type AccessCheckOptions } from './auth/access'
 import {
   getConfig,
   getMe,
@@ -21,6 +22,7 @@ import {
   removeParticipantHandler,
   revokeInvitationHandler,
   updateEventSettingsHandler,
+  updateWishlistHandler,
 } from './api/events'
 import { acceptInvitationHandler, previewInvitationHandler } from './api/invitations'
 import { getMyAssignmentHandler, listAssignmentsHandler } from './api/assignments'
@@ -50,6 +52,7 @@ const routes: Route[] = [
     pattern: '/api/events/:eventId/settings',
     handler: updateEventSettingsHandler,
   },
+  { method: 'PUT', pattern: '/api/events/:eventId/wishlist', handler: updateWishlistHandler },
   { method: 'POST', pattern: '/api/events/:eventId/invitations', handler: createInvitationHandler },
   { method: 'GET', pattern: '/api/events/:eventId/invitations', handler: listInvitationsHandler },
   {
@@ -115,10 +118,20 @@ export const handleRequest = async (
   request: Request,
   env: Env,
   executionCtx: ExecutionContext,
+  accessOptions?: AccessCheckOptions,
 ): Promise<Response> => {
   const url = new URL(request.url)
 
   try {
+    const access = await checkAccess(request, env, accessOptions)
+    if (!access.allowed) {
+      console.warn(JSON.stringify({ level: 'warn', event: 'access_denied', reason: access.reason }))
+      return applySecurityHeaders(
+        problem(new ApiError(403, 'access_denied', 'Cloudflare Access verification failed.')),
+        env,
+      )
+    }
+
     if (!url.pathname.startsWith('/api/')) {
       return env.ASSETS.fetch(request)
     }

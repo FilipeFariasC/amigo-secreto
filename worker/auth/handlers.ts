@@ -1,22 +1,23 @@
-import { devLoginSchema } from '../../shared/contracts'
-import { MIN_PARTICIPANTS, MAX_PARTICIPANTS } from '../../shared/contracts'
+import { devLoginSchema, MAX_PARTICIPANTS, MIN_PARTICIPANTS } from '../../shared/contracts'
 import type { AppConfig } from '../../shared/types'
 import { requireUser, type RequestContext } from '../context'
-import { toPublicUser, upsertUser } from '../data/users'
+import { toPublicUser } from '../data/users'
 import { isDevLoginEnabled } from '../env'
 import { badRequest, serviceUnavailable } from '../http/errors'
 import { clearedSessionCookie, sessionCookie } from '../http/cookies'
 import { empty, json, redirect } from '../http/responses'
 import { parseBody, readJson } from '../http/request'
 import { safeReturnTo } from '../http/security'
-import { completeGoogleLogin, buildAuthorizationUrl } from './google'
-import { createSession, revokeSessionByToken, sessionTokenFromRequest } from './sessions'
+import { devLoginIdentity } from './dev'
+import { googleOAuthProvider } from './google'
+import { signIn } from './login'
+import { revokeSessionByToken, sessionTokenFromRequest } from './sessions'
 
 export const getConfig = (context: RequestContext): Response => {
   const config: AppConfig = {
     environment: context.env.APP_ENV,
     devLoginEnabled: isDevLoginEnabled(context.env),
-    googleLoginEnabled: Boolean(context.env.GOOGLE_CLIENT_ID && context.env.GOOGLE_CLIENT_SECRET),
+    googleLoginEnabled: googleOAuthProvider.isConfigured(context.env),
     minParticipants: MIN_PARTICIPANTS,
     maxParticipants: MAX_PARTICIPANTS,
   }
@@ -30,7 +31,7 @@ export const getMe = (context: RequestContext): Response => {
 
 export const startGoogleLogin = async (context: RequestContext): Promise<Response> => {
   const returnTo = safeReturnTo(context.url.searchParams.get('returnTo'))
-  const authorizationUrl = await buildAuthorizationUrl(context.env, returnTo)
+  const authorizationUrl = await googleOAuthProvider.buildAuthorizationUrl(context.env, returnTo)
   return redirect(authorizationUrl)
 }
 
@@ -47,8 +48,8 @@ export const googleCallback = async (context: RequestContext): Promise<Response>
     throw badRequest('missing_code', 'Google sign-in did not return a code.')
   }
 
-  const { user, returnTo } = await completeGoogleLogin(env, code, state)
-  const session = await createSession(env, user.id)
+  const { identity, returnTo } = await googleOAuthProvider.completeCallback(env, code, state)
+  const { session } = await signIn(env, identity)
 
   const headers = new Headers()
   headers.append('set-cookie', sessionCookie(env, session.token, session.maxAgeSeconds))
@@ -62,15 +63,8 @@ export const devLogin = async (context: RequestContext): Promise<Response> => {
   }
 
   const input = parseBody(devLoginSchema, await readJson(context.request))
-  const user = await upsertUser(env.DB, {
-    subject: `dev:${input.email.toLowerCase()}`,
-    email: input.email.toLowerCase(),
-    emailVerified: true,
-    name: input.name,
-    pictureUrl: null,
-  })
+  const { user, session } = await signIn(env, devLoginIdentity(input))
 
-  const session = await createSession(env, user.id)
   const headers = new Headers({
     'set-cookie': sessionCookie(env, session.token, session.maxAgeSeconds),
   })

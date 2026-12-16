@@ -103,15 +103,25 @@ export const findAssignmentForParticipant = async (
   db: D1Database,
   eventId: string,
   participantId: string,
-): Promise<{ receiver_name: string; receiver_picture_url: string | null } | null> =>
+): Promise<{
+  receiver_name: string
+  receiver_picture_url: string | null
+  receiver_wishlist: string | null
+} | null> =>
   db
     .prepare(
       `SELECT receiver_user.name AS receiver_name,
-              receiver_user.picture_url AS receiver_picture_url
+              receiver_user.picture_url AS receiver_picture_url,
+              wishlist.content AS receiver_wishlist
        FROM assignments a
        JOIN participants receiver ON receiver.id = a.receiver_participant_id
        JOIN users receiver_user ON receiver_user.id = receiver.user_id
+       LEFT JOIN participant_wishlists wishlist ON wishlist.participant_id = receiver.id
        WHERE a.event_id = ? AND a.giver_participant_id = ?`,
     )
     .bind(eventId, participantId)
-    .first<{ receiver_name: string; receiver_picture_url: string | null }>()
+    .first<{
+      receiver_name: string
+      receiver_picture_url: string | null
+      receiver_wishlist: string | null
+    }>()

@@ -1,12 +1,33 @@
 import { z } from 'zod'
 
+import { MAX_BUDGET_MINOR } from './money'
+
 /** Product limits. Kept small on purpose: this app targets one group per event. */
 export const MIN_PARTICIPANTS = 3
 export const MAX_PARTICIPANTS = 100
 export const MAX_PENDING_INVITATIONS = 100
+export const WISHLIST_MAX_LENGTH = 2000
 
 /** `datetime-local` inputs have no timezone suffix; the event timezone supplies it. */
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+
+const minorAmount = z
+  .number('Use a number of centavos.')
+  .int('Use whole centavos.')
+  .min(0, 'The amount cannot be negative.')
+  .max(MAX_BUDGET_MINOR, 'The amount is too large.')
+
+export const eventBudgetInputSchema = z
+  .object({
+    minMinor: minorAmount.default(0),
+    maxMinor: minorAmount.min(1, 'The maximum amount must be greater than zero.'),
+  })
+  .refine((budget) => budget.maxMinor >= budget.minMinor, {
+    message: 'The maximum amount must be at least the minimum amount.',
+    path: ['maxMinor'],
+  })
+
+export type EventBudgetInput = z.infer<typeof eventBudgetInputSchema>
 
 export const eventInputSchema = z.object({
   title: z.string().trim().min(1, 'Give the event a title.').max(120),
@@ -16,15 +37,30 @@ export const eventInputSchema = z.object({
   startsAtLocal: z.string().regex(LOCAL_DATE_TIME, 'Choose the event date and time.').max(19),
   deadlineLocal: z.string().regex(LOCAL_DATE_TIME, 'Choose the invitation deadline.').max(19),
   revealToOrganizer: z.boolean().default(false),
+  budget: eventBudgetInputSchema.nullable().optional(),
 })
 
 export type EventInput = z.infer<typeof eventInputSchema>
 
-export const eventSettingsSchema = z.object({
-  revealToOrganizer: z.boolean(),
-})
+export const eventSettingsSchema = z
+  .object({
+    revealToOrganizer: z.boolean().optional(),
+    budget: eventBudgetInputSchema.nullable().optional(),
+  })
+  .refine((settings) => settings.revealToOrganizer !== undefined || settings.budget !== undefined, {
+    message: 'Provide at least one setting to update.',
+  })
 
 export type EventSettingsInput = z.infer<typeof eventSettingsSchema>
+
+export const wishlistInputSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .max(WISHLIST_MAX_LENGTH, `Keep your hint under ${WISHLIST_MAX_LENGTH} characters.`),
+})
+
+export type WishlistInput = z.infer<typeof wishlistInputSchema>
 
 export const invitationInputSchema = z.object({
   email: z.union([z.literal(''), z.email('Enter a valid email address.').max(254)]).optional(),

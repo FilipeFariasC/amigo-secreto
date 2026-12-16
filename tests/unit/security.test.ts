@@ -21,15 +21,20 @@ describe('safeReturnTo', () => {
   it('accepts same-site paths', () => {
     expect(safeReturnTo('/events/1?x=1')).toBe('/events/1?x=1')
     expect(safeReturnTo('/invite/abc')).toBe('/invite/abc')
-    expect(safeReturnTo(null)).toBe('/')
+    expect(safeReturnTo('/')).toBe('/')
+  })
+
+  it('defaults to the private dashboard when no destination is provided', () => {
+    expect(safeReturnTo(null)).toBe('/painel')
+    expect(safeReturnTo(undefined)).toBe('/painel')
   })
 
   it('rejects open redirects', () => {
-    expect(safeReturnTo('https://evil.example')).toBe('/')
-    expect(safeReturnTo('//evil.example')).toBe('/')
-    expect(safeReturnTo('/\\evil.example')).toBe('/')
-    expect(safeReturnTo('javascript:alert(1)')).toBe('/')
-    expect(safeReturnTo('x'.repeat(1000))).toBe('/')
+    expect(safeReturnTo('https://evil.example')).toBe('/painel')
+    expect(safeReturnTo('//evil.example')).toBe('/painel')
+    expect(safeReturnTo('/\\evil.example')).toBe('/painel')
+    expect(safeReturnTo('javascript:alert(1)')).toBe('/painel')
+    expect(safeReturnTo('x'.repeat(1000))).toBe('/painel')
   })
 })
 

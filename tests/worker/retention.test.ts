@@ -4,7 +4,7 @@ import { runRetention } from '../../worker/archive/service'
 import type { Env } from '../../worker/env'
 import type { EventDetail } from '../../shared/types'
 import { testEnv } from './setup'
-import { createEvent, failure, getJson, setStartInPast, signIn } from './helpers'
+import { createEvent, failure, getJson, joinEvent, setStartInPast, signIn } from './helpers'
 
 const retentionEnv = (overrides: Partial<Env> = {}): Env =>
   ({
@@ -25,7 +25,15 @@ const eventRow = async (eventId: string) =>
 describe('retention: archive', () => {
   it('archives events older than 90 days with SSE-C and hides them', async () => {
     const organizer = await signIn(`archive-${crypto.randomUUID()}@example.com`, 'Archive Org')
-    const event = await createEvent(organizer)
+    const guest = await signIn(`archive-guest-${crypto.randomUUID()}@example.com`, 'Archive Guest')
+    const event = await createEvent(organizer, {
+      budget: { minMinor: 5000, maxMinor: 10000 },
+    })
+    await joinEvent(organizer, event.id, guest)
+    const wishlist = await guest.put(`/api/events/${event.id}/wishlist`, {
+      content: 'Livro de receitas',
+    })
+    expect(wishlist.status).toBe(200)
     await setStartInPast(event.id, 100)
 
     const report = await runRetention(retentionEnv(), new Date())
@@ -44,12 +52,17 @@ describe('retention: archive', () => {
 
     const snapshot = JSON.parse(await (object as R2ObjectBody).text()) as {
       schemaVersion: number
+      budget: { currency: string; minMinor: number; maxMinor: number } | null
       event: { id: string; title: string }
-      participants: Array<{ name: string }>
+      participants: Array<{ name: string; wishlist: string | null }>
     }
-    expect(snapshot.schemaVersion).toBe(1)
+    expect(snapshot.schemaVersion).toBe(2)
     expect(snapshot.event.id).toBe(event.id)
+    expect(snapshot.budget).toEqual({ currency: 'BRL', minMinor: 5000, maxMinor: 10000 })
     expect(snapshot.participants.length).toBeGreaterThanOrEqual(1)
+    expect(snapshot.participants.find((p) => p.name === 'Archive Guest')?.wishlist).toBe(
+      'Livro de receitas',
+    )
 
     await failure(await organizer.get(`/api/events/${event.id}`), 410, 'event_archived')
 
@@ -105,7 +118,15 @@ describe('retention: archive', () => {
 describe('retention: purge', () => {
   it('deletes the archive object and live records after the archive period', async () => {
     const organizer = await signIn(`purge-${crypto.randomUUID()}@example.com`, 'Purge Org')
-    const event = await createEvent(organizer)
+    const guest = await signIn(`purge-guest-${crypto.randomUUID()}@example.com`, 'Purge Guest')
+    const event = await createEvent(organizer, {
+      budget: { minMinor: 0, maxMinor: 5000 },
+    })
+    await joinEvent(organizer, event.id, guest)
+    expect(
+      (await guest.put(`/api/events/${event.id}/wishlist`, { content: 'Jogo de tabuleiro' }))
+        .status,
+    ).toBe(200)
     await setStartInPast(event.id, 100)
 
     await runRetention(retentionEnv(), new Date())
@@ -120,6 +141,19 @@ describe('retention: purge', () => {
     expect(report.purged).toBeGreaterThanOrEqual(1)
 
     expect(await eventRow(event.id)).toBeNull()
+
+    const remainingBudget = await testEnv.DB.prepare(
+      'SELECT COUNT(*) AS total FROM event_budgets WHERE event_id = ?',
+    )
+      .bind(event.id)
+      .first<{ total: number }>()
+    expect(remainingBudget?.total).toBe(0)
+
+    const remainingWishlists = await testEnv.DB.prepare(
+      `SELECT COUNT(*) AS total FROM participant_wishlists
+       WHERE participant_id NOT IN (SELECT id FROM participants)`,
+    ).first<{ total: number }>()
+    expect(remainingWishlists?.total).toBe(0)
 
     const object = await testEnv.ARCHIVE.get(archived?.archive_key as string, {
       ssecKey: testEnv.ARCHIVE_SSEC_KEY,

@@ -1,20 +1,32 @@
 # Operations and deployment
 
+Detailed deployment guides live in [docs/deploy/README.md](deploy/README.md):
+[Google OAuth](deploy/google-oauth.md),
+[Cloudflare Access](deploy/cloudflare-access.md),
+[infrastructure](deploy/infrastructure.md), [runbook](deploy/runbook.md), and
+[checklists](deploy/checklists.md). Authentication design and future provider
+extension points are in [docs/auth.md](auth.md); brand tokens, assets, voice,
+and motion are in [docs/brand.md](brand.md).
+
 ## Environments
 
-| Setting           | Local (`wrangler dev`)  | Staging                         | Production                         |
-| ----------------- | ----------------------- | ------------------------------- | ---------------------------------- |
-| Worker            | `amigo-secreto`         | `amigo-secreto-staging`         | `amigo-secreto-production`         |
-| D1                | local SQLite state      | `amigo-secreto-staging`         | `amigo-secreto-production`         |
-| R2                | local bucket            | `amigo-secreto-archive-staging` | `amigo-secreto-archive-production` |
-| Email             | no binding (link only)  | staging email Worker            | production email Worker            |
-| `APP_ORIGIN`      | `http://localhost:8787` | staging URL                     | production URL                     |
-| `ARCHIVE_ENABLED` | `false`                 | `false`                         | `true`                             |
-| Cron              | none                    | none                            | daily 03:17 UTC                    |
-| Google client     | optional                | separate client                 | separate client                    |
+| Setting           | Local (`wrangler dev`)  | Staging                                                              | Production                               |
+| ----------------- | ----------------------- | -------------------------------------------------------------------- | ---------------------------------------- |
+| Worker            | `amigo-secreto`         | `amigo-secreto-staging`                                              | `amigo-secreto-production`               |
+| Hostname          | `http://localhost:8787` | `https://staging.amigosecreto.filipefariasc.dev`                     | `https://amigosecreto.filipefariasc.dev` |
+| Access            | disabled                | Cloudflare Access + Worker JWT verification (`ACCESS_REQUIRED=true`) | disabled (public for invitees)           |
+| App session TTL   | `SESSION_TTL_DAYS=30`   | 6 hours (`SESSION_TTL_HOURS=6`)                                      | 30 days default                          |
+| D1                | local SQLite state      | `amigo-secreto-staging`                                              | `amigo-secreto-production`               |
+| R2                | local bucket            | `amigo-secreto-archive-staging`                                      | `amigo-secreto-archive-production`       |
+| Email             | no binding (link only)  | `fmail-staging` service binding                                      | `fmail-production` service binding       |
+| `APP_ORIGIN`      | `http://localhost:8787` | staging URL                                                          | production URL                           |
+| `ARCHIVE_ENABLED` | `false`                 | `false`                                                              | `true`                                   |
+| Cron              | none                    | none                                                                 | daily 03:17 UTC                          |
+| Google project    | optional local client   | `amigo-secreto-staging` (testing)                                    | `amigo-secreto-production` (published)   |
 
 Never share D1 databases, R2 buckets, Google clients, SSE-C keys, or email
-credentials between environments.
+credentials between environments. `workers_dev` and `preview_urls` are disabled
+so only the custom-domain hostnames exist.
 
 ## 1. Cloudflare resources
 
@@ -76,8 +88,11 @@ For each environment, create an OAuth client (Web application) with scopes
 ```
 
 `APP_ORIGIN` is set in `wrangler.jsonc` (`vars`). Mismatched origins produce
-`redirect_uri_mismatch` at Google. While the consent screen is in testing mode,
-add the organizers as test users.
+`redirect_uri_mismatch` at Google. `amigo-secreto-staging` uses a testing
+consent screen (add reviewers as test users; they also need the staging
+Cloudflare Access allowlist). `amigo-secreto-production` uses a published
+consent screen. Full procedure, secrets, verification, and rotation:
+[deploy/google-oauth.md](deploy/google-oauth.md).
 
 ## 4. Database migrations
 
@@ -91,6 +106,23 @@ columns while an older Worker version may still serve traffic. Roll back code
 before rolling back schema, and never run a destructive migration without a
 verified export.
 
+Migration `0002_auth_identities.sql` is an expand step:
+
+1. It creates `auth_identities` and backfills it from `users.google_sub`
+   (`dev:` rows → provider `dev` with the prefix stripped; others → `google`).
+2. It adds `oauth_states.provider` with default `google` so older inserts still
+   work during rollout.
+3. The Worker dual-writes `users.google_sub` for rollback compatibility.
+4. Contract (not yet written): after every live Worker version uses
+   `auth_identities`, remove the legacy lookup/dual-write and drop
+   `users.google_sub` in a separate migration. Do not include that drop in the
+   same deploy that introduces the new code.
+
+Migration `0003_gift_rules_and_wishlists.sql` adds the optional
+`event_budgets` and `participant_wishlists` tables. It is additive and safe to
+roll back at the code level; no contract migration is needed. Apply migrations
+before deploying the Worker that reads the new tables.
+
 ## 5. Deploy
 
 ```bash
@@ -99,17 +131,53 @@ npm run deploy:staging     # build + wrangler deploy --env staging
 npm run deploy:production  # after approval
 ```
 
+Staging is reachable only through Cloudflare Access and the Worker verifies the
+Access JWT on every route; replace the `ACCESS_AUD` placeholder in
+`wrangler.jsonc` before deploying staging (see
+[deploy/cloudflare-access.md](deploy/cloudflare-access.md)). Production is
+public-facing for invitees and has no Access application. See
+[deploy/runbook.md](deploy/runbook.md) and
+[deploy/checklists.md](deploy/checklists.md) for the full sequence.
+
 Staging smoke checklist:
 
-1. Google login returns to the intended page and sets a session cookie.
-2. Create an event; verify the stored times in UTC.
-3. Create an invitation with and without email; verify the email Worker result.
-4. Open the link while signed out → Google → confirmation screen.
-5. Accept, try the link again → revoked/already-member alerts.
-6. Add two more participants, pass the deadline, draw.
-7. Participant sees only their own assignment; organizer map follows the
-   configured reveal setting.
-8. Archive job behavior: trigger it only with disposable staging data.
+1. `/`, `/privacidade`, and `/termos` render in the brand style and pt-BR with
+   correct titles, visible last-updated dates, and working footer links without
+   an app session (on staging the Cloudflare Access login still applies first).
+2. `/painel` and event pages redirect to login when signed out; Google login
+   returns to the intended page and sets a session cookie.
+3. Create an event with and without a BRL gift range; verify the stored times
+   in UTC and the range on the event page.
+4. Add a participant wishlist (“Deixar uma pista”); verify it is visible to
+   accepted members and not exposed on the invitation preview; edit it and see
+   “Pista guardada.”.
+5. Create an invitation with and without email; verify the email Worker result
+   and that the preview shows the budget but no wishlists.
+6. Open the link while signed out → Google → confirmation screen.
+7. Accept, try the link again → revoked/already-member alerts.
+8. Add two more participants, pass the deadline, draw. Verify the sealed
+   envelope stays closed until “Abrir meu amigo secreto”, reveals the recipient
+   and their latest hint, and respects reduced motion.
+9. Participant sees only their own assignment; organizer map follows the
+   configured reveal setting; settings/budget are locked after the draw.
+10. Archive job behavior: trigger it only with disposable staging data; snapshot
+    schema version 2 includes budget and hints and purge removes them.
+
+### Legal pages
+
+`/` (public landing), `/privacidade` (privacy policy), and `/termos` (terms of
+service) are public SPA routes in Brazilian Portuguese. `/privacidade` and
+`/termos` are linked from the footer and rendered without app login; they are a
+product draft, not legal advice. The controller/operator, contact e-mail,
+location, and dates are constants in `src/lib/legal.ts`; update the
+last-updated date there whenever the legal text changes, and keep
+[docs/privacy.md](privacy.md) aligned. Do not add analytics or tracking scripts
+to these pages.
+
+The brand system is token-driven in `src/styles.css` with self-hosted Fraunces
+(`public/fonts/`) and static SVG art (`public/brand/`). No external font or
+image hosts are used; keep `font-src 'self'` in CSP. Brand assets are additive
+and roll back with the frontend deploy; see [docs/brand.md](brand.md).
 
 ## 6. Rollback
 
@@ -118,12 +186,20 @@ npx wrangler deployments list --env production
 npx wrangler rollback <deployment-id> --env production
 ```
 
-- Worker rollback is safe for additive schema changes.
+- Worker rollback is safe for additive schema changes. Rolling back to the
+  pre-0002 Worker keeps working because `auth_identities` is additive,
+  `oauth_states.provider` has a default, and the new Worker dual-writes
+  `users.google_sub`. The pre-0003 Worker keeps working after migration 0003
+  because `event_budgets` and `participant_wishlists` are new tables.
 - Do not roll back a schema that new data already depends on; restore from the
-  pre-change export instead.
+  pre-change export instead. Never drop `users.google_sub` until no rollback
+  target that reads it remains in service.
 - A completed draw must never be regenerated during rollback. The unique draw
   row and assignments remain authoritative.
 - R2 archive writes are idempotent per event key (`events/<id>.json`).
+- Staging Access configuration (AUD tag, team domain, allowlist) is managed in
+  Cloudflare and `wrangler.jsonc`; mismatches fail closed. See
+  [deploy/cloudflare-access.md](deploy/cloudflare-access.md).
 
 ## 7. Email contract
 
@@ -172,9 +248,11 @@ fails, the event is **not** hidden. Check logs for
 
 ## 9. Observability and abuse controls
 
-- `observability.enabled` is on; use `npx wrangler tail --env production`.
-- Alert on 5xx, `archive_key_missing_or_invalid`, and repeated
-  `invitation_email_unreachable`.
+- `observability.enabled` is on; use `npx wrangler tail --env production`
+  (or `--env staging`).
+- Alert on 5xx, `archive_key_missing_or_invalid`, repeated
+  `invitation_email_unreachable`, and spikes of staging `access_denied`
+  warnings (the warning logs only a stable reason code, never the token).
 - Add Cloudflare Rate Limiting rules for `/api/auth/*` and
   `/api/invitations/*` (for example 20 requests/minute per IP) and consider
   Turnstile on the dev login only if it is ever exposed outside local dev.
@@ -210,7 +288,9 @@ Forecast (recheck current pricing at deploy time):
 
 Practical budget: **$5/month**, with a **$15/month** ceiling for small growth and
 a **$30/month** alert threshold. Configure a Workers spending limit and R2
-usage alerts. Excluded: taxes, domain, paid observability.
+usage alerts. Staging invokes the Worker for static routes because Access
+verification requires `run_worker_first: true`; production serves static assets
+at the edge. Excluded: taxes, domain, paid observability.
 
 ## 12. Local parity gaps
 

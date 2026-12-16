@@ -35,6 +35,13 @@ export interface EventParticipant {
   pictureUrl: string | null
   role: ParticipantRole
   joinedAt: string
+  wishlist: string | null
+}
+
+export interface EventBudget {
+  currency: 'BRL'
+  minMinor: number
+  maxMinor: number
 }
 
 export interface EventInvitation {
@@ -58,6 +65,12 @@ export interface AssignmentView {
   receiverPictureUrl: string | null
 }
 
+export interface MyAssignment {
+  receiverName: string
+  receiverPictureUrl: string | null
+  receiverWishlist: string | null
+}
+
 export interface DrawReadiness {
   acceptedCount: number
   minParticipants: number
@@ -78,12 +91,13 @@ export interface EventDetail {
   deadline: string
   status: EventStatus
   revealToOrganizer: boolean
+  budget: EventBudget | null
   role: ParticipantRole
   organizer: { name: string; pictureUrl: string | null }
   participants: EventParticipant[]
   invitations: EventInvitation[] | null
   draw: DrawSummary | null
-  myAssignment: { receiverName: string; receiverPictureUrl: string | null } | null
+  myAssignment: MyAssignment | null
   assignments: AssignmentView[] | null
   permissions: {
     canInvite: boolean
@@ -124,6 +138,7 @@ export interface InvitationPreview {
   timezone: string
   deadline: string
   eventStatus: EventStatus
+  budget: EventBudget | null
 }
 
 export interface AcceptInvitationResponse {

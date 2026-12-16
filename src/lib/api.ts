@@ -75,12 +75,22 @@ export const api = {
   createEvent: (body: unknown) => request<{ event: EventDetail }>('POST', '/api/events', body),
   getEvent: (eventId: string) =>
     request<{ event: EventDetail }>('GET', `/api/events/${encodeURIComponent(eventId)}`),
-  updateSettings: (eventId: string, body: { revealToOrganizer: boolean }) =>
+  updateSettings: (
+    eventId: string,
+    body: {
+      revealToOrganizer?: boolean
+      budget?: { minMinor: number; maxMinor: number } | null
+    },
+  ) =>
     request<{ event: EventDetail }>(
       'PATCH',
       `/api/events/${encodeURIComponent(eventId)}/settings`,
       body,
     ),
+  updateWishlist: (eventId: string, content: string) =>
+    request<{ event: EventDetail }>('PUT', `/api/events/${encodeURIComponent(eventId)}/wishlist`, {
+      content,
+    }),
   createInvitation: (eventId: string, email: string) =>
     request<CreateInvitationResponse>(
       'POST',

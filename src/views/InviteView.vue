@@ -3,7 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import type { InvitationPreview } from '@shared/types'
+import { formatBudgetRange } from '@shared/money'
 
+import BrandArt from '../components/BrandArt.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import { api, ApiError } from '../lib/api'
 import { formatDateTimeWithZone, viewerTimeZone } from '../lib/format'
@@ -60,10 +62,10 @@ const canAccept = computed(
     <p v-if="loading" class="muted" role="status">Verificando seu convite…</p>
 
     <div v-else-if="error && !preview" class="card empty-state">
-      <span class="empty-icon" aria-hidden="true">✉️</span>
+      <BrandArt variant="envelope" size="medium" />
       <h1>Convite indisponível</h1>
       <p class="muted">{{ error }}</p>
-      <RouterLink to="/" class="btn btn-primary">Ir para seus eventos</RouterLink>
+      <RouterLink to="/painel" class="btn btn-primary">Ir para seus eventos</RouterLink>
     </div>
 
     <template v-else-if="preview">
@@ -95,6 +97,17 @@ const canAccept = computed(
             </dd>
           </div>
         </dl>
+
+        <section
+          v-if="preview.budget"
+          class="gift-card budget-summary"
+          aria-labelledby="invite-budget-heading"
+        >
+          <p class="eyebrow">Regras do presente</p>
+          <h2 id="invite-budget-heading">Faixa de valores</h2>
+          <p class="budget-range">{{ formatBudgetRange(preview.budget) }}</p>
+          <p class="hint">Sugestão combinada pelo organizador para o grupo.</p>
+        </section>
 
         <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
 

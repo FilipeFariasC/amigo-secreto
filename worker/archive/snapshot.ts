@@ -1,11 +1,14 @@
+import type { EventBudget } from '../../shared/types'
 import { listAssignments } from '../data/draws'
 import type { EventRow } from '../data/events'
+import { findEventBudget, listWishlistsForEvent, toEventBudget } from '../data/gifts'
 import { listEventInvitations } from '../data/invitations'
 import { listAcceptedParticipants } from '../data/participants'
 
 export interface EventArchiveSnapshot {
-  schemaVersion: 1
+  schemaVersion: 2
   archivedAt: string
+  budget: EventBudget | null
   event: {
     id: string
     title: string
@@ -29,6 +32,7 @@ export interface EventArchiveSnapshot {
     status: string
     joinedAt: string
     removedAt: string | null
+    wishlist: string | null
   }>
   invitations: Array<{
     id: string
@@ -55,15 +59,18 @@ export const buildEventSnapshot = async (
   event: EventRow,
   archivedAt: string,
 ): Promise<EventArchiveSnapshot> => {
-  const [participants, invitations, assignments] = await Promise.all([
+  const [participants, invitations, assignments, budgetRow, wishlists] = await Promise.all([
     listAcceptedParticipants(db, event.id),
     listEventInvitations(db, event.id),
     listAssignments(db, event.id),
+    findEventBudget(db, event.id),
+    listWishlistsForEvent(db, event.id),
   ])
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     archivedAt,
+    budget: toEventBudget(budgetRow),
     event: {
       id: event.id,
       title: event.title,
@@ -87,6 +94,7 @@ export const buildEventSnapshot = async (
       status: participant.status,
       joinedAt: participant.joined_at,
       removedAt: participant.removed_at,
+      wishlist: wishlists.get(participant.id) ?? null,
     })),
     invitations: invitations.map((invitation) => ({
       id: invitation.id,

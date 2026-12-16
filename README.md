@@ -8,12 +8,15 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 
 ## Recursos
 
-- Login com Google (OIDC Authorization Code + PKCE) e sessões no servidor.
+- Login com Google (OIDC Authorization Code + PKCE) e sessões no servidor. A estrutura de identidade é neutra em relação ao provedor (`auth_identities`), pronta para futuros logins sociais e PIN de uso único por e-mail — apenas Google e login de desenvolvimento estão implementados.
+- Identidade visual **Papel & Surpresa** (papel, selo de cera e etiquetas), com página inicial pública `/`, páginas públicas `/privacidade` e `/termos` e o restante da aplicação privado após login.
 - Vários eventos por organizador.
 - Links de convite únicos, com hash no banco e uso único. É necessário entrar com o Google antes de usar o link; visitas não autenticadas são redirecionadas para o login e voltam à confirmação.
 - Prazo de aceitação por evento. O sorteio só acontece depois do prazo.
+- Faixa de presente opcional em reais (BRL) definida pelo organizador, bloqueada após o sorteio, e pistas (listas de desejos) por participante visíveis somente aos membros confirmados.
 - Mínimo de três participantes; o organizador pode remover participantes antes do sorteio.
 - Sorteio atômico e idempotente: atribuições um a um, sem tirar a si mesmo, com um único ciclo. Não é possível sortear duas vezes.
+- Revelação em envelope selado: o nome do amigo secreto e a pista mais recente só aparecem após abrir o envelope, com respeito a `prefers-reduced-motion`.
 - Atribuições privadas. O mapa para o organizador é opcional, definido antes do sorteio e bloqueado depois dele.
 - O organizador informa data/hora local e um fuso IANA; o servidor converte para UTC e cada participante vê no próprio fuso.
 - E-mail de convite opcional via Worker de e-mail por ambiente; se falhar, o link ainda é entregue ao organizador.
@@ -21,15 +24,16 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 
 ## Stack
 
-| Camada   | Escolha                                                  |
-| -------- | -------------------------------------------------------- |
-| Frontend | Vue 3 + TypeScript + Vite (`src/`)                       |
-| API      | Cloudflare Worker com assets estáticos (`worker/`)       |
-| Banco    | Cloudflare D1 (`migrations/`)                            |
-| Arquivo  | Cloudflare R2 com SSE-C AES-256                          |
-| Auth     | Google OIDC, cookie de sessão opaco com hash no D1       |
-| E-mail   | Service binding para o Worker de e-mail de cada ambiente |
-| Testes   | Vitest: testes puros + integração no runtime Workers     |
+| Camada   | Escolha                                                                 |
+| -------- | ----------------------------------------------------------------------- |
+| Frontend | Vue 3 + TypeScript + Vite (`src/`)                                      |
+| API      | Cloudflare Worker com assets estáticos (`worker/`)                      |
+| Banco    | Cloudflare D1 (`migrations/`)                                           |
+| Arquivo  | Cloudflare R2 com SSE-C AES-256                                         |
+| Auth     | Google OIDC, cookie de sessão opaco com hash no D1                      |
+| E-mail   | Service binding para o Worker de e-mail de cada ambiente                |
+| Marca    | Tokens CSS, Fraunces auto-hospedada e SVGs estáticos em `public/brand/` |
+| Testes   | Vitest: testes puros + integração no runtime Workers                    |
 
 ## Desenvolvimento local
 
@@ -85,25 +89,39 @@ As mensagens de erro da API permanecem em inglês; a interface traduz apenas o t
 
 ## Implantação
 
-1. Crie os bancos D1 e buckets R2 de staging e produção.
-2. Substitua os IDs e nomes em `wrangler.jsonc`, incluindo os nomes dos Workers de e-mail.
-3. Defina `APP_ORIGIN` por ambiente e cadastre a URI exata de redirecionamento do Google.
-4. Armazene segredos com `wrangler secret put`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ARCHIVE_SSEC_KEY` (64 caracteres hexadecimais).
-5. Aplique as migrações, implante e faça um smoke test.
+| Ambiente | Endereço                                         | Acesso                                                               |
+| -------- | ------------------------------------------------ | -------------------------------------------------------------------- |
+| Produção | `https://amigosecreto.filipefariasc.dev`         | Público para convidados; sem Cloudflare Access                       |
+| Staging  | `https://staging.amigosecreto.filipefariasc.dev` | Cloudflare Access (login Google + allowlist) e verificação no Worker |
+| Local    | `http://localhost:8787`                          | Login de desenvolvimento local                                       |
 
-Detalhes: [docs/operations.md](docs/operations.md).
+1. Crie os projetos Google Cloud `amigo-secreto-staging` (consent screen em teste) e `amigo-secreto-production` (publicado), com clientes OAuth separados e URIs de redirecionamento exatas.
+2. Crie os bancos D1 e buckets R2 de staging e produção e substitua os IDs e nomes em `wrangler.jsonc`, incluindo os nomes dos Workers de e-mail (`fmail-staging`/`fmail-production`).
+3. Na staging, configure o Cloudflare Access com Google e allowlist, substitua o placeholder `ACCESS_AUD` e mantenha `ACCESS_REQUIRED=true`; a produção fica pública (`ACCESS_REQUIRED=false`).
+4. Armazene segredos com `wrangler secret put`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ARCHIVE_SSEC_KEY` (64 caracteres hexadecimais).
+5. Aplique as migrações, faça deploy primeiro em staging, faça o smoke test e só então faça deploy em produção.
+
+`workers_dev` e `preview_urls` ficam desabilitados; apenas os domínios customizados respondem. A sessão do app na staging expira em 6 horas (`SESSION_TTL_HOURS=6`), acompanhando a sessão do Access.
+
+Guias detalhados: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAuth](docs/deploy/google-oauth.md) · [Cloudflare Access](docs/deploy/cloudflare-access.md) · [Infraestrutura](docs/deploy/infrastructure.md) · [Runbook](docs/deploy/runbook.md) · [Checklists](docs/deploy/checklists.md) · [Operações](docs/operations.md).
 
 ## Documentação
 
 - [Arquitetura e invariantes](docs/architecture.md)
+- [Identidade visual](docs/brand.md)
+- [Autenticação e extensão de provedores](docs/auth.md)
 - [API HTTP](docs/api.md)
 - [Operações e implantação](docs/operations.md)
+- [Guia de implantação](docs/deploy/README.md)
 - [Privacidade e retenção](docs/privacy.md)
-- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md)
+- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md)
 
 ## Limitações conhecidas
 
-- O fluxo real de OIDC do Google não tem teste automatizado offline.
+- O fluxo real de OIDC do Google e do Cloudflare Access é verificado apenas em staging; os testes offline cobrem a verificação de JWT com chaves de teste.
+- Facebook e PIN de uso único por e-mail ainda não são suportados: existem apenas os contratos de extensão documentados em [docs/auth.md](docs/auth.md).
+- Os textos de `/privacidade` e `/termos` são um rascunho de produto, não aconselhamento jurídico.
+- A faixa de presente suporta apenas BRL; as pistas são texto simples (sem imagens, links ou pré-visualizações).
 - O contrato do Worker de e-mail precisa ser conferido com os Workers existentes.
 - Regras de WAF/rate limiting são configuradas na Cloudflare, não no Worker.
 - Não há suíte E2E com navegador configurada.

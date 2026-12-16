@@ -2,8 +2,10 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import BrandMark from '../components/BrandMark.vue'
 import { api, ApiError, googleLoginUrl } from '../lib/api'
-import { config, currentUser, localReturnTo, refreshMe } from '../lib/session'
+import { localReturnTo } from '../lib/navigation'
+import { config, currentUser, refreshMe } from '../lib/session'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,12 +49,14 @@ onMounted(() => {
   <div class="auth-layout">
     <div class="auth-card card">
       <div class="auth-brand">
-        <span class="auth-mark" aria-hidden="true">🎅</span>
-        <h1>Amigo Secreto</h1>
+        <BrandMark size="large" />
+        <div>
+          <p class="eyebrow">Entre no grupo</p>
+          <h1>Amigo Secreto</h1>
+        </div>
       </div>
       <p class="muted">
-        Organize o sorteio de presentes do seu grupo sem revelar a surpresa. Entre com o Google para
-        continuar.
+        Seu grupo está esperando. Entre com o Google para abrir o envelope e combinar a surpresa.
       </p>
 
       <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>

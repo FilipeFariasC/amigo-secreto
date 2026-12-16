@@ -1,18 +1,12 @@
-import { upsertUser, type UserRow } from '../data/users'
-import { base64UrlEncode, randomToken, sha256Hex } from '../domain/tokens'
+import type { VerifiedIdentity } from '../domain/identity'
+import { base64UrlEncode, randomToken } from '../domain/tokens'
 import type { Env } from '../env'
-import { badRequest, serviceUnavailable, unauthorized } from '../http/errors'
+import { serviceUnavailable, unauthorized } from '../http/errors'
 import { getGoogleDiscovery, IdTokenError, verifyGoogleIdToken } from './jwt'
+import type { OAuthCallbackResult, OAuthProvider } from './oauth'
+import { consumeOAuthState, createOAuthState } from './oauth-state'
 
-interface OAuthStateRow {
-  state_hash: string
-  nonce: string
-  code_verifier: string
-  return_to: string
-  expires_at: string
-}
-
-const STATE_TTL_MS = 10 * 60 * 1000
+const GOOGLE_PROVIDER_ID = 'google' as const
 
 const googleConfig = (env: Env): { clientId: string; clientSecret: string } => {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
@@ -24,13 +18,15 @@ const googleConfig = (env: Env): { clientId: string; clientSecret: string } => {
   return { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
 }
 
-export const googleRedirectUri = (env: Env): string => `${env.APP_ORIGIN}/api/auth/google/callback`
+const isGoogleLoginConfigured = (env: Env): boolean =>
+  Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)
 
-export const buildAuthorizationUrl = async (env: Env, returnTo: string): Promise<string> => {
+const googleRedirectUri = (env: Env): string => `${env.APP_ORIGIN}/api/auth/google/callback`
+
+const buildAuthorizationUrl = async (env: Env, returnTo: string): Promise<string> => {
   const { clientId } = googleConfig(env)
   const discovery = await getGoogleDiscovery()
 
-  const state = randomToken(32)
   const nonce = randomToken(16)
   const codeVerifier = randomToken(32)
   const challengeBytes = await crypto.subtle.digest(
@@ -38,21 +34,12 @@ export const buildAuthorizationUrl = async (env: Env, returnTo: string): Promise
     new TextEncoder().encode(codeVerifier),
   )
   const codeChallenge = base64UrlEncode(new Uint8Array(challengeBytes))
-
-  const now = new Date()
-  await env.DB.prepare(
-    `INSERT INTO oauth_states (state_hash, nonce, code_verifier, return_to, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      await sha256Hex(state),
-      nonce,
-      codeVerifier,
-      returnTo,
-      now.toISOString(),
-      new Date(now.getTime() + STATE_TTL_MS).toISOString(),
-    )
-    .run()
+  const state = await createOAuthState(env.DB, {
+    provider: GOOGLE_PROVIDER_ID,
+    nonce,
+    codeVerifier,
+    returnTo,
+  })
 
   const parameters = new URLSearchParams({
     client_id: clientId,
@@ -69,27 +56,16 @@ export const buildAuthorizationUrl = async (env: Env, returnTo: string): Promise
   return `${discovery.authorization_endpoint}?${parameters.toString()}`
 }
 
-export const completeGoogleLogin = async (
+const completeCallback = async (
   env: Env,
   code: string,
   state: string,
-): Promise<{ user: UserRow; returnTo: string }> => {
+): Promise<OAuthCallbackResult> => {
   const { clientId, clientSecret } = googleConfig(env)
-  const stateHash = await sha256Hex(state)
-
-  const saved = await env.DB.prepare('SELECT * FROM oauth_states WHERE state_hash = ?')
-    .bind(stateHash)
-    .first<OAuthStateRow>()
-
-  if (!saved) {
-    throw badRequest('invalid_state', 'This sign-in link is invalid or was already used.')
-  }
-
-  await env.DB.prepare('DELETE FROM oauth_states WHERE state_hash = ?').bind(stateHash).run()
-
-  if (new Date(saved.expires_at).getTime() <= Date.now()) {
-    throw badRequest('expired_state', 'This sign-in attempt expired. Please start again.')
-  }
+  const saved = await consumeOAuthState(env.DB, {
+    provider: GOOGLE_PROVIDER_ID,
+    state,
+  })
 
   const discovery = await getGoogleDiscovery()
   const body = new URLSearchParams({
@@ -98,7 +74,7 @@ export const completeGoogleLogin = async (
     client_secret: clientSecret,
     redirect_uri: googleRedirectUri(env),
     grant_type: 'authorization_code',
-    code_verifier: saved.code_verifier,
+    code_verifier: saved.codeVerifier,
   })
 
   const tokenResponse = await fetch(discovery.token_endpoint, {
@@ -132,13 +108,21 @@ export const completeGoogleLogin = async (
     throw unauthorized('Google sign-in could not be verified. Please try again.')
   }
 
-  const user = await upsertUser(env.DB, {
+  const identity: VerifiedIdentity = {
+    provider: GOOGLE_PROVIDER_ID,
     subject: claims.sub,
     email: claims.email,
     emailVerified: true,
     name: claims.name,
     pictureUrl: claims.picture,
-  })
+  }
 
-  return { user, returnTo: saved.return_to }
+  return { identity, returnTo: saved.returnTo }
+}
+
+export const googleOAuthProvider: OAuthProvider = {
+  id: GOOGLE_PROVIDER_ID,
+  isConfigured: isGoogleLoginConfigured,
+  buildAuthorizationUrl,
+  completeCallback,
 }

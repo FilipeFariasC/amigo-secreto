@@ -1,0 +1,184 @@
+# Deployment runbook
+
+Owner: `<deployment-owner>` (Cloudflare: `<cloudflare-owner>`, Google:
+`<google-cloud-owner>`, Access: `<access-owner>`)
+
+Use this runbook with [checklists.md](checklists.md). Staging is deployed and
+verified first; production is deployed only after staging passes and the
+release is approved.
+
+## Standard deploy sequence
+
+### A. Preconditions
+
+1. `npm ci` completes on the release commit.
+2. `npm run check` passes (format, lint, typecheck, unit tests, Worker tests,
+   build).
+3. All placeholders that must be replaced are replaced:
+   - D1 `database_id` values in `wrangler.jsonc` (no all-zero UUIDs).
+   - Staging `ACCESS_AUD` in `wrangler.jsonc` (no `REPLACE_WITH_` value).
+4. Secrets for the target environment are present in Cloudflare.
+5. For staging, the Access application exists with a 6-hour session and an
+   allowlist policy, and reviewers are also Google test users in
+   `amigo-secreto-staging`.
+6. For production, Google OAuth consent screen is published in
+   `amigo-secreto-production`, and there is **no** Access application on the
+   production hostname.
+7. Migrations `0002_auth_identities.sql` and
+   `0003_gift_rules_and_wishlists.sql` are additive and must be applied before
+   deploying the Worker; `users.google_sub` stays in place for rollback
+   compatibility.
+8. Rollback path is known (current deployment ID recorded).
+
+### B. Staging
+
+```bash
+npm ci
+npm run check
+npx wrangler deploy --dry-run --env staging
+npm run db:migrate:staging
+npm run deploy:staging
+```
+
+Expected result: checks pass, dry-run shows staging bindings and vars, migration
+is applied, and `https://staging.amigosecreto.filipefariasc.dev` serves the app
+behind Cloudflare Access.
+
+Verify staging:
+
+1. Unauthenticated request redirects to Cloudflare Access login.
+2. Sign in as an allowlisted reviewer and Google test user; app loads.
+3. DevTools shows `amigo_secreto_session` with `Max-Age=21600`.
+4. `GET /api/config` reports `environment: "staging"`, `devLoginEnabled:
+false`, `googleLoginEnabled: true`.
+5. Open `/`, `/privacidade`, and `/termos` (after the Access login): they render
+   in the brand style and pt-BR with the visible last-updated date and footer
+   links, without an app session. Opening `/painel` signed out redirects to
+   login with the correct `returnTo`.
+6. Create an event with and without a BRL gift range; organizer enters local
+   time and timezone; inspect the stored/displayed time and range.
+7. Add a participant wishlist (“Deixar uma pista”), edit it, and verify accepted
+   members see it while the invitation preview shows only the budget.
+8. Create invitations with and without email; verify the email Worker accepts
+   the request (or records `failed` while still returning the link).
+9. Open an invite link signed out → Google → confirmation screen; accept once;
+   reopen the link → already-member/revoked response.
+10. Add participants, pass a disposable deadline (staging data only), draw.
+    Verify the sealed envelope reveals only after “Abrir meu amigo secreto”
+    and shows the recipient's latest hint; check reduced motion.
+11. Verify each participant sees only their own assignment, the organizer map
+    follows the configured reveal setting, and budget/settings lock after draw.
+12. If testing retention, use only disposable staging data and restore
+    `ARCHIVE_ENABLED=false` afterward; snapshot schema version 2 includes budget
+    and hints.
+13. Check `npx wrangler tail --env staging` for unexpected `access_denied`,
+    `id_token_rejected`, or unhandled errors.
+
+### C. Production
+
+Requires explicit release approval from `<deployment-owner>`.
+
+```bash
+npx wrangler deploy --dry-run --env production
+npm run db:migrate:production
+npm run deploy:production
+```
+
+Expected result: production hostname serves the app publicly without a
+Cloudflare Access redirect, and `GET /api/config` reports
+`googleLoginEnabled: true`.
+
+Verify production:
+
+1. `curl -sI https://amigosecreto.filipefariasc.dev/` returns the app response
+   (no Access redirect). `/`, `/privacidade`, and `/termos` load without an app
+   session; `/painel` redirects to login.
+2. Google sign-in works with a non-test account (published consent screen) and
+   returns to `/painel` by default.
+3. Create and delete/ignore a smoke event with a BRL range and a wishlist; the
+   full invitation and sealed-envelope reveal flow works for a signed-in
+   participant.
+4. `GET /api/health` returns `{"status":"ok", ...}`.
+5. The privacy policy shows the contact `contato@filipefariasc.dev`,
+   last-updated date, and the wishlist/budget disclosures.
+6. `npx wrangler tail --env production` shows no unhandled errors.
+7. Confirm the retention cron is enabled (`17 3 * * *`) and logs
+   `retention_run` when work occurs.
+
+## Rollback
+
+### Worker rollback
+
+```bash
+npx wrangler deployments list --env <environment>
+npx wrangler rollback <deployment-id> --env <environment>
+```
+
+Verify `/api/health` and the login flow after rollback. Worker rollback is safe
+for additive schema changes; if a schema change is incompatible, restore from
+the pre-change D1 export instead of rolling back only code. A completed draw is
+never regenerated; assignments remain authoritative.
+
+### Config or secret rollback
+
+1. Restore the previous `wrangler.jsonc` values (Access AUD, APP_ORIGIN,
+   session TTL) and redeploy that environment.
+2. Restore previous secret values with `npx wrangler secret put <NAME> --env
+<environment>`, or delete the secret with `npx wrangler secret delete` to
+   disable that integration.
+3. For Google credentials, restore the previous secret and rotate/revoke the
+   temporary client in Google Cloud.
+4. For staging Access AUD changes, update the AUD in `wrangler.jsonc` and
+   deploy staging; until the Access edge and Worker AUD match, staging returns
+   `403 access_denied`.
+
+## Incident procedures
+
+### Staging returns `403 access_denied`
+
+1. Run `npx wrangler tail --env staging` and read the `access_denied` reason.
+2. Fix based on reason:
+   - `access_config_aud_missing`, `access_config_team_domain_invalid`: correct
+     `ACCESS_*` vars in `wrangler.jsonc` and redeploy staging.
+   - `access_jwt_missing`, `invalid_issuer`, `invalid_audience`: check the
+     Access application domain, team domain, and AUD tag; fix Access or config.
+   - `jwks_unavailable`, `invalid_jwks`: check Cloudflare's cert endpoint
+     `https://filipefariasc.cloudflareaccess.com/cdn-cgi/access/certs`; retry
+     after Cloudflare recovers. The Worker fails closed during the outage.
+   - `key_not_found`, `invalid_signature`: verify team domain/config; allow the
+     60-second refresh cooldown to pass, or check whether the Access
+     application was recreated with a new team/signing key.
+3. Do not disable Access or set `ACCESS_REQUIRED=false` on staging as a quick
+   workaround.
+
+### Google login fails
+
+- `redirect_uri_mismatch` / `invalid_client`: compare Google client redirect
+  URI, `APP_ORIGIN`, and secrets for that environment; fix and retry.
+- Staging reviewer rejected: confirm the account is both in the Access
+  allowlist and a Google testing user for `amigo-secreto-staging`.
+- Worker logs `id_token_rejected`: inspect the `name` field; likely audience,
+  nonce, issuer, expiry, or signature mismatch. Never log the token.
+
+### Invitation email fails
+
+- Logs show `invitation_email_unreachable`; the invitation is still created and
+  the link is returned to the organizer.
+- Verify the `EMAIL` service binding points to `fmail-staging`/`fmail-production`
+  and that the email Worker is deployed and accepting
+  `secret-santa-invitation`. Retry by creating a new invitation; idempotency is
+  per invitation.
+
+### Retention job failure
+
+- Logs show `archive_key_missing_or_invalid`; events are **not** hidden when
+  archiving fails. Fix `ARCHIVE_SSEC_KEY` or R2 access and rerun the cron; see
+  [operations.md §8](../operations.md#8-retention-job).
+
+### Monitoring signals
+
+- Events worth alerting on: `access_denied` (spikes), `unhandled_request_error`,
+  `id_token_rejected`, `invitation_email_unreachable`,
+  `archive_key_missing_or_invalid`, and `retention_run` failures.
+- Logs contain event names, reason codes, and statuses only; never tokens,
+  emails, photo URLs, or assignments.

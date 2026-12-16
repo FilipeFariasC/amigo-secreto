@@ -48,10 +48,3 @@ export const signOut = async (): Promise<void> => {
     currentUser.value = null
   }
 }
-
-/** Only same-site absolute paths are accepted for post-login navigation. */
-export const localReturnTo = (value: unknown): string => {
-  if (typeof value !== 'string') return '/'
-  if (!value.startsWith('/') || value.startsWith('//')) return '/'
-  return value
-}
