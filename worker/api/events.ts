@@ -1,14 +1,20 @@
 import {
   eventInputSchema,
   eventSettingsSchema,
+  INVITATION_EMAIL_RESEND_COOLDOWN_MS,
   invitationInputSchema,
   inviteReturnTo,
   MAX_PARTICIPANTS,
   MAX_PENDING_INVITATIONS,
   wishlistInputSchema,
 } from '../../shared/contracts'
-import type { CreateInvitationResponse, EmailDeliveryStatus } from '../../shared/types'
+import type {
+  CreateInvitationResponse,
+  EmailDeliveryStatus,
+  ResendInvitationEmailResponse,
+} from '../../shared/types'
 import { requireUser, type RequestContext } from '../context'
+import type { Env } from '../env'
 import {
   claimForDraw,
   createEvent,
@@ -21,9 +27,13 @@ import { commitDraw, findDrawByEvent } from '../data/draws'
 import { saveParticipantWishlist } from '../data/gifts'
 import {
   countPendingInvitations,
+  findInvitationById,
+  findOpenInvitationByEvent,
   insertInvitation,
   listEventInvitations,
+  recordInvitationEmailAttempt,
   revokeInvitation,
+  rotateInvitationToken,
   setInvitationEmailStatus,
 } from '../data/invitations'
 import {
@@ -185,20 +195,74 @@ export const updateWishlistHandler = async (context: RequestContext): Promise<Re
   })
 }
 
+interface InvitationEmailDelivery {
+  env: Env
+  invitationId: string
+  email: string
+  inviteUrl: string
+  idempotencyKey: string
+  eventTitle: string
+  organizerName: string
+  deadline: string
+  timezone: string
+  now: Date
+}
+
+/** One FMail attempt per call; every attempt starts a new six-hour cooldown. */
+const deliverInvitationEmail = async (
+  input: InvitationEmailDelivery,
+): Promise<EmailDeliveryStatus> => {
+  const transport = createEmailTransport(input.env)
+  if (!transport) {
+    await setInvitationEmailStatus(input.env.DB, input.invitationId, 'disabled')
+    return 'disabled'
+  }
+
+  const delivery = await transport.sendInvitation({
+    idempotencyKey: input.idempotencyKey,
+    to: input.email,
+    eventTitle: input.eventTitle,
+    organizerName: input.organizerName,
+    inviteUrl: input.inviteUrl,
+    deadline: input.deadline,
+    timezone: input.timezone,
+  })
+  await recordInvitationEmailAttempt(
+    input.env.DB,
+    input.invitationId,
+    delivery,
+    input.now.toISOString(),
+  )
+  return delivery
+}
+
 export const createInvitationHandler = async (context: RequestContext): Promise<Response> => {
   const { env } = context
   const access = await requireEventAccess(context)
   requireOrganizer(access)
 
   const input = parseBody(invitationInputSchema, await readJson(context.request))
+  const kind = input.kind ?? 'personal'
   const now = new Date()
   const nowIso = now.toISOString()
 
+  if (kind === 'open' && input.email) {
+    throw badRequest(
+      'open_invitation_email_not_allowed',
+      'An open invitation link cannot carry an email address.',
+    )
+  }
   if (access.event.status !== 'collecting') {
     throw conflict('invitations_closed', 'This event is no longer collecting invitations.')
   }
   if (new Date(access.event.invitation_deadline).getTime() <= now.getTime()) {
     throw conflict('invitations_closed', 'The invitation deadline has passed.')
+  }
+  if (kind === 'open' && (await findOpenInvitationByEvent(env.DB, access.event.id))) {
+    throw conflict(
+      'open_invitation_exists',
+      'This event already has an open invitation. Revoke it before creating another.',
+    )
   }
 
   const pending = await countPendingInvitations(env.DB, access.event.id, nowIso)
@@ -211,54 +275,126 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
 
   const token = randomToken(32)
   const invitationId = newId()
-  const email = input.email ? input.email.trim().toLowerCase() : null
+  const email = kind === 'personal' && input.email ? input.email.trim().toLowerCase() : null
   const invitationUrl = `${env.APP_ORIGIN}${inviteReturnTo(token)}`
   const idempotencyKey = `invitation:${invitationId}`
 
-  await insertInvitation(env.DB, {
-    id: invitationId,
-    eventId: access.event.id,
-    tokenHash: await sha256Hex(token),
-    email,
-    createdBy: access.user.id,
-    expiresAt: access.event.invitation_deadline,
-    now: nowIso,
-    emailIdempotencyKey: idempotencyKey,
-  })
+  try {
+    await insertInvitation(env.DB, {
+      id: invitationId,
+      eventId: access.event.id,
+      tokenHash: await sha256Hex(token),
+      kind,
+      email,
+      createdBy: access.user.id,
+      expiresAt: access.event.invitation_deadline,
+      now: nowIso,
+      emailIdempotencyKey: idempotencyKey,
+    })
+  } catch (error) {
+    if (kind === 'open' && error instanceof Error && error.message.includes('UNIQUE')) {
+      throw conflict(
+        'open_invitation_exists',
+        'This event already has an open invitation. Revoke it before creating another.',
+      )
+    }
+    throw error
+  }
 
   let delivery: EmailDeliveryStatus = 'not_requested'
   if (email) {
-    const transport = createEmailTransport(env)
-    delivery = transport
-      ? await transport.sendInvitation({
-          idempotencyKey,
-          to: email,
-          eventTitle: access.event.title,
-          organizerName: access.membership.name,
-          inviteUrl: invitationUrl,
-          deadline: access.event.invitation_deadline,
-          timezone: access.event.timezone,
-        })
-      : 'failed'
-
-    await setInvitationEmailStatus(env.DB, invitationId, delivery)
+    delivery = await deliverInvitationEmail({
+      env,
+      invitationId,
+      email,
+      inviteUrl: invitationUrl,
+      idempotencyKey,
+      eventTitle: access.event.title,
+      organizerName: access.membership.name,
+      deadline: access.event.invitation_deadline,
+      timezone: access.event.timezone,
+      now,
+    })
   }
 
+  const created = await findInvitationById(env.DB, invitationId)
+  if (!created) throw new Error('Invitation creation did not persist')
+
   const response: CreateInvitationResponse = {
-    invitation: {
-      id: invitationId,
-      email,
-      createdAt: nowIso,
-      expiresAt: access.event.invitation_deadline,
-      status: 'pending',
-      emailDelivery: delivery,
-    },
+    invitation: toEventInvitation(created, now),
     token,
     url: invitationUrl,
     emailDelivery: delivery,
   }
 
   return json(response, { status: 201 })
+}
+
+export const resendInvitationEmailHandler = async (context: RequestContext): Promise<Response> => {
+  const access = await requireEventAccess(context)
+  requireOrganizer(access)
+
+  const invitation = await findInvitationById(context.env.DB, context.params.invitationId ?? '')
+  if (!invitation || invitation.event_id !== access.event.id) {
+    throw notFound('invitation_not_found', 'This invitation link is not valid.')
+  }
+  if (invitation.kind !== 'personal' || !invitation.email) {
+    throw badRequest(
+      'email_not_available',
+      'Only personal invitations with an email address can be resent.',
+    )
+  }
+  if (invitation.consumed_at || invitation.revoked_at) {
+    throw conflict('invitation_not_available', 'This invitation has already been used or revoked.')
+  }
+
+  const now = new Date()
+  if (invitation.email_last_attempt_at) {
+    const resendAvailableAt = new Date(
+      new Date(invitation.email_last_attempt_at).getTime() + INVITATION_EMAIL_RESEND_COOLDOWN_MS,
+    )
+    if (resendAvailableAt.getTime() > now.getTime()) {
+      throw conflict(
+        'email_resend_cooldown',
+        'Wait six hours before sending this invitation again.',
+        { resendAvailableAt: resendAvailableAt.toISOString() },
+      )
+    }
+  }
+
+  if (!createEmailTransport(context.env)) {
+    throw serviceUnavailable(
+      'email_not_configured',
+      'Email delivery is not configured for this environment.',
+    )
+  }
+
+  const token = randomToken(32)
+  const url = `${context.env.APP_ORIGIN}${inviteReturnTo(token)}`
+  const attempt = invitation.email_attempts + 1
+  await rotateInvitationToken(context.env.DB, invitation.id, await sha256Hex(token))
+
+  await deliverInvitationEmail({
+    env: context.env,
+    invitationId: invitation.id,
+    email: invitation.email,
+    inviteUrl: url,
+    idempotencyKey: `invitation:${invitation.id}:${attempt}`,
+    eventTitle: access.event.title,
+    organizerName: access.membership.name,
+    deadline: access.event.invitation_deadline,
+    timezone: access.event.timezone,
+    now,
+  })
+
+  const updated = await findInvitationById(context.env.DB, invitation.id)
+  if (!updated) throw new Error('Invitation update did not persist')
+  const response: ResendInvitationEmailResponse = {
+    invitation: toEventInvitation(updated, now),
+    token,
+    url,
+  }
+  return json(response)
 }
 
 export const listInvitationsHandler = async (context: RequestContext): Promise<Response> => {

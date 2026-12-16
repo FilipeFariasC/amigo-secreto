@@ -42,6 +42,8 @@ public-facing for invitees.
 | `worker/data/`    | D1 SQL adapters and row mappers                                                                          |
 | `worker/api/`     | Use cases: events, budgets, wishlists, invitations, participants, assignments                            |
 | `worker/email/`   | FMail RPC binding contract, branded HTML message builders, invitation + assignment delivery outbox       |
+| `worker/dev/`     | Development-only email preview handlers; return 404 outside `APP_ENV=development`                        |
+| `dev/fmail-stub/` | Local-only FMail RPC stub started by `npm run dev:worker` (`env.development`); never deployed            |
 | `worker/archive/` | Snapshot builder and 90+90-day retention job                                                             |
 
 Dependencies point inward: `api` may use `data` and `domain`, `domain` imports
@@ -72,6 +74,12 @@ Key constraints:
 - `participants(event_id, user_id)` unique; role `organizer|participant`,
   status `accepted|removed`.
 - `invitations.token_hash` unique; raw tokens are never stored.
+  `invitations.kind` is `personal|open`; a partial unique index allows one
+  active open link per event. `invitations.email_status` is
+  `not_requested|sent|failed|disabled`; `disabled` records that email transport
+  is not configured and the UI shows the link-only fallback.
+  `email_last_attempt_at` and `email_attempts` drive the six-hour resend
+  cooldown and fresh idempotency keys.
 - `draws.event_id` unique: one draw per event.
 - `assignments` unique giver and receiver per event, plus
   `CHECK (giver <> receiver)`.
@@ -173,6 +181,18 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
 
 - Organizer creates a link; a random 32-byte token is returned once and only
   its SHA-256 hash is stored. Expiry equals the event invitation deadline.
+- If an email is supplied, the Worker attempts FMail delivery and records
+  `sent`, `failed`, or `disabled` when the `EMAIL` binding or `EMAIL_FROM` is
+  missing (no send attempted; the organizer gets the link-only message).
+  Staging and production log `email_transport_disabled` for missing email
+  configuration; development and test environments stay quiet.
+- A `personal` link is consumed on first use. An `open` link is reusable by any
+  signed-in non-member until the same deadline, never sets `consumed_at`, and
+  cannot reactivate removed members. Both link types close when the event
+  leaves `collecting` (the draw happens only after the deadline).
+- Invitation email resend is organizer-only and gated by six hours from the
+  last attempt. Each resend rotates the single-use token and uses a new FMail
+  idempotency key, so the previous link stops working.
 - Viewing the link requires an authenticated session. The SPA redirects to
   Google and returns to `/invite/:token` afterwards.
 - Preview never consumes the invitation.
@@ -258,13 +278,26 @@ The setting can change only while `collecting`.
 - The daily cron runs at 03:17 UTC in production; staging keeps it disabled.
 - Archive objects are never served by the application.
 
+## Local development email stub
+
+`npm run dev:worker` starts `dev/fmail-stub` alongside the app Worker through
+the local-only `env.development` Wrangler environment. The stub implements the
+FMail RPC `sendEmail(input)` contract, returns `SENT`, and keeps the last 50
+captured messages in memory (no delivery, no disk persistence; reloading clears
+them). It also exposes `listEmailPreviews` and `getEmailPreview` for the
+development-only `/api/dev/email-previews` handlers so invitation HTML can be
+previewed in a browser. The preview response uses a script-free CSP allowing
+only inline styles and data/HTTPS images. Staging and production use their
+FMail Workers and the preview route returns 404.
+
 ## Threat notes
 
 - CSRF: `SameSite=Lax` session cookie + `Origin` allowlist + JSON-only
   mutations (forces preflight cross-origin).
 - Open redirects: `returnTo` accepts only same-site absolute paths.
 - Invitation tokens are bearer secrets during their lifetime; never logged and
-  only stored hashed.
+  only stored hashed. A resend rotates the token; open links stay valid for
+  multiple users but expire with the invitation deadline.
 - Authenticated/personalized responses use `Cache-Control: no-store`.
 - CSP, HSTS (production), `nosniff`, `Referrer-Policy`,
   `Permissions-Policy`, `frame-ancestors 'none'`.

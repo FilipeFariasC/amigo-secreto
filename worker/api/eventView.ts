@@ -1,3 +1,4 @@
+import { INVITATION_EMAIL_RESEND_COOLDOWN_MS } from '../../shared/contracts'
 import type { EventDetail, EventInvitation, EventParticipant } from '../../shared/types'
 import { findAssignmentEmailSummary } from '../data/assignmentEmails'
 import type { EventRow } from '../data/events'
@@ -23,21 +24,38 @@ export const toEventParticipant = (
   wishlist,
 })
 
-export const toEventInvitation = (row: InvitationRow, now: Date): EventInvitation => ({
-  id: row.id,
-  email: row.email,
-  createdAt: row.created_at,
-  expiresAt: row.expires_at,
-  status: invitationStatusLabel(
-    {
-      consumedAt: row.consumed_at,
-      revokedAt: row.revoked_at,
-      expiresAt: row.expires_at,
-    },
-    now,
-  ),
-  emailDelivery: row.email_status,
-})
+export const toEventInvitation = (row: InvitationRow, now: Date): EventInvitation => {
+  const canResend =
+    row.kind === 'personal' &&
+    Boolean(row.email) &&
+    !row.consumed_at &&
+    !row.revoked_at &&
+    row.email_status !== 'disabled' &&
+    row.email_last_attempt_at !== null
+
+  return {
+    id: row.id,
+    kind: row.kind,
+    email: row.email,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    status: invitationStatusLabel(
+      {
+        consumedAt: row.consumed_at,
+        revokedAt: row.revoked_at,
+        expiresAt: row.expires_at,
+      },
+      now,
+    ),
+    emailDelivery: row.email_status,
+    emailResendAvailableAt: canResend
+      ? new Date(
+          new Date(row.email_last_attempt_at as string).getTime() +
+            INVITATION_EMAIL_RESEND_COOLDOWN_MS,
+        ).toISOString()
+      : null,
+  }
+}
 
 export const buildEventDetail = async (options: {
   env: Env

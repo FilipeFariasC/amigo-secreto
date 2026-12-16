@@ -1,9 +1,10 @@
-import type { EmailDeliveryStatus } from '../../shared/types'
+import type { EmailDeliveryStatus, InvitationKind } from '../../shared/types'
 
 export interface InvitationRow {
   id: string
   event_id: string
   token_hash: string
+  kind: InvitationKind
   email: string | null
   created_by: string
   created_at: string
@@ -14,12 +15,15 @@ export interface InvitationRow {
   revoke_reason: string | null
   email_status: EmailDeliveryStatus
   email_idempotency_key: string | null
+  email_last_attempt_at: string | null
+  email_attempts: number
 }
 
 export interface NewInvitation {
   id: string
   eventId: string
   tokenHash: string
+  kind: InvitationKind
   email: string | null
   createdBy: string
   expiresAt: string
@@ -34,14 +38,15 @@ export const insertInvitation = async (
   await db
     .prepare(
       `INSERT INTO invitations
-         (id, event_id, token_hash, email, created_by, created_at, expires_at,
+         (id, event_id, token_hash, kind, email, created_by, created_at, expires_at,
           email_status, email_idempotency_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'not_requested', ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'not_requested', ?)`,
     )
     .bind(
       invitation.id,
       invitation.eventId,
       invitation.tokenHash,
+      invitation.kind,
       invitation.email,
       invitation.createdBy,
       invitation.now,
@@ -102,6 +107,52 @@ export const setInvitationEmailStatus = async (
     .bind(status, invitationId)
     .run()
 }
+
+/**
+ * Every FMail call is an attempt, even when the result is `FAILED`. The
+ * timestamp starts the resend cooldown; the counter allocates a fresh
+ * idempotency key on the next attempt.
+ */
+export const recordInvitationEmailAttempt = async (
+  db: D1Database,
+  invitationId: string,
+  status: EmailDeliveryStatus,
+  now: string,
+): Promise<void> => {
+  await db
+    .prepare(
+      `UPDATE invitations
+          SET email_status = ?, email_last_attempt_at = ?, email_attempts = email_attempts + 1
+        WHERE id = ?`,
+    )
+    .bind(status, now, invitationId)
+    .run()
+}
+
+/** Raw tokens are never stored; a resend rotates the single-use token. */
+export const rotateInvitationToken = async (
+  db: D1Database,
+  invitationId: string,
+  tokenHash: string,
+): Promise<void> => {
+  await db
+    .prepare('UPDATE invitations SET token_hash = ? WHERE id = ?')
+    .bind(tokenHash, invitationId)
+    .run()
+}
+
+export const findOpenInvitationByEvent = async (
+  db: D1Database,
+  eventId: string,
+): Promise<InvitationRow | null> =>
+  db
+    .prepare(
+      `SELECT * FROM invitations
+        WHERE event_id = ? AND kind = 'open' AND revoked_at IS NULL
+        LIMIT 1`,
+    )
+    .bind(eventId)
+    .first<InvitationRow>()
 
 export const revokeInvitation = async (
   db: D1Database,

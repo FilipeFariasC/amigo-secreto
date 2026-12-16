@@ -41,11 +41,15 @@ explicitly placed in `wrangler.jsonc` at deploy time. Never commit secrets.
   enabled (needed for staging Access).
 - Google Cloud projects `amigo-secreto-production` and `amigo-secreto-staging`.
 - Node.js >= 22.19 and npm (`npm ci` installs Wrangler 4.173.1 locally).
+- A local `wrangler.jsonc` copied from the committed `wrangler.jsonc.example`;
+  the real file is ignored and holds the environment resource IDs.
 - `npx wrangler login` with access to both Cloudflare Workers environments.
 - `openssl` for generating the R2 SSE-C key.
 - Existing FMail Workers `fmail-staging` and `fmail-production`, reachable via
   RPC service bindings, with the app Worker allowlisted as an RPC consumer and
-  verified sender addresses in `ALLOWED_SENDERS` (matching `EMAIL_FROM`).
+  verified sender addresses in `ALLOWED_SENDERS` (matching `EMAIL_FROM`). Local
+  development uses the built-in `dev/fmail-stub`, so FMail is not required
+  locally.
 
 ## Order of work
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import type {
@@ -12,6 +12,7 @@ import type {
 import AssignmentReveal from '../components/AssignmentReveal.vue'
 import BrandArt from '../components/BrandArt.vue'
 import BudgetCard from '../components/BudgetCard.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 import FirstGifterPicker from '../components/FirstGifterPicker.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import WishlistCard from '../components/WishlistCard.vue'
@@ -30,9 +31,14 @@ const actionError = ref<string | null>(null)
 const actionNotice = ref<string | null>(null)
 const busy = ref(false)
 const inviteEmail = ref('')
+const inviteKind = ref<'personal' | 'open'>('personal')
 const lastInvite = ref<CreateInvitationResponse | null>(null)
 const copyLabel = ref('Copiar link')
 const confirmDraw = ref(false)
+const clockNow = ref(Date.now())
+const resendTarget = ref<EventInvitation | null>(null)
+const resendBusy = ref(false)
+let clockTimer: ReturnType<typeof setInterval> | undefined
 
 const statusLabels: Record<EventDetail['status'], string> = {
   collecting: 'Recebendo participantes',
@@ -52,6 +58,7 @@ const emailLabels: Record<EventInvitation['emailDelivery'], string> = {
   not_requested: 'Só link',
   sent: 'E-mail enviado',
   failed: 'Falha no e-mail',
+  disabled: 'Só link',
 }
 
 const blockerLabels: Record<NonNullable<EventDetail['drawReadiness']['blockedReason']>, string> = {
@@ -81,7 +88,16 @@ const load = async (): Promise<void> => {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  clockTimer = setInterval(() => {
+    clockNow.value = Date.now()
+  }, 1000)
+})
+
+onBeforeUnmount(() => {
+  if (clockTimer) clearInterval(clockTimer)
+})
 
 const isOrganizer = computed(() => event.value?.role === 'organizer')
 const sameTimezone = computed(() => event.value?.timezone === viewerZone)
@@ -98,13 +114,14 @@ const createInvitation = async (): Promise<void> => {
   busy.value = true
 
   try {
-    const response = await api.createInvitation(event.value.id, inviteEmail.value.trim())
+    const response = await api.createInvitation(
+      event.value.id,
+      inviteKind.value === 'personal' ? inviteEmail.value.trim() : '',
+      inviteKind.value,
+    )
     lastInvite.value = response
     inviteEmail.value = ''
-    actionNotice.value =
-      response.emailDelivery === 'sent'
-        ? 'Convite criado e enviado por e-mail.'
-        : 'Convite criado. Copie o link e compartilhe diretamente.'
+    copyLabel.value = 'Copiar link'
     await load()
   } catch (problem) {
     actionError.value = messageFor(problem)
@@ -123,6 +140,49 @@ const copyInvite = async (): Promise<void> => {
     }, 2000)
   } catch {
     copyLabel.value = 'Selecione e copie'
+  }
+}
+
+const canResendEmail = (invitation: EventInvitation): boolean =>
+  invitation.kind === 'personal' &&
+  Boolean(invitation.email) &&
+  invitation.status === 'pending' &&
+  (invitation.emailDelivery === 'sent' || invitation.emailDelivery === 'failed')
+
+const resendCooldownLabel = (availableAt: string | null): string => {
+  if (!availableAt) return ''
+  const remaining = new Date(availableAt).getTime() - clockNow.value
+  if (remaining <= 0) return ''
+
+  const totalSeconds = Math.ceil(remaining / 1000)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`
+  if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, '0')}s`
+  return `${seconds}s`
+}
+
+const openResendDialog = (invitation: EventInvitation): void => {
+  resetMessages()
+  resendTarget.value = invitation
+}
+
+const confirmResend = async (): Promise<void> => {
+  if (!event.value || !resendTarget.value) return
+  const invitationId = resendTarget.value.id
+  resendBusy.value = true
+
+  try {
+    await api.resendInvitationEmail(event.value.id, invitationId)
+    resendTarget.value = null
+    actionNotice.value = 'E-mail reenviado. O link do convite foi renovado.'
+    await load()
+  } catch (problem) {
+    resendTarget.value = null
+    actionError.value = messageFor(problem)
+  } finally {
+    resendBusy.value = false
   }
 }
 
@@ -356,12 +416,35 @@ const retryAssignmentEmails = async (): Promise<void> => {
           <section v-if="isOrganizer" class="card" aria-labelledby="invitations-heading">
             <h2 id="invitations-heading">Convites</h2>
             <p class="muted">
-              Cada link é único, pode ser usado uma vez e expira no prazo do convite. Os convidados
-              precisam entrar com o Google antes de confirmar.
+              Convites individuais são de uso único. O link aberto pode ser usado por várias pessoas
+              até o prazo, mas não readmite participantes removidos. Todos exigem login com Google.
             </p>
 
             <form class="invite-form" @submit.prevent="createInvitation">
-              <div class="field">
+              <fieldset class="invite-kind">
+                <legend>Tipo de convite</legend>
+                <label>
+                  <input
+                    v-model="inviteKind"
+                    type="radio"
+                    name="invite-kind"
+                    value="personal"
+                    :disabled="!event.permissions.canInvite"
+                  />
+                  Individual
+                </label>
+                <label>
+                  <input
+                    v-model="inviteKind"
+                    type="radio"
+                    name="invite-kind"
+                    value="open"
+                    :disabled="!event.permissions.canInvite"
+                  />
+                  Link aberto
+                </label>
+              </fieldset>
+              <div v-if="inviteKind === 'personal'" class="field">
                 <label for="invite-email">E-mail <span class="muted">(opcional)</span></label>
                 <input
                   id="invite-email"
@@ -371,17 +454,13 @@ const retryAssignmentEmails = async (): Promise<void> => {
                   placeholder="amigo@example.com"
                   :disabled="!event.permissions.canInvite"
                 />
-                <p class="hint">
-                  Se informado, o Worker de e-mail envia o link. Caso contrário, compartilhe você
-                  mesmo.
-                </p>
               </div>
               <button
                 type="submit"
                 class="btn btn-primary"
                 :disabled="busy || !event.permissions.canInvite"
               >
-                Criar convite
+                {{ inviteKind === 'open' ? 'Criar link aberto' : 'Criar convite' }}
               </button>
             </form>
 
@@ -391,38 +470,94 @@ const retryAssignmentEmails = async (): Promise<void> => {
             </p>
 
             <div v-if="lastInvite" class="invite-link" role="status">
-              <p>
-                Link para
+              <p v-if="lastInvite.invitation.kind === 'open'">
+                Link aberto · expira em
+                {{ formatDateTimeWithZone(lastInvite.invitation.expiresAt, viewerZone) }}
+              </p>
+              <p v-else>
+                {{ lastInvite.emailDelivery === 'sent' ? 'Convite para' : 'Link para' }}
                 {{ lastInvite.invitation.email ?? 'o próximo participante' }} · expira em
                 {{ formatDateTimeWithZone(lastInvite.invitation.expiresAt, viewerZone) }}
               </p>
-              <div class="invite-link-row">
-                <input :value="lastInvite.url" type="text" readonly aria-label="Link do convite" />
-                <button type="button" class="btn btn-secondary" @click="copyInvite">
-                  {{ copyLabel }}
-                </button>
-              </div>
-              <p class="small muted">
-                {{
-                  lastInvite.emailDelivery === 'sent'
-                    ? 'O Worker de e-mail aceitou a mensagem.'
-                    : 'O e-mail não foi enviado. Compartilhe este link diretamente.'
-                }}
+              <p v-if="lastInvite.emailDelivery === 'sent'" class="invite-sent">
+                <svg
+                  class="invite-sent-check"
+                  viewBox="0 0 20 16"
+                  fill="none"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M1.5 8.5l4 4 8-9M7.5 12.5l8-9"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <span>Enviado por e-mail</span>
               </p>
+              <template v-else>
+                <div class="invite-link-row">
+                  <input
+                    :value="lastInvite.url"
+                    type="text"
+                    readonly
+                    aria-label="Link do convite"
+                  />
+                  <button type="button" class="btn btn-secondary" @click="copyInvite">
+                    {{ copyLabel }}
+                  </button>
+                </div>
+                <p v-if="lastInvite.emailDelivery === 'disabled'" class="small muted">
+                  Só link — o envio de e-mail está desativado neste ambiente. Compartilhe o link
+                  diretamente.
+                </p>
+                <p v-else-if="lastInvite.emailDelivery === 'failed'" class="small muted">
+                  O e-mail não foi enviado. Compartilhe este link diretamente.
+                </p>
+                <p v-else class="small muted">Compartilhe este link diretamente.</p>
+              </template>
             </div>
 
             <ul v-if="invitations.length > 0" class="invitation-list">
               <li v-for="invitation in invitations" :key="invitation.id">
                 <div>
-                  <p class="invitation-email">{{ invitation.email ?? 'Link compartilhável' }}</p>
+                  <p class="invitation-email">
+                    {{
+                      invitation.kind === 'open'
+                        ? 'Link aberto (reutilizável)'
+                        : (invitation.email ?? 'Link compartilhável')
+                    }}
+                  </p>
                   <p class="small muted">
-                    {{ emailLabels[invitation.emailDelivery] }} · expira em
-                    {{ formatDateTimeWithZone(invitation.expiresAt, viewerZone) }}
+                    {{
+                      invitation.kind === 'open'
+                        ? 'Várias pessoas podem entrar'
+                        : emailLabels[invitation.emailDelivery]
+                    }}
+                    · expira em {{ formatDateTimeWithZone(invitation.expiresAt, viewerZone) }}
                   </p>
                 </div>
+                <span v-if="invitation.kind === 'open'" class="badge badge-quiet">Aberto</span>
                 <span class="badge" :class="`badge-invite-${invitation.status}`">
                   {{ invitationLabels[invitation.status] }}
                 </span>
+                <button
+                  v-if="canResendEmail(invitation)"
+                  type="button"
+                  class="btn btn-ghost btn-small"
+                  :disabled="
+                    busy || Boolean(resendCooldownLabel(invitation.emailResendAvailableAt))
+                  "
+                  @click="openResendDialog(invitation)"
+                >
+                  {{
+                    resendCooldownLabel(invitation.emailResendAvailableAt)
+                      ? `Reenviar em ${resendCooldownLabel(invitation.emailResendAvailableAt)}`
+                      : 'Reenviar e-mail'
+                  }}
+                </button>
                 <button
                   v-if="invitation.status === 'pending'"
                   type="button"
@@ -501,7 +636,9 @@ const retryAssignmentEmails = async (): Promise<void> => {
                 :disabled="busy || !event.permissions.canChangeSettings"
                 @change="changeReveal(($event.target as HTMLInputElement).checked)"
               />
-              <label for="reveal-toggle">Mostrar o mapa de atribuições após o sorteio</label>
+              <label for="reveal-toggle" class="reveal-toggle-label"
+                >Mostrar o mapa de atribuições após o sorteio</label
+              >
             </div>
 
             <button
@@ -586,5 +723,15 @@ const retryAssignmentEmails = async (): Promise<void> => {
         </aside>
       </div>
     </template>
+
+    <ConfirmDialog
+      :open="resendTarget !== null"
+      title="Reenviar convite por e-mail?"
+      message="Um novo link será gerado e o link anterior deixará de funcionar. O destinatário receberá o convite novamente."
+      confirm-label="Reenviar e-mail"
+      :busy="resendBusy"
+      @confirm="confirmResend"
+      @cancel="resendTarget = null"
+    />
   </div>
 </template>

@@ -6,9 +6,11 @@ import type {
   CreateInvitationResponse,
   EventDetail,
   EventListResponse,
+  InvitationKind,
   InvitationsResponse,
   InvitationPreview,
   PublicUser,
+  ResendInvitationEmailResponse,
 } from '@shared/types'
 
 export class ApiError extends Error {
@@ -94,11 +96,17 @@ export const api = {
     request<{ event: EventDetail }>('PUT', `/api/events/${encodeURIComponent(eventId)}/wishlist`, {
       content,
     }),
-  createInvitation: (eventId: string, email: string) =>
+  createInvitation: (eventId: string, email: string, kind: InvitationKind = 'personal') =>
     request<CreateInvitationResponse>(
       'POST',
       `/api/events/${encodeURIComponent(eventId)}/invitations`,
-      { email },
+      { email, kind },
+    ),
+  resendInvitationEmail: (eventId: string, invitationId: string) =>
+    request<ResendInvitationEmailResponse>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/invitations/${encodeURIComponent(invitationId)}/email`,
+      {},
     ),
   listInvitations: (eventId: string) =>
     request<InvitationsResponse>('GET', `/api/events/${encodeURIComponent(eventId)}/invitations`),

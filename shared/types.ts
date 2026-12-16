@@ -2,7 +2,8 @@ export type EventStatus = 'collecting' | 'drawing' | 'drawn' | 'archived'
 export type ParticipantRole = 'organizer' | 'participant'
 export type ParticipantStatus = 'accepted' | 'removed'
 export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired'
-export type EmailDeliveryStatus = 'not_requested' | 'sent' | 'failed'
+export type InvitationKind = 'personal' | 'open'
+export type EmailDeliveryStatus = 'not_requested' | 'sent' | 'failed' | 'disabled'
 
 export interface PublicUser {
   id: string
@@ -46,11 +47,14 @@ export interface EventBudget {
 
 export interface EventInvitation {
   id: string
+  kind: InvitationKind
   email: string | null
   createdAt: string
   expiresAt: string
   status: InvitationStatus
   emailDelivery: EmailDeliveryStatus
+  /** Null when no resend is possible; otherwise six hours after the last send attempt. */
+  emailResendAvailableAt: string | null
 }
 
 export interface DrawSummary {
@@ -132,6 +136,12 @@ export interface CreateInvitationResponse {
   token: string
   url: string
   emailDelivery: EmailDeliveryStatus
+}
+
+export interface ResendInvitationEmailResponse {
+  invitation: EventInvitation
+  token: string
+  url: string
 }
 
 export interface InvitationsResponse {

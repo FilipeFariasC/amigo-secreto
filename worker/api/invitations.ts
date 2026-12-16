@@ -59,14 +59,20 @@ export const previewInvitationHandler = async (context: RequestContext): Promise
   let status: InvitationPreview['status']
 
   if (membership?.status === 'accepted') {
-    await revokeInvitation(context.env.DB, invitation.id, 'already_member', now.toISOString())
+    // Revoking an open link would close it for every other participant.
+    if (invitation.kind === 'personal') {
+      await revokeInvitation(context.env.DB, invitation.id, 'already_member', now.toISOString())
+    }
     status = 'already_participant'
   } else if (membership?.status === 'removed') {
-    // A removed participant may rejoin only through a new valid invitation,
-    // which the organizer must have created explicitly. Do not consume or
-    // revoke it during preview; the confirmation step reactivates them.
-    const state = storedInvitationStatus(invitation, event, now)
-    status = state === 'open' ? 'removed' : state
+    // A removed participant may rejoin only through a single-use invitation.
+    // An open link must not undo an organizer's removal.
+    if (invitation.kind === 'open') {
+      status = 'closed'
+    } else {
+      const state = storedInvitationStatus(invitation, event, now)
+      status = state === 'open' ? 'removed' : state
+    }
   } else {
     status = storedInvitationStatus(invitation, event, now)
   }
@@ -87,6 +93,31 @@ export const previewInvitationHandler = async (context: RequestContext): Promise
   return json(preview)
 }
 
+const insertParticipantForInvitation = async (
+  context: RequestContext,
+  eventId: string,
+  userId: string,
+  nowIso: string,
+): Promise<Response> => {
+  const participantId = newId()
+  const inserted = await insertParticipant(context.env.DB, {
+    id: participantId,
+    eventId,
+    userId,
+    role: 'participant',
+    now: nowIso,
+  })
+  if (inserted === 0) {
+    throw conflict('event_not_collecting', 'This event is no longer accepting participants.')
+  }
+
+  return json({
+    eventId,
+    participantId,
+    alreadyParticipant: false,
+  } satisfies AcceptInvitationResponse)
+}
+
 export const acceptInvitationHandler = async (context: RequestContext): Promise<Response> => {
   const user = requireUser(context)
   const { invitation, event } = await loadInvitation(context)
@@ -95,6 +126,13 @@ export const acceptInvitationHandler = async (context: RequestContext): Promise<
 
   const existing = await findMembership(context.env.DB, event.id, user.id)
   if (existing?.status === 'accepted') {
+    if (invitation.kind === 'open') {
+      return json({
+        eventId: event.id,
+        participantId: existing.id,
+        alreadyParticipant: true,
+      } satisfies AcceptInvitationResponse)
+    }
     await revokeInvitation(context.env.DB, invitation.id, 'already_member', nowIso)
     throw conflict('already_participant', `You are already participating in "${event.title}".`)
   }
@@ -123,6 +161,23 @@ export const acceptInvitationHandler = async (context: RequestContext): Promise<
   if (new Date(event.invitation_deadline).getTime() <= now.getTime()) {
     throw gone('invitation_expired', 'The invitation deadline has passed.')
   }
+  if (invitation.kind === 'open' && existing?.status === 'removed') {
+    throw conflict(
+      'removed_from_event',
+      'An open link cannot reactivate a removed participant. Ask the organizer for a personal invitation.',
+    )
+  }
+
+  if (invitation.kind === 'open') {
+    try {
+      return await insertParticipantForInvitation(context, event.id, user.id, nowIso)
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('UNIQUE')) {
+        throw conflict('already_participant', 'You are already participating in this event.')
+      }
+      throw error
+    }
+  }
 
   const claimed = await consumeInvitation(context.env.DB, invitation.id, user.id, nowIso)
   if (claimed === 0) {
@@ -144,23 +199,7 @@ export const acceptInvitationHandler = async (context: RequestContext): Promise<
       } satisfies AcceptInvitationResponse)
     }
 
-    const participantId = newId()
-    const inserted = await insertParticipant(context.env.DB, {
-      id: participantId,
-      eventId: event.id,
-      userId: user.id,
-      role: 'participant',
-      now: nowIso,
-    })
-    if (inserted === 0) {
-      throw conflict('event_not_collecting', 'This event is no longer accepting participants.')
-    }
-
-    return json({
-      eventId: event.id,
-      participantId,
-      alreadyParticipant: false,
-    } satisfies AcceptInvitationResponse)
+    return await insertParticipantForInvitation(context, event.id, user.id, nowIso)
   } catch (error) {
     await revokeInvitation(
       context.env.DB,
@@ -168,7 +207,6 @@ export const acceptInvitationHandler = async (context: RequestContext): Promise<
       'membership_conflict',
       new Date().toISOString(),
     )
-
     if (error instanceof Error && error.message.includes('UNIQUE')) {
       throw conflict('already_participant', 'You are already participating in this event.')
     }

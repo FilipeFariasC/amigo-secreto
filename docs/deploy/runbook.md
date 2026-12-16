@@ -12,7 +12,8 @@ release is approved.
 ### A. Preconditions
 
 1. `npm ci` completes on the release commit.
-2. `npm run check` passes (format, lint, typecheck, unit tests, Worker tests,
+2. A local `wrangler.jsonc` was created from `wrangler.jsonc.example`, and
+   `npm run check` passes (format, lint, typecheck, unit tests, Worker tests,
    build).
 3. All placeholders that must be replaced are replaced:
    - D1 `database_id` values in `wrangler.jsonc` (no all-zero UUIDs).
@@ -28,10 +29,14 @@ release is approved.
    `amigo-secreto-production`, and there is **no** Access application on the
    production hostname.
 7. Migrations `0002_auth_identities.sql`,
-   `0003_gift_rules_and_wishlists.sql`, and
-   `0004_assignment_email_deliveries.sql` are additive and must be applied
-   before deploying the Worker; `users.google_sub` stays in place for rollback
-   compatibility.
+   `0003_gift_rules_and_wishlists.sql`,
+   `0004_assignment_email_deliveries.sql`,
+   `0005_invitation_email_disabled.sql`, and
+   `0006_open_invites_and_email_resend.sql` must be applied before deploying
+   the Worker. Migration 0005 rebuilds `invitations` preserving all rows and
+   the previous statuses; migration 0006 adds columns and an index additively.
+   Older Workers keep working after both; `users.google_sub` stays in place
+   for rollback compatibility.
 8. Rollback path is known (current deployment ID recorded).
 
 ### B. Staging
@@ -85,7 +90,8 @@ false`, `googleLoginEnabled: true`.
     `ARCHIVE_ENABLED=false` afterward; snapshot schema version 2 includes budget
     and hints and purge removes delivery rows.
 15. Check `npx wrangler tail --env staging` for unexpected `access_denied`,
-    `id_token_rejected`, `assignment_email_*`, or unhandled errors.
+    `email_transport_disabled`, `id_token_rejected`, `assignment_email_*`, or
+    unhandled errors.
 
 ### C. Production
 
@@ -131,9 +137,10 @@ npx wrangler rollback <deployment-id> --env <environment>
 ```
 
 Verify `/api/health` and the login flow after rollback. Worker rollback is safe
-for additive schema changes; if a schema change is incompatible, restore from
-the pre-change D1 export instead of rolling back only code. A completed draw is
-never regenerated; assignments remain authoritative.
+for additive or data-preserving schema changes; if a schema change is
+incompatible, restore from the pre-change D1 export instead of rolling back
+only code. A completed draw is never regenerated; assignments remain
+authoritative.
 
 ### Config or secret rollback
 
@@ -178,10 +185,15 @@ never regenerated; assignments remain authoritative.
 
 ### Invitation or assignment email fails
 
+- Staging/production log `email_transport_disabled` when the `EMAIL` binding or
+  `EMAIL_FROM` is missing. Invitations then record `disabled` and the UI shows
+  the link-only message; assignments stay pending without failing the draw.
+  Verify the binding and secret before retrying.
 - Invitation logs use `invitation_email_unreachable` /
   `invitation_email_rejected`; the invitation is still created and the link is
   returned to the organizer. Retry by creating a new invitation; idempotency is
-  per invitation.
+  per invitation. Locally, `dev/fmail-stub` captures mail at
+  `/api/dev/email-previews` instead of sending.
 - Assignment logs use `assignment_email_unreachable`,
   `assignment_email_not_sent`, `assignment_email_delivery_error`, and
   `assignment_email_retry_failed`; the draw is never undone. Verify the `EMAIL`
@@ -201,9 +213,10 @@ never regenerated; assignments remain authoritative.
 ### Monitoring signals
 
 - Events worth alerting on: `access_denied` (spikes), `unhandled_request_error`,
-  `id_token_rejected`, `invitation_email_unreachable`,
-  `assignment_email_unreachable`, `assignment_email_not_sent`,
-  `assignment_email_delivery_error`, `assignment_email_retry_failed`,
-  `archive_key_missing_or_invalid`, and `retention_run` failures.
+  `email_transport_disabled`, `id_token_rejected`,
+  `invitation_email_unreachable`, `assignment_email_unreachable`,
+  `assignment_email_not_sent`, `assignment_email_delivery_error`,
+  `assignment_email_retry_failed`, `archive_key_missing_or_invalid`, and
+  `retention_run` failures.
 - Logs contain event names, reason codes, and statuses only; never tokens,
   emails, names, photo URLs, wishlists, assignments, or email bodies.

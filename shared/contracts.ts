@@ -62,8 +62,11 @@ export const wishlistInputSchema = z.object({
 
 export type WishlistInput = z.infer<typeof wishlistInputSchema>
 
+export const INVITATION_EMAIL_RESEND_COOLDOWN_MS = 6 * 60 * 60 * 1000
+
 export const invitationInputSchema = z.object({
   email: z.union([z.literal(''), z.email('Enter a valid email address.').max(254)]).optional(),
+  kind: z.enum(['personal', 'open']).optional(),
 })
 
 export type InvitationInput = z.infer<typeof invitationInputSchema>

@@ -21,7 +21,7 @@ The UI is in Brazilian Portuguese. Technical documentation under `docs/` is in E
 - Visual-only “Quem começa a presentear?” picker: randomly chooses the first gifter locally among accepted participants without saving to the database.
 - Assignments are private by default. The organizer map is opt-in before the draw and locked afterward.
 - Organizer enters local date/time with an IANA timezone; the server stores UTC and viewers see their own timezone.
-- Optional invitation email through the environment-specific email Worker; the link is still returned if email delivery fails.
+- Optional invitation email through the environment-specific email Worker; the link is still returned if email delivery fails or is disabled.
 - 90 days after the event starts, data leaves the live app and is archived in R2 with SSE-C (AES-256). After another 90 days the archive object and records are deleted.
 
 ## Stack
@@ -43,6 +43,7 @@ Prerequisites: Node.js >= 22.19 (Wrangler requirement) and npm.
 
 ```bash
 npm ci
+cp wrangler.jsonc.example wrangler.jsonc
 cp .dev.vars.example .dev.vars
 npm run db:migrate:local
 npm run build
@@ -58,6 +59,8 @@ npm run dev          # Vite on :5173, /api proxied to :8787
 
 Development sign-in is enabled by `ALLOW_DEV_LOGIN=true` outside production. The login page shows a test-user form; Google credentials are not required.
 
+`npm run dev:worker` also starts a local FMail stub (`dev/fmail-stub`, used only by `env.development`). With a non-empty `EMAIL_FROM` in `.dev.vars`, invitation emails are captured in memory (nothing is sent) and can be previewed at `http://localhost:8787/api/dev/email-previews`; each capture URL is also printed in the terminal. Leave `EMAIL_FROM` empty to test the disabled/link-only state. The stub and preview route are never deployed to staging or production.
+
 ### Real Google login locally (optional)
 
 1. Create a Google OAuth client (Web application).
@@ -70,7 +73,7 @@ Development sign-in is enabled by `ALLOW_DEV_LOGIN=true` outside production. The
 | Command                                        | Purpose                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------ |
 | `npm run dev`                                  | Vite dev server (:5173)                                      |
-| `npm run dev:worker`                           | Wrangler local runtime (:8787)                               |
+| `npm run dev:worker`                           | Wrangler local runtime (:8787) with SPA, API, and email stub |
 | `npm run build`                                | Build the SPA into `dist/`                                   |
 | `npm run typecheck`                            | vue-tsc + tsc (app, worker, tests)                           |
 | `npm run lint`                                 | ESLint                                                       |

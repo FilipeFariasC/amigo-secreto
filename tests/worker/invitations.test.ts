@@ -22,7 +22,7 @@ describe('invitation links', () => {
     const invitation = await createInvite(organizer, event.id, 'friend@example.com')
     expect(invitation.token.length).toBeGreaterThan(20)
     expect(invitation.url).toContain(`/invite/${invitation.token}`)
-    expect(invitation.emailDelivery).toBe('failed')
+    expect(invitation.emailDelivery).toBe('disabled')
 
     const row = await testEnv.DB.prepare(
       'SELECT token_hash, email, email_status FROM invitations WHERE id = ?',
@@ -33,7 +33,45 @@ describe('invitation links', () => {
     expect(row?.token_hash).toBe(await sha256Hex(invitation.token))
     expect(row?.token_hash).not.toBe(invitation.token)
     expect(row?.email).toBe('friend@example.com')
-    expect(row?.email_status).toBe('failed')
+    expect(row?.email_status).toBe('disabled')
+
+    const linkOnly = await createInvite(organizer, event.id)
+    expect(linkOnly.emailDelivery).toBe('not_requested')
+  })
+
+  it('records sent or failed based on the FMail outcome', async () => {
+    const organizer = await signIn('invite-outcome@example.com', 'Invite Outcome')
+    const event = await createEvent(organizer)
+    const originalEmail = testEnv.EMAIL
+    const originalSender = testEnv.EMAIL_FROM
+    const withStatus = (status: 'SENT' | 'FAILED') => ({
+      async sendEmail() {
+        return {
+          sendId: status === 'SENT' ? 'send-1' : null,
+          status,
+          broker: null,
+          ...(status === 'SENT' ? {} : { errorCode: 'PROVIDER_UNAVAILABLE' as const }),
+          requestId: 'request-1',
+          duplicate: false,
+        }
+      },
+    })
+
+    try {
+      testEnv.EMAIL = withStatus('SENT')
+      testEnv.EMAIL_FROM = 'noreply@example.com'
+      expect((await createInvite(organizer, event.id, 'sent@example.com')).emailDelivery).toBe(
+        'sent',
+      )
+
+      testEnv.EMAIL = withStatus('FAILED')
+      expect((await createInvite(organizer, event.id, 'failed@example.com')).emailDelivery).toBe(
+        'failed',
+      )
+    } finally {
+      testEnv.EMAIL = originalEmail
+      testEnv.EMAIL_FROM = originalSender
+    }
   })
 
   it('requires authentication to preview or accept', async () => {

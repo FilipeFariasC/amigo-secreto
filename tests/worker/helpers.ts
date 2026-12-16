@@ -5,6 +5,7 @@ import type {
   ApiProblem,
   CreateInvitationResponse,
   EventDetail,
+  InvitationKind,
   PublicUser,
 } from '../../shared/types'
 import { testEnv } from './setup'
@@ -118,8 +119,9 @@ export const createInvite = async (
   organizer: TestClient,
   eventId: string,
   email = '',
+  kind: InvitationKind = 'personal',
 ): Promise<CreateInvitationResponse> => {
-  const response = await organizer.post(`/api/events/${eventId}/invitations`, { email })
+  const response = await organizer.post(`/api/events/${eventId}/invitations`, { email, kind })
   expect(response.status).toBe(201)
   return (await response.json()) as CreateInvitationResponse
 }

@@ -20,6 +20,7 @@ import {
   listEvents,
   listInvitationsHandler,
   removeParticipantHandler,
+  resendInvitationEmailHandler,
   revokeInvitationHandler,
   retryAssignmentEmailsHandler,
   updateEventSettingsHandler,
@@ -27,6 +28,7 @@ import {
 } from './api/events'
 import { acceptInvitationHandler, previewInvitationHandler } from './api/invitations'
 import { getMyAssignmentHandler, listAssignmentsHandler } from './api/assignments'
+import { getDevEmailPreviewHandler, listDevEmailPreviewsHandler } from './dev/emailPreview'
 import type { Env } from './env'
 
 type Handler = (context: RequestContext) => Promise<Response> | Response
@@ -39,6 +41,12 @@ interface Route {
 
 const routes: Route[] = [
   { method: 'GET', pattern: '/api/health', handler: health },
+  { method: 'GET', pattern: '/api/dev/email-previews', handler: listDevEmailPreviewsHandler },
+  {
+    method: 'GET',
+    pattern: '/api/dev/email-previews/:previewId',
+    handler: getDevEmailPreviewHandler,
+  },
   { method: 'GET', pattern: '/api/config', handler: getConfig },
   { method: 'GET', pattern: '/api/me', handler: getMe },
   { method: 'POST', pattern: '/api/auth/dev', handler: devLogin },
@@ -56,6 +64,11 @@ const routes: Route[] = [
   { method: 'PUT', pattern: '/api/events/:eventId/wishlist', handler: updateWishlistHandler },
   { method: 'POST', pattern: '/api/events/:eventId/invitations', handler: createInvitationHandler },
   { method: 'GET', pattern: '/api/events/:eventId/invitations', handler: listInvitationsHandler },
+  {
+    method: 'POST',
+    pattern: '/api/events/:eventId/invitations/:invitationId/email',
+    handler: resendInvitationEmailHandler,
+  },
   {
     method: 'DELETE',
     pattern: '/api/events/:eventId/invitations/:invitationId',

@@ -22,7 +22,8 @@ export const forbidden = (code: string, message: string) => new ApiError(403, co
 
 export const notFound = (code: string, message: string) => new ApiError(404, code, message)
 
-export const conflict = (code: string, message: string) => new ApiError(409, code, message)
+export const conflict = (code: string, message: string, fields?: Record<string, string>) =>
+  new ApiError(409, code, message, fields)
 
 export const gone = (code: string, message: string) => new ApiError(410, code, message)
 

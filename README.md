@@ -21,7 +21,7 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 - Escolha visual “Quem começa a presentear?”: sorteia localmente a primeira pessoa entre os participantes, sem salvar no banco.
 - Atribuições privadas. O mapa para o organizador é opcional, definido antes do sorteio e bloqueado depois dele.
 - O organizador informa data/hora local e um fuso IANA; o servidor converte para UTC e cada participante vê no próprio fuso.
-- E-mail de convite opcional via Worker de e-mail por ambiente; se falhar, o link ainda é entregue ao organizador.
+- E-mail de convite opcional via Worker de e-mail por ambiente; se falhar ou o envio estiver desativado, o link ainda é entregue ao organizador.
 - 90 dias após o evento, os dados saem da visão do app e são arquivados no R2 com SSE-C (AES-256). Após mais 90 dias, o objeto e os registros são excluídos.
 
 ## Stack
@@ -43,6 +43,7 @@ Pré-requisitos: Node.js >= 22.19 (exigido pelo Wrangler) e npm.
 
 ```bash
 npm ci
+cp wrangler.jsonc.example wrangler.jsonc
 cp .dev.vars.example .dev.vars
 npm run db:migrate:local
 npm run build
@@ -58,6 +59,8 @@ npm run dev          # Vite na porta 5173, /api proxyado para 8787
 
 O login de desenvolvimento fica habilitado com `ALLOW_DEV_LOGIN=true` fora de produção. A página de login mostra um formulário de usuário de teste; credenciais do Google não são necessárias.
 
+O `npm run dev:worker` também inicia um stub local do FMail (`dev/fmail-stub`, usado somente em `env.development`). Com `EMAIL_FROM` não vazio no `.dev.vars`, os e-mails de convite são capturados em memória (nada é enviado) e ficam disponíveis em `http://localhost:8787/api/dev/email-previews`; a URL de cada captura também aparece no terminal. Deixe `EMAIL_FROM` vazio para testar o estado sem e-mail (somente link). O stub e a rota de preview não são implantados em staging/produção.
+
 ### Login real com Google (opcional)
 
 1. Crie um cliente OAuth (aplicação Web).
@@ -70,7 +73,7 @@ O login de desenvolvimento fica habilitado com `ALLOW_DEV_LOGIN=true` fora de pr
 | Comando                                        | Finalidade                                                    |
 | ---------------------------------------------- | ------------------------------------------------------------- |
 | `npm run dev`                                  | Servidor Vite (:5173)                                         |
-| `npm run dev:worker`                           | Wrangler local (:8787) com SPA + API                          |
+| `npm run dev:worker`                           | Wrangler local (:8787) com SPA, API e stub de e-mail          |
 | `npm run build`                                | Gera o SPA em `dist/`                                         |
 | `npm run typecheck`                            | vue-tsc + tsc (app, worker, testes)                           |
 | `npm run lint`                                 | ESLint                                                        |

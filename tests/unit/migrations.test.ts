@@ -215,6 +215,105 @@ const schemaWithAssignment = (): DatabaseSync => {
   return db
 }
 
+describe('migration 0005_invitation_email_disabled', () => {
+  it('preserves invitations and allows the disabled email status', () => {
+    const db = schemaWithEvent()
+    db.prepare(
+      `INSERT INTO invitations
+         (id, event_id, token_hash, email, created_by, created_at, expires_at,
+          email_status, email_idempotency_key)
+       VALUES ('invitation-1', 'event-1', 'token-hash-1', 'friend@example.com', 'user-1',
+               '2026-01-01T00:00:00.000Z', '2030-12-20T20:00:00.000Z', 'failed',
+               'invitation:invitation-1')`,
+    ).run()
+
+    db.exec(migrationSql('0005_invitation_email_disabled.sql'))
+
+    const preserved = db
+      .prepare(
+        `SELECT email, email_status, email_idempotency_key
+         FROM invitations WHERE id = 'invitation-1'`,
+      )
+      .get()
+    expect(preserved).toEqual({
+      email: 'friend@example.com',
+      email_status: 'failed',
+      email_idempotency_key: 'invitation:invitation-1',
+    })
+
+    const insertInvitation = db.prepare(
+      `INSERT INTO invitations
+         (id, event_id, token_hash, created_by, created_at, expires_at, email_status)
+       VALUES (?, 'event-1', ?, 'user-1', '2026-01-01T00:00:00.000Z',
+               '2030-12-20T20:00:00.000Z', ?)`,
+    )
+    expect(() => insertInvitation.run('invitation-2', 'token-hash-2', 'disabled')).not.toThrow()
+    expect(() => insertInvitation.run('invitation-3', 'token-hash-3', 'bogus')).toThrow()
+
+    const index = db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_invitations_event'",
+      )
+      .get()
+    expect(index).toEqual({ name: 'idx_invitations_event' })
+    db.close()
+  })
+})
+
+describe('migration 0006_open_invites_and_email_resend', () => {
+  it('adds invite kinds and resend metadata while preserving existing rows', () => {
+    const db = schemaWithEvent()
+    db.prepare(
+      `INSERT INTO invitations
+         (id, event_id, token_hash, email, created_by, created_at, expires_at,
+          email_status, email_idempotency_key)
+       VALUES ('invitation-1', 'event-1', 'token-hash-1', 'friend@example.com', 'user-1',
+               '2026-01-01T00:00:00.000Z', '2030-12-20T20:00:00.000Z', 'sent',
+               'invitation:invitation-1')`,
+    ).run()
+
+    db.exec(migrationSql('0005_invitation_email_disabled.sql'))
+    db.exec(migrationSql('0006_open_invites_and_email_resend.sql'))
+
+    const legacy = db
+      .prepare(
+        `SELECT kind, email_status, email_last_attempt_at, email_attempts
+         FROM invitations WHERE id = 'invitation-1'`,
+      )
+      .get()
+    expect(legacy).toEqual({
+      kind: 'personal',
+      email_status: 'sent',
+      email_last_attempt_at: '2026-01-01T00:00:00.000Z',
+      email_attempts: 1,
+    })
+
+    const insertOpen = db.prepare(
+      `INSERT INTO invitations (id, event_id, token_hash, kind, created_by, created_at, expires_at)
+       VALUES (?, 'event-1', ?, 'open', 'user-1', '2026-01-01T00:00:00.000Z',
+               '2030-12-20T20:00:00.000Z')`,
+    )
+    expect(() => insertOpen.run('invitation-2', 'token-hash-2')).not.toThrow()
+    expect(() => insertOpen.run('invitation-3', 'token-hash-3')).toThrow()
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO invitations
+             (id, event_id, token_hash, kind, created_by, created_at, expires_at)
+           VALUES ('invitation-4', 'event-1', 'token-hash-4', 'other', 'user-1',
+                   '2026-01-01T00:00:00.000Z', '2030-12-20T20:00:00.000Z')`,
+        )
+        .run(),
+    ).toThrow()
+
+    db.prepare(
+      "UPDATE invitations SET revoked_at = '2026-01-02T00:00:00.000Z' WHERE id = 'invitation-2'",
+    ).run()
+    expect(() => insertOpen.run('invitation-5', 'token-hash-5')).not.toThrow()
+    db.close()
+  })
+})
+
 describe('migration 0004_assignment_email_deliveries', () => {
   it('enforces delivery status, unique keys, and assignment/event references', () => {
     const db = schemaWithAssignment()

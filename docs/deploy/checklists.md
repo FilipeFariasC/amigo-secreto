@@ -9,8 +9,9 @@ evidence (command output or smoke-test result).
 
 - [ ] Release commit is identified and `git status` is clean.
 - [ ] `npm ci` and `npm run check` pass.
-- [ ] `wrangler.jsonc` has real D1 `database_id` values for the target
-      environment (no `00000000-0000-0000-0000-000000000000`).
+- [ ] Local `wrangler.jsonc` (copied from `wrangler.jsonc.example`) has real D1
+      `database_id` values for the target environment (no
+      `00000000-0000-0000-0000-000000000000`).
 - [ ] Staging only: `ACCESS_AUD` is the real staging AUD (no `REPLACE_WITH_`).
 - [ ] Staging only: `ACCESS_TEAM_DOMAIN` is
       `filipefariasc.cloudflareaccess.com`, `ACCESS_REQUIRED=true`, and
@@ -30,9 +31,12 @@ evidence (command output or smoke-test result).
       that environment's FMail `ALLOWED_SENDERS`.
 - [ ] No secrets, real allowlist emails, or personal data are staged in git.
 - [ ] Migrations `0002_auth_identities.sql`,
-      `0003_gift_rules_and_wishlists.sql`, and
-      `0004_assignment_email_deliveries.sql` are additive and applied before
-      deploy.
+      `0003_gift_rules_and_wishlists.sql`,
+      `0004_assignment_email_deliveries.sql`,
+      `0005_invitation_email_disabled.sql`, and
+      `0006_open_invites_and_email_resend.sql` are applied before deploy.
+      Migration 0005 rebuilds `invitations` preserving all rows and previous
+      statuses; migration 0006 is additive.
 - [ ] Previous successful deployment ID is recorded for rollback.
 - [ ] `npx wrangler deploy --dry-run --env <environment>` lists the expected
       bindings and vars.
@@ -68,8 +72,9 @@ evidence (command output or smoke-test result).
 - [ ] Draw assignments form one single cycle (no separate sub-groups).
 - [ ] `/` response has `Cache-Control: public, max-age=300, must-revalidate`;
       `/api/*` stays `no-store`; hashed assets remain immutable.
-- [ ] Worker tail shows no unexpected `access_denied`, `id_token_rejected`,
-      `assignment_email_*`, or unhandled errors.
+- [ ] Worker tail shows no unexpected `access_denied`,
+      `email_transport_disabled`, `id_token_rejected`, `assignment_email_*`,
+      or unhandled errors.
 - [ ] Staging data used for destructive tests is disposable and cleaned up.
 
 ## Production deployment
@@ -103,8 +108,8 @@ evidence (command output or smoke-test result).
 - [ ] Rollback triggers defined: elevated 5xx, auth failure for all users,
       data corruption risk, or Access misconfiguration that cannot be fixed
       quickly.
-- [ ] Data safety: migrations are additive; a destructive migration has a
-      verified pre-change D1 export.
+- [ ] Data safety: migrations are additive or data-preserving; a destructive
+      migration has a verified pre-change D1 export.
 - [ ] After rollback: `/api/health`, login, invitation flow, and (staging)
       Access login are re-verified.
 - [ ] Incident/rollback notes recorded in the release record.
