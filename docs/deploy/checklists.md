@@ -23,11 +23,16 @@ evidence (command output or smoke-test result).
       URI; credentials are stored as Worker secrets.
 - [ ] `ARCHIVE_SSEC_KEY` (64 hex chars) is stored in the secret manager and
       Worker secrets (production; staging only if enabling archive tests).
-- [ ] Email Worker service binding names are `fmail-staging` /
-      `fmail-production` and the Workers are deployed.
+- [ ] Email Worker RPC service binding names are `fmail-staging` /
+      `fmail-production`, the Workers are deployed, and the app Worker is
+      allowlisted as an FMail RPC consumer.
+- [ ] `EMAIL_FROM` is stored as a Worker secret per environment and matches
+      that environment's FMail `ALLOWED_SENDERS`.
 - [ ] No secrets, real allowlist emails, or personal data are staged in git.
-- [ ] Migrations `0002_auth_identities.sql` and
-      `0003_gift_rules_and_wishlists.sql` are additive and applied before deploy.
+- [ ] Migrations `0002_auth_identities.sql`,
+      `0003_gift_rules_and_wishlists.sql`, and
+      `0004_assignment_email_deliveries.sql` are additive and applied before
+      deploy.
 - [ ] Previous successful deployment ID is recorded for rollback.
 - [ ] `npx wrangler deploy --dry-run --env <environment>` lists the expected
       bindings and vars.
@@ -54,8 +59,14 @@ evidence (command output or smoke-test result).
       accept, reopen → already-member alert, draw with >= 3 participants,
       verify sealed-envelope reveal and latest recipient hint, private
       assignment view verified, settings/budget locked after draw.
-- [ ] Worker tail shows no unexpected `access_denied`, `id_token_rejected`, or
-      unhandled errors.
+- [ ] Each participant receives an FMail assignment email with only their own
+      recipient; organizer summary shows sent counts. Trigger retry with a
+      pending/failed/unknown case: cancel sends nothing; confirm re-checks and
+      never resends sent rows.
+- [ ] `/` response has `Cache-Control: public, max-age=300, must-revalidate`;
+      `/api/*` stays `no-store`; hashed assets remain immutable.
+- [ ] Worker tail shows no unexpected `access_denied`, `id_token_rejected`,
+      `assignment_email_*`, or unhandled errors.
 - [ ] Staging data used for destructive tests is disposable and cleaned up.
 
 ## Production deployment
@@ -72,6 +83,10 @@ evidence (command output or smoke-test result).
 - [ ] Google login works for a non-test Google account and lands on `/painel`.
 - [ ] Invitation link flow, budget preview, wishlist, and sealed-envelope reveal
       work for an invited participant.
+- [ ] Assignment email delivery through FMail works and the retry confirmation
+      never resends sent rows.
+- [ ] `/` is served with the 5-minute revalidated cache header; `/api/*`
+      remains `no-store`.
 - [ ] `/api/health` returns `status: "ok"`.
 - [ ] Worker tail shows no unhandled errors.
 - [ ] Retention cron schedule `17 3 * * *` is active; retention failure logs

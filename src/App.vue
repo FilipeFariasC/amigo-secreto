@@ -22,7 +22,7 @@ import { bootstrapError, currentUser } from './lib/session'
   <footer class="app-footer container">
     <div class="footer-brand">
       <BrandMark size="small" />
-      <span>Amigo Secreto · privado por padrão</span>
+      <span>Amigo Secreto · amizade é tudo · © 2026 Filipe Farias Chagas</span>
     </div>
     <p class="footer-links">
       <RouterLink to="/">Início</RouterLink> ·

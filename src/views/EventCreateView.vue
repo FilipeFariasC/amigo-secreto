@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
-import { parseBrlToMinor } from '@shared/money'
+import { parseBudgetInputs } from '@shared/money'
 
 import BrandArt from '../components/BrandArt.vue'
 import { api, ApiError } from '../lib/api'
@@ -19,7 +19,6 @@ const form = reactive({
   startsAtLocal: '',
   deadlineLocal: '',
   revealToOrganizer: false,
-  budgetEnabled: false,
   budgetMin: '',
   budgetMax: '',
 })
@@ -47,24 +46,15 @@ onMounted(() => {
   form.deadlineLocal = toLocalInput(deadline)
 })
 
-const budgetForSubmit = (): { minMinor: number; maxMinor: number } | null | string => {
-  if (!form.budgetEnabled) return null
-
-  const minMinor = form.budgetMin.trim() === '' ? 0 : parseBrlToMinor(form.budgetMin)
-  const maxMinor = parseBrlToMinor(form.budgetMax)
-  if (minMinor === null) return 'Informe um valor mínimo válido, como 50,00.'
-  if (maxMinor === null) return 'Informe um valor máximo válido, como 100,00.'
-  if (maxMinor < minMinor) return 'O valor máximo precisa ser maior ou igual ao mínimo.'
-  return { minMinor, maxMinor }
-}
-
 const submit = async (): Promise<void> => {
   fieldErrors.value = {}
   formError.value = null
 
-  const budget = budgetForSubmit()
-  if (typeof budget === 'string') {
-    fieldErrors.value = { budgetMax: budget }
+  const parsedBudget = parseBudgetInputs(form.budgetMin, form.budgetMax)
+  if (!parsedBudget.ok) {
+    fieldErrors.value = {
+      [parsedBudget.field === 'min' ? 'budgetMin' : 'budgetMax']: parsedBudget.message,
+    }
     return
   }
 
@@ -79,7 +69,7 @@ const submit = async (): Promise<void> => {
       startsAtLocal: form.startsAtLocal,
       deadlineLocal: form.deadlineLocal,
       revealToOrganizer: form.revealToOrganizer,
-      budget,
+      budget: parsedBudget.budget,
     })
 
     await router.push(`/events/${response.event.id}`)
@@ -103,10 +93,6 @@ const submit = async (): Promise<void> => {
       <div>
         <p class="eyebrow">Novo evento</p>
         <h1>Criar um Amigo Secreto</h1>
-        <p class="muted">
-          Os horários são informados no fuso do evento e armazenados em UTC. Cada participante vê no
-          próprio fuso.
-        </p>
       </div>
       <BrandArt variant="tag" size="small" />
     </div>
@@ -152,14 +138,10 @@ const submit = async (): Promise<void> => {
           type="text"
           required
           autocomplete="off"
-          aria-describedby="timezone-help"
         />
         <datalist id="timezone-options">
           <option v-for="zone in zoneSuggestions" :key="zone" :value="zone" />
         </datalist>
-        <p id="timezone-help" class="hint">
-          Fuso IANA, por exemplo America/Sao_Paulo. Por padrão, usa o fuso do navegador.
-        </p>
         <p v-if="fieldErrors.timezone" class="field-error" role="alert">
           {{ fieldErrors.timezone }}
         </p>
@@ -169,10 +151,6 @@ const submit = async (): Promise<void> => {
         <div class="field">
           <label for="starts-at">Data e hora do evento</label>
           <input id="starts-at" v-model="form.startsAtLocal" type="datetime-local" required />
-          <p class="hint">
-            Informado no fuso do evento. Armazenado em UTC; cada participante vê seu próprio
-            horário.
-          </p>
           <p v-if="fieldErrors.startsAtLocal" class="field-error" role="alert">
             {{ fieldErrors.startsAtLocal }}
           </p>
@@ -181,7 +159,6 @@ const submit = async (): Promise<void> => {
         <div class="field">
           <label for="deadline">Prazo para aceitar convites</label>
           <input id="deadline" v-model="form.deadlineLocal" type="datetime-local" required />
-          <p class="hint">Após este momento, os nomes poderão ser sorteados.</p>
           <p v-if="fieldErrors.deadlineLocal" class="field-error" role="alert">
             {{ fieldErrors.deadlineLocal }}
           </p>
@@ -190,29 +167,14 @@ const submit = async (): Promise<void> => {
 
       <div class="field field-inline">
         <input id="reveal" v-model="form.revealToOrganizer" type="checkbox" class="checkbox" />
-        <label for="reveal">
-          Ver o mapa completo de atribuições após o sorteio
-          <span class="hint block">
-            Desativado por padrão: nem o organizador vê quem presentea quem. Só pode ser alterado
-            antes do sorteio.
-          </span>
-        </label>
+        <label for="reveal">Ver o mapa completo de atribuições após o sorteio</label>
       </div>
 
       <section class="gift-card form-section" aria-labelledby="budget-heading">
         <p class="eyebrow">Regras do presente</p>
         <h2 id="budget-heading">Faixa de valores (opcional)</h2>
-        <div class="field field-inline">
-          <input
-            id="budget-enabled"
-            v-model="form.budgetEnabled"
-            type="checkbox"
-            class="checkbox"
-          />
-          <label for="budget-enabled">Combinar uma faixa de presente em reais</label>
-        </div>
 
-        <div v-if="form.budgetEnabled" class="field-grid">
+        <div class="field-grid">
           <div class="field">
             <label for="budget-min">Valor mínimo (R$)</label>
             <input
@@ -223,7 +185,6 @@ const submit = async (): Promise<void> => {
               placeholder="0,00"
               autocomplete="off"
             />
-            <p class="hint">Deixe em branco para começar em zero.</p>
           </div>
           <div class="field">
             <label for="budget-max">Valor máximo (R$)</label>
@@ -255,7 +216,6 @@ const submit = async (): Promise<void> => {
             fieldErrors['budget.minMinor']
           }}
         </p>
-        <p class="hint">Opcional. O organizador pode ajustar antes do sorteio.</p>
       </section>
 
       <div class="form-actions">

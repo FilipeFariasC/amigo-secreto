@@ -14,6 +14,8 @@ Secreto**; "Secret Santa" is only a game reference in explanatory copy.
 
 Brand line: **“O segredo fica entre a gente.”**
 
+Footer line: **`Amigo Secreto · amizade é tudo · © 2026 Filipe Farias Chagas`**
+
 ## Color system
 
 | Role   | Token          | Value     | Share | Usage                                                        |
@@ -58,10 +60,16 @@ and alerts always include text.
   metadata. They are not applied to every card.
 - Paper grain: `public/brand/paper-grain.svg` repeated behind the page at low
   opacity; it must never reduce text contrast.
-- Illustration set: `public/brand/{mark,envelope,box,tag}.svg` — hand-drawn
-  forest line art, kraft paper fills, and wax-seal accents. All SVGs have a
-  `viewBox`, no scripts, no external references, and decorative `alt=""` usage.
-- Favicon: `/brand/mark.svg`.
+- Main logo: the user-supplied pixel-art **amigo secreto** artwork, used
+  unchanged as the primary logo in the header, login page, footer, and favicon
+  (`public/brand/amigo-secreto-logo.png` 512px fallback/favicon and
+  `public/brand/amigo-secreto-logo.webp` 512px optimized UI asset). Do not
+  redraw, recolor, or crop it; the brand name text beside it provides the
+  accessible name, so `<picture>`/`<img>` is decorative (`alt=""`).
+- Supporting illustration set: `public/brand/{envelope,box,tag}.svg` —
+  hand-drawn forest line art, kraft paper fills, and wax-seal accents. All SVGs
+  have a `viewBox`, no scripts, no external references, and decorative
+  `alt=""` usage.
 
 ## Motion
 
@@ -78,23 +86,30 @@ and alerts always include text.
 Voice is warm and conspiratorial, but errors, destructive confirmations, and
 legal text stay direct and recovery-oriented.
 
-| Moment              | Copy                              |
-| ------------------- | --------------------------------- |
-| Start               | **Começar um Amigo Secreto**      |
-| Dashboard CTA       | **Criar um Amigo Secreto**        |
-| Open assignment     | **Abrir meu amigo secreto**       |
-| Secret confirmation | **O segredo fica entre a gente.** |
-| Wishlist action     | **Deixar uma pista**              |
-| Wishlist saved      | **Pista guardada.**               |
-| Spending rules      | **Regras do presente**            |
-| Empty dashboard     | **Nenhum evento ainda**           |
+| Moment              | Copy                                                                             |
+| ------------------- | -------------------------------------------------------------------------------- |
+| Start               | **Começar um Amigo Secreto**                                                     |
+| Dashboard CTA       | **Criar um Amigo Secreto**                                                       |
+| Open assignment     | **Abrir meu amigo secreto**                                                      |
+| Secret confirmation | **O segredo fica entre a gente.**                                                |
+| Wishlist action     | **Deixar uma pista**                                                             |
+| Wishlist saved      | **Pista guardada.**                                                              |
+| Spending rules      | **Regras do presente**                                                           |
+| Email retry         | **Verificar e reenviar e-mails** (confirmation required; sent rows never resent) |
+| Empty dashboard     | **Nenhum evento ainda**                                                          |
 
 One term per concept: evento, participante, organizador, convite, sorteio,
 pista, faixa de valores. Server/API messages remain English; UI copy is pt-BR.
 
+Event forms are intentionally lean: the budget shows only minimum/maximum
+fields (no enable checkbox), and helper paragraphs are omitted from event
+creation, budget, and reveal settings. Leave-and-clear rules: both budget fields
+blank means no budget; a maximum with a blank minimum starts at zero.
+
 ## Public and private surfaces
 
-- Public SPA routes: `/` (landing), `/privacidade`, `/termos`, `/login`.
+- Public SPA routes: `/` (landing, HTTP-cached for 5 minutes with
+  `must-revalidate`), `/privacidade`, `/termos`, `/login`.
 - Private routes: `/painel`, `/events/new`, `/events/:eventId`, `/invite/:token`
   (authentication required; invitation links return to confirmation after login).
 - On staging, every route still sits behind Cloudflare Access; "public" means

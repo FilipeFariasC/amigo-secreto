@@ -54,6 +54,13 @@ import {
           sorteio, como data, quantidade de participantes e algoritmo utilizado.
         </li>
         <li>
+          <strong>E-mails do sorteio:</strong> seu endereço de e-mail, nome do evento, seu nome e o
+          nome da pessoa que você vai presentear são compartilhados com o provedor de e-mail
+          transacional (via Worker de e-mail do ambiente) para enviar o resultado do sorteio. O
+          e-mail não inclui pistas nem o mapa completo de atribuições. A aplicação guarda apenas
+          status, contadores e chave de idempotência do envio, sem armazenar o corpo da mensagem.
+        </li>
+        <li>
           <strong>Pistas e regras de presente:</strong> texto da pista (lista de desejos) de cada
           participante e faixa de valores em reais (mínimo e máximo) definida pelo organizador. As
           pistas ficam visíveis somente para participantes confirmados do evento; a faixa de valores
@@ -100,6 +107,10 @@ import {
           informar os dados do convidado.
         </li>
         <li>
+          <strong>Envio do resultado do sorteio por e-mail:</strong> entregar a cada participante
+          apenas o nome da pessoa que ele vai presentear e o link do evento.
+        </li>
+        <li>
           <strong>Segurança e prevenção a abuso:</strong> proteger o serviço, investigar falhas e
           manter registros mínimos, com base em legítimo interesse.
         </li>
@@ -128,7 +139,8 @@ import {
         </li>
         <li>
           <strong>Provedor de e-mail transacional:</strong> acionado pelo Worker de e-mail do
-          ambiente somente quando o organizador solicita o envio de um convite.
+          ambiente para enviar convites solicitados pelo organizador e o resultado do sorteio a cada
+          participante. O provedor aplica sua própria política de retenção.
         </li>
       </ul>
       <p>
@@ -154,6 +166,10 @@ import {
         <li>
           As pistas e a faixa de valores fazem parte do evento: entram no snapshot arquivado e são
           excluídas junto com os registros do evento.
+        </li>
+        <li>
+          Os registros operacionais de envio dos e-mails do sorteio (status, contadores e chave de
+          idempotência) são excluídos junto com os registros do evento.
         </li>
         <li>
           Conta, identidades de login e sessões não são excluídas pela retenção de eventos. Sessões

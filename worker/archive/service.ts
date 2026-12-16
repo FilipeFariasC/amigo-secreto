@@ -1,6 +1,7 @@
 import { pruneExpiredAuthState } from '../auth/sessions'
 import { eventsReadyToArchive, eventsReadyToPurge, markArchived, purgeEvent } from '../data/events'
 import { addDays } from '../domain/time'
+import { deliverDueAssignmentEmails } from '../email/assignment-delivery'
 import type { Env } from '../env'
 import { buildEventSnapshot } from './snapshot'
 
@@ -69,6 +70,23 @@ const purgeDueEvents = async (env: Env, now: Date): Promise<number> => {
 
 export const runRetention = async (env: Env, now: Date): Promise<RetentionReport> => {
   await pruneExpiredAuthState(env, now)
+
+  try {
+    const report = await deliverDueAssignmentEmails(env, { now, limit: 25 })
+    if (report.attempted > 0 || report.failed > 0 || report.unknown > 0) {
+      console.info(
+        JSON.stringify({ level: 'info', event: 'assignment_email_retry_run', ...report }),
+      )
+    }
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'assignment_email_retry_failed',
+        name: error instanceof Error ? error.name : 'unknown',
+      }),
+    )
+  }
 
   if (env.ARCHIVE_ENABLED !== 'true') {
     return { archived: 0, purged: 0, skipped: 'disabled' }

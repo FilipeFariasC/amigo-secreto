@@ -188,3 +188,63 @@ describe('migration 0003_gift_rules_and_wishlists', () => {
     db.close()
   })
 })
+
+const schemaWithAssignment = (): DatabaseSync => {
+  const db = schemaWithEvent()
+  db.exec(migrationSql('0004_assignment_email_deliveries.sql'))
+  insertLegacyUser(db, {
+    id: 'user-2',
+    googleSub: 'google-2',
+    email: 'guest@example.com',
+    name: 'Guest',
+  })
+  db.prepare(
+    `INSERT INTO participants (id, event_id, user_id, role, status, joined_at)
+     VALUES ('participant-2', 'event-1', 'user-2', 'participant', 'accepted',
+             '2026-01-01T00:00:00.000Z')`,
+  ).run()
+  db.prepare(
+    `INSERT INTO draws (id, event_id, created_by, created_at, participant_count, algorithm)
+     VALUES ('draw-1', 'event-1', 'user-1', '2026-01-01T00:00:00.000Z', 2, 'sattolo-single-cycle')`,
+  ).run()
+  db.prepare(
+    `INSERT INTO assignments
+       (id, draw_id, event_id, giver_participant_id, receiver_participant_id)
+     VALUES ('assignment-1', 'draw-1', 'event-1', 'participant-1', 'participant-2')`,
+  ).run()
+  return db
+}
+
+describe('migration 0004_assignment_email_deliveries', () => {
+  it('enforces delivery status, unique keys, and assignment/event references', () => {
+    const db = schemaWithAssignment()
+    const insertDelivery = db.prepare(
+      `INSERT INTO assignment_email_deliveries
+         (assignment_id, event_id, status, idempotency_key, created_at, updated_at)
+       VALUES (?, ?, ?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    )
+
+    expect(() =>
+      insertDelivery.run('assignment-1', 'event-1', 'pending', 'assignment-email:assignment-1:1'),
+    ).not.toThrow()
+    expect(() =>
+      insertDelivery.run('assignment-1', 'event-1', 'pending', 'assignment-email:assignment-1:2'),
+    ).toThrow()
+    expect(() =>
+      insertDelivery.run('assignment-1', 'event-1', 'pending', 'assignment-email:assignment-1:3'),
+    ).toThrow()
+
+    db.prepare('DELETE FROM assignment_email_deliveries WHERE assignment_id = ?').run(
+      'assignment-1',
+    )
+    expect(() =>
+      insertDelivery.run('assignment-missing', 'event-1', 'pending', 'assignment-email:missing:1'),
+    ).toThrow()
+    expect(() =>
+      insertDelivery.run('assignment-1', 'event-1', 'sending', 'assignment-email:assignment-1:1'),
+    ).toThrow()
+    expect(() => insertDelivery.run('assignment-1', 'event-1', 'pending', 'short')).toThrow()
+
+    db.close()
+  })
+})

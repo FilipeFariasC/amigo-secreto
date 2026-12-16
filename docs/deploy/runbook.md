@@ -17,16 +17,20 @@ release is approved.
 3. All placeholders that must be replaced are replaced:
    - D1 `database_id` values in `wrangler.jsonc` (no all-zero UUIDs).
    - Staging `ACCESS_AUD` in `wrangler.jsonc` (no `REPLACE_WITH_` value).
-4. Secrets for the target environment are present in Cloudflare.
+4. Secrets for the target environment are present in Cloudflare, including
+   `EMAIL_FROM` matching that environment's FMail `ALLOWED_SENDERS`; the app
+   Worker is allowlisted as an FMail RPC consumer; the `EMAIL` Service Binding
+   points to `fmail-staging` / `fmail-production`.
 5. For staging, the Access application exists with a 6-hour session and an
    allowlist policy, and reviewers are also Google test users in
    `amigo-secreto-staging`.
 6. For production, Google OAuth consent screen is published in
    `amigo-secreto-production`, and there is **no** Access application on the
    production hostname.
-7. Migrations `0002_auth_identities.sql` and
-   `0003_gift_rules_and_wishlists.sql` are additive and must be applied before
-   deploying the Worker; `users.google_sub` stays in place for rollback
+7. Migrations `0002_auth_identities.sql`,
+   `0003_gift_rules_and_wishlists.sql`, and
+   `0004_assignment_email_deliveries.sql` are additive and must be applied
+   before deploying the Worker; `users.google_sub` stays in place for rollback
    compatibility.
 8. Rollback path is known (current deployment ID recorded).
 
@@ -59,20 +63,28 @@ false`, `googleLoginEnabled: true`.
    time and timezone; inspect the stored/displayed time and range.
 7. Add a participant wishlist (“Deixar uma pista”), edit it, and verify accepted
    members see it while the invitation preview shows only the budget.
-8. Create invitations with and without email; verify the email Worker accepts
-   the request (or records `failed` while still returning the link).
+8. Create invitations with and without email; verify FMail accepts the
+   plain-text RPC request (or records `failed` while still returning the link).
 9. Open an invite link signed out → Google → confirmation screen; accept once;
    reopen the link → already-member/revoked response.
 10. Add participants, pass a disposable deadline (staging data only), draw.
     Verify the sealed envelope reveals only after “Abrir meu amigo secreto”
     and shows the recipient's latest hint; check reduced motion.
-11. Verify each participant sees only their own assignment, the organizer map
+11. Verify each participant receives an assignment email through FMail with
+    only their own recipient name/event link, and the organizer summary shows
+    sent counts. If pending/failed/unknown rows exist, click “Verificar e
+    reenviar e-mails”: verify the confirmation prompt (cancel sends nothing;
+    confirm re-checks/re-sends without resending sent rows).
+12. Verify each participant sees only their own assignment, the organizer map
     follows the configured reveal setting, and budget/settings lock after draw.
-12. If testing retention, use only disposable staging data and restore
+13. Check `curl -sI https://staging.amigosecreto.filipefariasc.dev/` shows
+    `Cache-Control: public, max-age=300, must-revalidate` (after Access auth);
+    `/api/*` remains `no-store` and hashed assets immutable.
+14. If testing retention, use only disposable staging data and restore
     `ARCHIVE_ENABLED=false` afterward; snapshot schema version 2 includes budget
-    and hints.
-13. Check `npx wrangler tail --env staging` for unexpected `access_denied`,
-    `id_token_rejected`, or unhandled errors.
+    and hints and purge removes delivery rows.
+15. Check `npx wrangler tail --env staging` for unexpected `access_denied`,
+    `id_token_rejected`, `assignment_email_*`, or unhandled errors.
 
 ### C. Production
 
@@ -98,12 +110,15 @@ Verify production:
 3. Create and delete/ignore a smoke event with a BRL range and a wishlist; the
    full invitation and sealed-envelope reveal flow works for a signed-in
    participant.
-4. `GET /api/health` returns `{"status":"ok", ...}`.
-5. The privacy policy shows the contact `contato@filipefariasc.dev`,
-   last-updated date, and the wishlist/budget disclosures.
-6. `npx wrangler tail --env production` shows no unhandled errors.
-7. Confirm the retention cron is enabled (`17 3 * * *`) and logs
-   `retention_run` when work occurs.
+4. After draw, assignment emails arrive through FMail with only the giver's own
+   recipient; the organizer retry button asks for confirmation and never resends
+   sent rows.
+5. `GET /api/health` returns `{"status":"ok", ...}`.
+6. The privacy policy shows the contact `contato@filipefariasc.dev`,
+   last-updated date, and the wishlist/budget/assignment-email disclosures.
+7. `npx wrangler tail --env production` shows no unhandled errors.
+8. Confirm the retention cron is enabled (`17 3 * * *`) and logs
+   `retention_run` / assignment email retry work when it occurs.
 
 ## Rollback
 
@@ -160,14 +175,21 @@ never regenerated; assignments remain authoritative.
 - Worker logs `id_token_rejected`: inspect the `name` field; likely audience,
   nonce, issuer, expiry, or signature mismatch. Never log the token.
 
-### Invitation email fails
+### Invitation or assignment email fails
 
-- Logs show `invitation_email_unreachable`; the invitation is still created and
-  the link is returned to the organizer.
-- Verify the `EMAIL` service binding points to `fmail-staging`/`fmail-production`
-  and that the email Worker is deployed and accepting
-  `secret-santa-invitation`. Retry by creating a new invitation; idempotency is
+- Invitation logs use `invitation_email_unreachable` /
+  `invitation_email_rejected`; the invitation is still created and the link is
+  returned to the organizer. Retry by creating a new invitation; idempotency is
   per invitation.
+- Assignment logs use `assignment_email_unreachable`,
+  `assignment_email_not_sent`, `assignment_email_delivery_error`, and
+  `assignment_email_retry_failed`; the draw is never undone. Verify the `EMAIL`
+  RPC Service Binding points to `fmail-staging`/`fmail-production`, `EMAIL_FROM`
+  matches FMail `ALLOWED_SENDERS`, and the app Worker is allowed as an FMail RPC
+  consumer. Check the organizer summary and use “Verificar e reenviar e-mails”
+  after correcting configuration; pending/unknown keys are reused, failed/error
+  deliveries get a new attempt key.
+- Never log addresses, names, subjects, or email bodies.
 
 ### Retention job failure
 
@@ -179,6 +201,8 @@ never regenerated; assignments remain authoritative.
 
 - Events worth alerting on: `access_denied` (spikes), `unhandled_request_error`,
   `id_token_rejected`, `invitation_email_unreachable`,
+  `assignment_email_unreachable`, `assignment_email_not_sent`,
+  `assignment_email_delivery_error`, `assignment_email_retry_failed`,
   `archive_key_missing_or_invalid`, and `retention_run` failures.
 - Logs contain event names, reason codes, and statuses only; never tokens,
-  emails, photo URLs, or assignments.
+  emails, names, photo URLs, wishlists, assignments, or email bodies.

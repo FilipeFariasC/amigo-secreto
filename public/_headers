@@ -10,5 +10,8 @@
   X-Robots-Tag: noindex
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 
+/
+  Cache-Control: public, max-age=300, must-revalidate
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

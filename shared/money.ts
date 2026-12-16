@@ -53,3 +53,37 @@ export const formatBudgetRange = (budget: Pick<EventBudget, 'minMinor' | 'maxMin
   if (budget.minMinor === 0) return `Até ${maximum}`
   return `${minimum} a ${maximum}`
 }
+
+export type BudgetInputResult =
+  | { ok: true; budget: { minMinor: number; maxMinor: number } | null }
+  | { ok: false; field: 'min' | 'max'; message: string }
+
+/**
+ * Maps the two optional budget inputs to API centavos. Leaving both blank
+ * clears the budget; a blank minimum defaults to zero when a maximum exists.
+ */
+export const parseBudgetInputs = (minInput: string, maxInput: string): BudgetInputResult => {
+  const minimumText = minInput.trim()
+  const maximumText = maxInput.trim()
+  if (minimumText === '' && maximumText === '') return { ok: true, budget: null }
+
+  const minMinor = minimumText === '' ? 0 : parseBrlToMinor(minimumText)
+  if (minMinor === null) {
+    return { ok: false, field: 'min', message: 'Informe um valor mínimo válido, como 50,00.' }
+  }
+
+  const maxMinor = parseBrlToMinor(maximumText)
+  if (maxMinor === null) {
+    return { ok: false, field: 'max', message: 'Informe um valor máximo válido, como 100,00.' }
+  }
+
+  if (maxMinor < minMinor) {
+    return {
+      ok: false,
+      field: 'max',
+      message: 'O valor máximo precisa ser maior ou igual ao mínimo.',
+    }
+  }
+
+  return { ok: true, budget: { minMinor, maxMinor } }
+}

@@ -49,10 +49,22 @@ describe('brand tokens and assets', () => {
     const html = readRoot('index.html')
     expect(html).toContain('name="theme-color" content="#FAF6F0"')
     expect(html).toContain('name="color-scheme" content="light"')
-    expect(html).toContain('rel="icon" href="/brand/mark.svg"')
+    expect(html).toContain('rel="icon" href="/brand/amigo-secreto-logo.png"')
     expect(html).toContain('href="/fonts/fraunces-latin.woff2"')
     expect(existsSync(rootFile('public/fonts/fraunces-latin.woff2'))).toBe(true)
     expect(readRoot('public/fonts/OFL.txt')).toContain('SIL Open Font License')
+
+    const logoPng = readFileSync(rootFile('public/brand/amigo-secreto-logo.png'))
+    expect(logoPng.subarray(1, 4).toString('ascii')).toBe('PNG')
+    const logoWebp = readFileSync(rootFile('public/brand/amigo-secreto-logo.webp'))
+    expect(logoWebp.subarray(0, 4).toString('ascii')).toBe('RIFF')
+    expect(logoWebp.subarray(8, 12).toString('ascii')).toBe('WEBP')
+  })
+
+  it('caches the public home briefly while keeping hashed assets immutable', () => {
+    const headers = readRoot('public/_headers')
+    expect(headers).toContain('/\n  Cache-Control: public, max-age=300, must-revalidate')
+    expect(headers).toContain('/assets/*\n  Cache-Control: public, max-age=31536000, immutable')
   })
 
   it('keeps every brand SVG self-contained, safe, and sized with a viewBox', () => {

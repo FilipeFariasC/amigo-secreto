@@ -43,8 +43,9 @@ explicitly placed in `wrangler.jsonc` at deploy time. Never commit secrets.
 - Node.js >= 22.19 and npm (`npm ci` installs Wrangler 4.173.1 locally).
 - `npx wrangler login` with access to both Cloudflare Workers environments.
 - `openssl` for generating the R2 SSE-C key.
-- Existing email Workers `fmail-staging` and `fmail-production`, reachable via
-  service bindings.
+- Existing FMail Workers `fmail-staging` and `fmail-production`, reachable via
+  RPC service bindings, with the app Worker allowlisted as an RPC consumer and
+  verified sender addresses in `ALLOWED_SENDERS` (matching `EMAIL_FROM`).
 
 ## Order of work
 
@@ -62,6 +63,7 @@ explicitly placed in `wrangler.jsonc` at deploy time. Never commit secrets.
 
 ## Decisions
 
+- [ADR 0008 — Assignment email deliveries via FMail RPC](../adr/0008-assignment-email-deliveries.md)
 - [ADR 0007 — Gift budget rules and participant wishlists](../adr/0007-gift-rules-and-wishlists.md)
 - [ADR 0006 — Provider-neutral authentication structure](../adr/0006-provider-neutral-auth.md)
 - [ADR 0005 — Cloudflare Access in front of staging, with Worker JWT verification](../adr/0005-cloudflare-access-staging.md)

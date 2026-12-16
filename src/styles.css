@@ -204,22 +204,28 @@ a:hover {
 .brand-mark {
   display: block;
   flex: none;
+}
+
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 
 .brand-mark-small {
-  width: 34px;
-  height: 34px;
-}
-
-.brand-mark-medium {
   width: 44px;
   height: 44px;
 }
 
+.brand-mark-medium {
+  width: 56px;
+  height: 56px;
+}
+
 .brand-mark-large {
-  width: 58px;
-  height: 58px;
+  width: 92px;
+  height: 92px;
 }
 
 .brand-art {
@@ -288,8 +294,8 @@ a:hover {
 }
 
 .footer-brand .brand-mark {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
 }
 
 .footer-links {
@@ -1314,6 +1320,20 @@ textarea::placeholder {
   align-items: center;
   gap: 0.5rem;
   justify-content: center;
+}
+
+.email-summary {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.email-summary h3 {
+  margin-bottom: 0.4rem;
+}
+
+.email-summary p {
+  margin-bottom: 0.5rem;
 }
 
 /* Budget and wishlist cards */

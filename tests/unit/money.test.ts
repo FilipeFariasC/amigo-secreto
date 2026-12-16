@@ -5,6 +5,7 @@ import {
   formatBudgetRange,
   formatMinorInput,
   parseBrlToMinor,
+  parseBudgetInputs,
 } from '../../shared/money'
 
 describe('parseBrlToMinor', () => {
@@ -41,5 +42,25 @@ describe('BRL formatting', () => {
     expect(formatBudgetRange({ minMinor: 0, maxMinor: 10000 })).toBe('Até R$ 100,00')
     expect(formatBudgetRange({ minMinor: 5000, maxMinor: 5000 })).toBe('R$ 50,00')
     expect(formatBudgetRange({ minMinor: 5000, maxMinor: 10000 })).toBe('R$ 50,00 a R$ 100,00')
+  })
+})
+
+describe('parseBudgetInputs', () => {
+  it('clears the budget when both fields are blank', () => {
+    expect(parseBudgetInputs('', '  ')).toEqual({ ok: true, budget: null })
+  })
+
+  it('defaults a blank minimum to zero when a maximum is provided', () => {
+    expect(parseBudgetInputs('', '100,00')).toEqual({
+      ok: true,
+      budget: { minMinor: 0, maxMinor: 10000 },
+    })
+  })
+
+  it('validates malformed values and inverted ranges', () => {
+    expect(parseBudgetInputs('abc', '100,00')).toMatchObject({ ok: false, field: 'min' })
+    expect(parseBudgetInputs('50,00', '')).toMatchObject({ ok: false, field: 'max' })
+    expect(parseBudgetInputs('50,00', 'abc')).toMatchObject({ ok: false, field: 'max' })
+    expect(parseBudgetInputs('100,00', '50,00')).toMatchObject({ ok: false, field: 'max' })
   })
 })

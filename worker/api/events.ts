@@ -3,6 +3,7 @@ import {
   eventSettingsSchema,
   invitationInputSchema,
   inviteReturnTo,
+  MAX_PARTICIPANTS,
   MAX_PENDING_INVITATIONS,
   wishlistInputSchema,
 } from '../../shared/contracts'
@@ -36,8 +37,12 @@ import { drawBlocker } from '../domain/rules'
 import { MIN_DRAW_PARTICIPANTS } from '../domain/rules'
 import { InvalidLocalTimeError, zonedDateTimeToUtc } from '../domain/time'
 import { newId, randomToken, sha256Hex } from '../domain/tokens'
+import {
+  deliverDueAssignmentEmails,
+  retryEventAssignmentEmails,
+} from '../email/assignment-delivery'
 import { createEmailTransport } from '../email/port'
-import { badRequest, conflict, notFound } from '../http/errors'
+import { badRequest, conflict, notFound, serviceUnavailable } from '../http/errors'
 import { parseBody, readJson } from '../http/request'
 import { empty, json } from '../http/responses'
 import { requireEventAccess, requireOrganizer } from './access'
@@ -232,6 +237,7 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
           organizerName: access.membership.name,
           inviteUrl: invitationUrl,
           deadline: access.event.invitation_deadline,
+          timezone: access.event.timezone,
         })
       : 'failed'
 
@@ -389,6 +395,22 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
       })),
     })
 
+    context.executionCtx.waitUntil(
+      deliverDueAssignmentEmails(env, {
+        now,
+        eventId: event.id,
+        limit: MAX_PARTICIPANTS,
+      }).catch((error: unknown) => {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            event: 'assignment_email_delivery_error',
+            name: error instanceof Error ? error.name : 'unknown',
+          }),
+        )
+      }),
+    )
+
     return json({ draw: { drawnAt: nowIso, participantCount: eligible.length } }, { status: 201 })
   } catch (error) {
     const existing = await findDrawByEvent(env.DB, event.id)
@@ -398,6 +420,24 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
     await releaseDrawClaim(env.DB, event.id, new Date().toISOString())
     throw error
   }
+}
+
+export const retryAssignmentEmailsHandler = async (context: RequestContext): Promise<Response> => {
+  const access = await requireEventAccess(context)
+  requireOrganizer(access)
+
+  if (access.event.status !== 'drawn') {
+    throw conflict('draw_not_completed', 'Names have not been drawn yet.')
+  }
+  if (!createEmailTransport(context.env)) {
+    throw serviceUnavailable(
+      'email_not_configured',
+      'Email delivery is not configured for this environment.',
+    )
+  }
+
+  const summary = await retryEventAssignmentEmails(context.env, access.event.id, new Date())
+  return json({ assignmentEmails: summary })
 }
 
 const drawBlockerMessage = (blocker: NonNullable<ReturnType<typeof drawBlocker>>): string => {

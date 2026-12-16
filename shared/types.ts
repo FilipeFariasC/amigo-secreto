@@ -58,6 +58,14 @@ export interface DrawSummary {
   participantCount: number
 }
 
+export interface AssignmentEmailSummary {
+  total: number
+  pending: number
+  sent: number
+  failed: number
+  unknown: number
+}
+
 export interface AssignmentView {
   giverName: string
   giverPictureUrl: string | null
@@ -97,6 +105,7 @@ export interface EventDetail {
   participants: EventParticipant[]
   invitations: EventInvitation[] | null
   draw: DrawSummary | null
+  assignmentEmails: AssignmentEmailSummary | null
   myAssignment: MyAssignment | null
   assignments: AssignmentView[] | null
   permissions: {

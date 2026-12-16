@@ -21,6 +21,7 @@ import {
   listInvitationsHandler,
   removeParticipantHandler,
   revokeInvitationHandler,
+  retryAssignmentEmailsHandler,
   updateEventSettingsHandler,
   updateWishlistHandler,
 } from './api/events'
@@ -66,6 +67,11 @@ const routes: Route[] = [
     handler: removeParticipantHandler,
   },
   { method: 'POST', pattern: '/api/events/:eventId/draw', handler: drawNamesHandler },
+  {
+    method: 'POST',
+    pattern: '/api/events/:eventId/assignment-emails/retry',
+    handler: retryAssignmentEmailsHandler,
+  },
   { method: 'GET', pattern: '/api/events/:eventId/assignment', handler: getMyAssignmentHandler },
   { method: 'GET', pattern: '/api/events/:eventId/assignments', handler: listAssignmentsHandler },
   { method: 'GET', pattern: '/api/invitations/:token', handler: previewInvitationHandler },

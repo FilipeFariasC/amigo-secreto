@@ -10,19 +10,19 @@ and motion are in [docs/brand.md](brand.md).
 
 ## Environments
 
-| Setting           | Local (`wrangler dev`)  | Staging                                                              | Production                               |
-| ----------------- | ----------------------- | -------------------------------------------------------------------- | ---------------------------------------- |
-| Worker            | `amigo-secreto`         | `amigo-secreto-staging`                                              | `amigo-secreto-production`               |
-| Hostname          | `http://localhost:8787` | `https://staging.amigosecreto.filipefariasc.dev`                     | `https://amigosecreto.filipefariasc.dev` |
-| Access            | disabled                | Cloudflare Access + Worker JWT verification (`ACCESS_REQUIRED=true`) | disabled (public for invitees)           |
-| App session TTL   | `SESSION_TTL_DAYS=30`   | 6 hours (`SESSION_TTL_HOURS=6`)                                      | 30 days default                          |
-| D1                | local SQLite state      | `amigo-secreto-staging`                                              | `amigo-secreto-production`               |
-| R2                | local bucket            | `amigo-secreto-archive-staging`                                      | `amigo-secreto-archive-production`       |
-| Email             | no binding (link only)  | `fmail-staging` service binding                                      | `fmail-production` service binding       |
-| `APP_ORIGIN`      | `http://localhost:8787` | staging URL                                                          | production URL                           |
-| `ARCHIVE_ENABLED` | `false`                 | `false`                                                              | `true`                                   |
-| Cron              | none                    | none                                                                 | daily 03:17 UTC                          |
-| Google project    | optional local client   | `amigo-secreto-staging` (testing)                                    | `amigo-secreto-production` (published)   |
+| Setting           | Local (`wrangler dev`)  | Staging                                                              | Production                                                   |
+| ----------------- | ----------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Worker            | `amigo-secreto`         | `amigo-secreto-staging`                                              | `amigo-secreto-production`                                   |
+| Hostname          | `http://localhost:8787` | `https://staging.amigosecreto.filipefariasc.dev`                     | `https://amigosecreto.filipefariasc.dev`                     |
+| Access            | disabled                | Cloudflare Access + Worker JWT verification (`ACCESS_REQUIRED=true`) | disabled (public for invitees)                               |
+| App session TTL   | `SESSION_TTL_DAYS=30`   | 6 hours (`SESSION_TTL_HOURS=6`)                                      | 30 days default                                              |
+| D1                | local SQLite state      | `amigo-secreto-staging`                                              | `amigo-secreto-production`                                   |
+| R2                | local bucket            | `amigo-secreto-archive-staging`                                      | `amigo-secreto-archive-production`                           |
+| Email             | no binding (link only)  | `fmail-staging` RPC Service Binding + `EMAIL_FROM` secret            | `fmail-production` RPC Service Binding + `EMAIL_FROM` secret |
+| `APP_ORIGIN`      | `http://localhost:8787` | staging URL                                                          | production URL                                               |
+| `ARCHIVE_ENABLED` | `false`                 | `false`                                                              | `true`                                                       |
+| Cron              | none                    | none                                                                 | daily 03:17 UTC                                              |
+| Google project    | optional local client   | `amigo-secreto-staging` (testing)                                    | `amigo-secreto-production` (published)                       |
 
 Never share D1 databases, R2 buckets, Google clients, SSE-C keys, or email
 credentials between environments. `workers_dev` and `preview_urls` are disabled
@@ -52,7 +52,9 @@ select the Worker → its name), then update:
 ```
 
 Repeat for production. Keep one email Worker per environment; the main Worker
-only ever sees the binding.
+only ever sees the binding. The binding uses FMail's Worker RPC method
+(`sendEmail`), not the HTTP endpoint; confirm the main Worker is allowlisted as
+an RPC consumer in the FMail deployment configuration.
 
 ## 2. Secrets
 
@@ -61,12 +63,17 @@ only ever sees the binding.
 npx wrangler secret put GOOGLE_CLIENT_ID --env staging
 npx wrangler secret put GOOGLE_CLIENT_SECRET --env staging
 npx wrangler secret put ARCHIVE_SSEC_KEY --env staging
+npx wrangler secret put EMAIL_FROM --env staging
 
 # generate the SSE-C key: 64 hexadecimal characters (32 bytes)
 openssl rand -hex 32
 ```
 
-Repeat with `--env production`. Important:
+Repeat with `--env production`. `EMAIL_FROM` must be a verified sender address
+present in that environment's FMail `ALLOWED_SENDERS`; keep real addresses out
+of the repository. Missing `EMAIL_FROM` or the `EMAIL` binding disables email
+sending: invitation emails record `failed`, and assignment deliveries stay
+pending without failing the draw. Important:
 
 - The R2 Workers API expects SSE-C keys as 64-char hexadecimal strings, not
   base64. Base64 keys fail with `SSE-C Key has invalid format`.
@@ -123,6 +130,10 @@ Migration `0003_gift_rules_and_wishlists.sql` adds the optional
 roll back at the code level; no contract migration is needed. Apply migrations
 before deploying the Worker that reads the new tables.
 
+Migration `0004_assignment_email_deliveries.sql` adds the per-assignment email
+outbox table. It is additive and required before deploying the Worker that
+creates delivery rows during draw; older Workers keep working after it.
+
 ## 5. Deploy
 
 ```bash
@@ -146,22 +157,33 @@ Staging smoke checklist:
    an app session (on staging the Cloudflare Access login still applies first).
 2. `/painel` and event pages redirect to login when signed out; Google login
    returns to the intended page and sets a session cookie.
-3. Create an event with and without a BRL gift range; verify the stored times
-   in UTC and the range on the event page.
+3. Create an event with and without a BRL gift range (minimum/maximum fields,
+   no enable checkbox); verify the stored times in UTC and the range on the
+   event page.
 4. Add a participant wishlist (“Deixar uma pista”); verify it is visible to
    accepted members and not exposed on the invitation preview; edit it and see
    “Pista guardada.”.
-5. Create an invitation with and without email; verify the email Worker result
-   and that the preview shows the budget but no wishlists.
+5. Create an invitation with and without email; verify FMail accepts the
+   plain-text RPC request (or records `failed`) and that the preview shows the
+   budget but no wishlists.
 6. Open the link while signed out → Google → confirmation screen.
 7. Accept, try the link again → revoked/already-member alerts.
 8. Add two more participants, pass the deadline, draw. Verify the sealed
    envelope stays closed until “Abrir meu amigo secreto”, reveals the recipient
    and their latest hint, and respects reduced motion.
-9. Participant sees only their own assignment; organizer map follows the
-   configured reveal setting; settings/budget are locked after the draw.
-10. Archive job behavior: trigger it only with disposable staging data; snapshot
-    schema version 2 includes budget and hints and purge removes them.
+9. Verify each participant received only their own recipient by email through
+   FMail, and the organizer summary shows sent counts. Trigger a retry when
+   pending/failed/unknown counts exist: verify the confirmation prompt, cancel
+   performs no request, and confirm re-checks/re-sends without resending sent
+   rows.
+10. Participant sees only their own assignment; organizer map follows the
+    configured reveal setting; settings/budget are locked after the draw.
+11. Check the public `/` response has `Cache-Control: public, max-age=300,
+must-revalidate` while `/api/*` stays `no-store` and hashed assets remain
+    immutable.
+12. Archive job behavior: trigger it only with disposable staging data; snapshot
+    schema version 2 includes budget and hints and purge removes them plus email
+    delivery rows.
 
 ### Legal pages
 
@@ -175,9 +197,12 @@ last-updated date there whenever the legal text changes, and keep
 to these pages.
 
 The brand system is token-driven in `src/styles.css` with self-hosted Fraunces
-(`public/fonts/`) and static SVG art (`public/brand/`). No external font or
-image hosts are used; keep `font-src 'self'` in CSP. Brand assets are additive
-and roll back with the frontend deploy; see [docs/brand.md](brand.md).
+(`public/fonts/`), the user-supplied pixel-art logo
+(`public/brand/amigo-secreto-logo.{png,webp}`), and static SVG art
+(`public/brand/`). No external font or image hosts are used; keep `font-src
+'self'` in CSP. Brand assets are additive and roll back with the frontend
+deploy; see [docs/brand.md](brand.md). The footer reads “Amigo Secreto ·
+amizade é tudo · © 2026 Filipe Farias Chagas”.
 
 ## 6. Rollback
 
@@ -190,7 +215,10 @@ npx wrangler rollback <deployment-id> --env production
   pre-0002 Worker keeps working because `auth_identities` is additive,
   `oauth_states.provider` has a default, and the new Worker dual-writes
   `users.google_sub`. The pre-0003 Worker keeps working after migration 0003
-  because `event_budgets` and `participant_wishlists` are new tables.
+  because `event_budgets` and `participant_wishlists` are new tables, and the
+  pre-0004 Worker keeps working after migration 0004 because
+  `assignment_email_deliveries` is a new table. Pending deliveries keep their
+  idempotency keys across rollback/retry.
 - Do not roll back a schema that new data already depends on; restore from the
   pre-change export instead. Never drop `users.google_sub` until no rollback
   target that reads it remains in service.
@@ -203,43 +231,57 @@ npx wrangler rollback <deployment-id> --env production
 
 ## 7. Email contract
 
-The app calls the environment email Worker through the service binding:
+The app calls the environment FMail Worker through the `EMAIL` Service Binding
+RPC method `sendEmail(input)` (FMail contract v1.3.0; local types in
+`worker/email/fmail-contract.ts`). Both invitation and assignment emails use
+direct `SendEmailRequest` plain-text content; no stored/inline template is
+used.
 
-```
-POST https://email.internal/v1/send
-Content-Type: application/json
-
+```json
 {
   "idempotencyKey": "invitation:<invitation-id>",
-  "template": "secret-santa-invitation",
+  "from": "<EMAIL_FROM>",
+  "fromDisplayName": "Amigo Secreto",
   "to": "friend@example.com",
-  "data": {
-    "eventTitle": "Christmas 2030",
-    "organizerName": "Olga",
-    "inviteUrl": "https://.../invite/<token>",
-    "deadline": "2030-12-20T23:00:00.000Z"
-  }
+  "subject": "Convite para o Amigo Secreto: Christmas 2030",
+  "content": "Olá! ...",
+  "contentType": "text/plain"
 }
 ```
 
-- 2xx → recorded as `sent`.
-- Non-2xx, missing binding, or network failure → recorded as `failed`; the
-  invitation is still created and the link is returned to the organizer.
-- `idempotencyKey` is stable per invitation; the email Worker must deduplicate
-  on it.
-- The app never receives provider credentials.
-- The template ID remains `secret-santa-invitation` until fmail-staging and
-  fmail-production accept a renamed ID.
-- The external email Worker is the HTML rendering boundary. It must enable
-  output escaping and use context-appropriate encoding for `href` and address
-  fields; this app sends the values verbatim.
+Assignment email details:
+
+- One outbox row is created atomically with each assignment inside the draw
+  batch. The initial key is `assignment-email:<assignment-id>:1`.
+- Each participant receives only their own recipient name, event link, and
+  event date/time; the subject omits the receiver name, and wishlists/maps are
+  never included.
+- `SENT` → `sent`; `PENDING`/transport failure → `pending` with the same key
+  and exponential backoff; `FAILED`/`ERROR` → `failed` (manual retry uses a new
+  attempt key `:2`, `:3`, …); `UNKNOWN` → `unknown` (manual retry reuses the
+  same key and payload, never auto-resends).
+- The daily cron retries due pending deliveries. The organizer's “Verificar e
+  reenviar e-mails” action asks for confirmation, then calls
+  `POST /api/events/:eventId/assignment-emails/retry`; already-sent rows are
+  never resent.
+- Missing `EMAIL`/`EMAIL_FROM` leaves draws successful and deliveries pending;
+  invitation emails record `failed`. The invitation is still created and the
+  link is returned to the organizer.
+- The app never receives provider credentials, and FMail owns provider
+  delivery, quota, suppression, and deduplication. Logs contain only status,
+  error code, and request id—never addresses, names, subjects, or bodies.
+- Prerequisites: the app Worker must be allowlisted as an FMail RPC consumer,
+  and `EMAIL_FROM` must match `ALLOWED_SENDERS`.
 
 ## 8. Retention job
 
 Production cron: `17 3 * * *` (03:17 UTC):
 
+- Retry due pending assignment email deliveries with their existing idempotency
+  keys (bounded batch).
 - Archive events whose `starts_at` is ≥90 days in the past.
-- Purge events archived ≥90 days ago (R2 object + D1 rows).
+- Purge events archived ≥90 days ago (R2 object + D1 rows, including email
+  delivery rows).
 - Prune expired sessions and OAuth state.
 
 Failure behavior: if `ARCHIVE_SSEC_KEY` is missing/invalid or the R2 write
@@ -251,8 +293,11 @@ fails, the event is **not** hidden. Check logs for
 - `observability.enabled` is on; use `npx wrangler tail --env production`
   (or `--env staging`).
 - Alert on 5xx, `archive_key_missing_or_invalid`, repeated
-  `invitation_email_unreachable`, and spikes of staging `access_denied`
-  warnings (the warning logs only a stable reason code, never the token).
+  `invitation_email_unreachable`, `assignment_email_not_sent`,
+  `assignment_email_unreachable`, `assignment_email_delivery_error`,
+  `assignment_email_retry_failed`, and spikes of staging `access_denied`
+  warnings (the warning logs only stable reason codes/status, never the token,
+  address, or receiver name).
 - Add Cloudflare Rate Limiting rules for `/api/auth/*` and
   `/api/invitations/*` (for example 20 requests/minute per IP) and consider
   Turnstile on the dev login only if it is ever exposed outside local dev.
@@ -260,7 +305,10 @@ fails, the event is **not** hidden. Check logs for
   the URL path, so restrict log retention/export for this Worker; tokens are
   single-use and expire at the deadline.
 - `public/_headers` sets CSP/security headers on static routes and
-  `X-Robots-Tag: noindex`; `robots.txt` disallows crawling.
+  `X-Robots-Tag: noindex`; `robots.txt` disallows crawling. The public `/` SPA
+  shell is cached for 5 minutes (`public, max-age=300, must-revalidate`);
+  `/assets/*` is immutable; API/personalized responses stay `no-store` and
+  private pages contain no user-specific HTML.
 
 ## 10. Backup
 
@@ -297,5 +345,8 @@ at the edge. Excluded: taxes, domain, paid observability.
 - Miniflare validates SSE-C calls but not real bucket policies, key rotation, or
   IAM.
 - Google's real token exchange is only testable in staging.
-- Email delivery and provider deduplication require the real email Worker.
+- Email delivery, FMail RPC allowlisting, quotas, and provider deduplication
+  require the real FMail Workers; tests use a fake `sendEmail` binding.
 - Edge WAF/rate limiting is not emulated.
+- HTTP caching headers from `public/_headers` can be checked locally with
+  Wrangler, but Cloudflare edge caching behavior is verified in staging.

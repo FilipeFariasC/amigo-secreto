@@ -44,7 +44,8 @@ All API responses are `Cache-Control: no-store`.
 | PATCH  | `/api/events/:eventId/settings`                    | organizer | `{ revealToOrganizer?, budget? }` while collecting only |
 | PUT    | `/api/events/:eventId/wishlist`                    | member    | Set/clear own wishlist (`{ content }`)                  |
 | DELETE | `/api/events/:eventId/participants/:participantId` | organizer | Before the draw; organizer cannot be removed            |
-| POST   | `/api/events/:eventId/draw`                        | organizer | After deadline, ≥3 accepted; idempotent                 |
+| POST   | `/api/events/:eventId/draw`                        | organizer | After deadline, ≥3 accepted; idempotent; queues emails  |
+| POST   | `/api/events/:eventId/assignment-emails/retry`     | organizer | After draw; verify and retry pending/failed emails      |
 
 Create body:
 
@@ -68,8 +69,9 @@ least `minMinor`, both are safe integers in centavos up to `99_999_999`.
 `currency` is always `BRL`.
 
 `EventDetail` includes `budget` (`EventBudget | null`), each accepted
-participant's `wishlist` (`string | null`), and `myAssignment` with
-`receiverWishlist`. `PATCH /api/events/:eventId/settings` accepts
+participant's `wishlist` (`string | null`), `myAssignment` with
+`receiverWishlist`, and (for the organizer after a draw) `assignmentEmails`:
+`{ total, pending, sent, failed, unknown }` or `null`. `PATCH /api/events/:eventId/settings` accepts
 `revealToOrganizer` and/or `budget` (`null` clears it); omitted fields stay
 unchanged. Both are organizer-only and return 409 `settings_locked` after the
 draw.
@@ -115,21 +117,38 @@ Important responses:
 Assignment map items use camelCase (`giverName`, `giverPictureUrl`,
 `receiverName`, `receiverPictureUrl`).
 
+## Assignment emails
+
+The draw creates a pending delivery row for every assignment and attempts
+delivery in the background through the environment FMail RPC binding. Each
+participant receives only their own recipient name plus the event link/date as
+plain text; wishlists and the full map are never included.
+
+`POST /api/events/:eventId/assignment-emails/retry` is organizer-only and
+requires the event to be `drawn` and email configuration (`EMAIL` binding +
+`EMAIL_FROM`) to exist. It prepares failed deliveries with a new idempotency
+attempt, keeps the same idempotency key for pending/unknown deliveries, attempts
+due sends, and returns `{ assignmentEmails }` counts only. Confirmation is a UI
+safeguard; authorization is enforced by the endpoint. Errors: `403
+organizer_only`, `404 event_not_found`, `409 draw_not_completed`, `503
+email_not_configured`.
+
 Staging only: when `ACCESS_REQUIRED=true`, requests that fail Cloudflare Access
 JWT verification receive `403 access_denied` (problem+json) before routing,
 including static routes. Production does not enable this check.
 
 ## Common status codes
 
-| Status | Codes                                                                                                                                                                              |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `validation_failed`, `invalid_json`, `invalid_datetime`, `deadline_in_past`, `deadline_after_event`, `cannot_remove_organizer`                                                     |
-| 401    | `unauthenticated`                                                                                                                                                                  |
-| 403    | `access_denied`, `untrusted_origin`, `unsupported_media_type`, `organizer_only`, `organizer_reveal_disabled`                                                                       |
-| 404    | `not_found`, `event_not_found`, `participant_not_found`, `invitation_not_found`                                                                                                    |
-| 409    | `draw_in_progress`, `draw_already_completed`, `not_enough_participants`, `deadline_not_reached`, `settings_locked`, `removal_closed`, `invitations_closed`, `too_many_invitations` |
-| 410    | `event_archived`, `invitation_expired`, `invitation_revoked`                                                                                                                       |
-| 500    | `internal_error` (no internals leaked; details logged without PII)                                                                                                                 |
+| Status | Codes                                                                                                                                                                                                    |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `validation_failed`, `invalid_json`, `invalid_datetime`, `deadline_in_past`, `deadline_after_event`, `cannot_remove_organizer`                                                                           |
+| 401    | `unauthenticated`                                                                                                                                                                                        |
+| 403    | `access_denied`, `untrusted_origin`, `unsupported_media_type`, `organizer_only`, `organizer_reveal_disabled`                                                                                             |
+| 404    | `not_found`, `event_not_found`, `participant_not_found`, `invitation_not_found`                                                                                                                          |
+| 409    | `draw_in_progress`, `draw_already_completed`, `draw_not_completed`, `not_enough_participants`, `deadline_not_reached`, `settings_locked`, `removal_closed`, `invitations_closed`, `too_many_invitations` |
+| 410    | `event_archived`, `invitation_expired`, `invitation_revoked`                                                                                                                                             |
+| 500    | `internal_error` (no internals leaked; details logged without PII)                                                                                                                                       |
+| 503    | `google_not_configured`, `dev_login_disabled`, `email_not_configured`                                                                                                                                    |
 
 ## Limits
 

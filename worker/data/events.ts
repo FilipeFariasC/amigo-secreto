@@ -263,6 +263,7 @@ export const markArchived = async (
 
 export const purgeEvent = async (db: D1Database, eventId: string): Promise<void> => {
   await db.batch([
+    db.prepare('DELETE FROM assignment_email_deliveries WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM assignments WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM draws WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM invitations WHERE event_id = ?').bind(eventId),

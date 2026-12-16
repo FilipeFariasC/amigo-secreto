@@ -19,19 +19,19 @@ and a service binding to the environment-specific email Worker. Wrangler
 
 ## Environment configuration
 
-| Setting              | Local                   | Staging                                                         | Production                               |
-| -------------------- | ----------------------- | --------------------------------------------------------------- | ---------------------------------------- |
-| Worker name          | `amigo-secreto`         | `amigo-secreto-staging`                                         | `amigo-secreto-production`               |
-| Custom domain        | none (`localhost:8787`) | `staging.amigosecreto.filipefariasc.dev`                        | `amigosecreto.filipefariasc.dev`         |
-| Static assets        | `./dist`                | `./dist`, `run_worker_first: true` (Access check on all routes) | `./dist`, `run_worker_first: ["/api/*"]` |
-| D1 binding `DB`      | local state             | `amigo-secreto-staging`                                         | `amigo-secreto-production`               |
-| R2 binding `ARCHIVE` | local bucket            | `amigo-secreto-archive-staging`                                 | `amigo-secreto-archive-production`       |
-| Email binding        | none                    | service binding `fmail-staging`                                 | service binding `fmail-production`       |
-| `APP_ORIGIN`         | `http://localhost:8787` | `https://staging.amigosecreto.filipefariasc.dev`                | `https://amigosecreto.filipefariasc.dev` |
-| `ARCHIVE_ENABLED`    | `false`                 | `false`                                                         | `true`                                   |
-| Access               | disabled                | `ACCESS_REQUIRED=true`, team domain and AUD tag                 | `ACCESS_REQUIRED=false`                  |
-| Session TTL          | `SESSION_TTL_DAYS=30`   | `SESSION_TTL_HOURS=6`                                           | 30 days default                          |
-| Cron                 | none                    | none                                                            | `17 3 * * *` (03:17 UTC)                 |
+| Setting              | Local                   | Staging                                                         | Production                                                   |
+| -------------------- | ----------------------- | --------------------------------------------------------------- | ------------------------------------------------------------ |
+| Worker name          | `amigo-secreto`         | `amigo-secreto-staging`                                         | `amigo-secreto-production`                                   |
+| Custom domain        | none (`localhost:8787`) | `staging.amigosecreto.filipefariasc.dev`                        | `amigosecreto.filipefariasc.dev`                             |
+| Static assets        | `./dist`                | `./dist`, `run_worker_first: true` (Access check on all routes) | `./dist`, `run_worker_first: ["/api/*"]`                     |
+| D1 binding `DB`      | local state             | `amigo-secreto-staging`                                         | `amigo-secreto-production`                                   |
+| R2 binding `ARCHIVE` | local bucket            | `amigo-secreto-archive-staging`                                 | `amigo-secreto-archive-production`                           |
+| Email binding        | none                    | RPC service binding `fmail-staging` + `EMAIL_FROM` secret       | RPC service binding `fmail-production` + `EMAIL_FROM` secret |
+| `APP_ORIGIN`         | `http://localhost:8787` | `https://staging.amigosecreto.filipefariasc.dev`                | `https://amigosecreto.filipefariasc.dev`                     |
+| `ARCHIVE_ENABLED`    | `false`                 | `false`                                                         | `true`                                                       |
+| Access               | disabled                | `ACCESS_REQUIRED=true`, team domain and AUD tag                 | `ACCESS_REQUIRED=false`                                      |
+| Session TTL          | `SESSION_TTL_DAYS=30`   | `SESSION_TTL_HOURS=6`                                           | 30 days default                                              |
+| Cron                 | none                    | none                                                            | `17 3 * * *` (03:17 UTC)                                     |
 
 `workers_dev` and `preview_urls` are `false` for both deployed environments and
 at the top level. Deployments are reachable only through the configured custom
@@ -62,9 +62,11 @@ binding only.
 - staging: `fmail-staging`
 - production: `fmail-production`
 
-Update `wrangler.jsonc` if the actual script names differ. The template ID sent
-to the email Worker remains `secret-santa-invitation` until both fmail Workers
-accept a renamed ID. See [operations.md §7](../operations.md#7-email-contract).
+Update `wrangler.jsonc` if the actual script names differ. The app calls FMail
+through the Worker RPC Service Binding method `sendEmail` with direct
+plain-text content (no stored template ID); the app Worker must be allowlisted
+as an FMail RPC consumer, and `EMAIL_FROM` must match the FMail
+`ALLOWED_SENDERS` secret. See [operations.md §7](../operations.md#7-email-contract).
 
 ## 3. Secrets
 
@@ -75,11 +77,17 @@ pass secrets as arguments):
 npx wrangler secret put GOOGLE_CLIENT_ID --env staging
 npx wrangler secret put GOOGLE_CLIENT_SECRET --env staging
 npx wrangler secret put ARCHIVE_SSEC_KEY --env staging
+npx wrangler secret put EMAIL_FROM --env staging
 
 npx wrangler secret put GOOGLE_CLIENT_ID --env production
 npx wrangler secret put GOOGLE_CLIENT_SECRET --env production
 npx wrangler secret put ARCHIVE_SSEC_KEY --env production
+npx wrangler secret put EMAIL_FROM --env production
 ```
+
+`EMAIL_FROM` must be a verified sender in the matching environment's FMail
+`ALLOWED_SENDERS`; keep real addresses out of git. Missing `EMAIL_FROM` or the
+`EMAIL` binding disables sending without failing a draw.
 
 Generate the R2 SSE-C key with `openssl rand -hex 32` (exactly 64 hexadecimal
 characters). Store each key in the approved secret manager with an owner and
@@ -153,7 +161,9 @@ npx wrangler rollback <deployment-id> --env <environment>
 ```
 
 - Worker rollback is safe for additive schema changes; roll back code before
-  rolling back schema.
+  rolling back schema. Migration 0004 adds
+  `assignment_email_deliveries`; older Workers keep working after it, and
+  pending deliveries keep their idempotency keys for retry.
 - Never regenerate a completed draw during rollback; the unique draw row and
   assignments are authoritative.
 - R2 archive writes are idempotent per event key (`events/<id>.json`).

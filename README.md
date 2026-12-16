@@ -9,7 +9,7 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 ## Recursos
 
 - Login com Google (OIDC Authorization Code + PKCE) e sessões no servidor. A estrutura de identidade é neutra em relação ao provedor (`auth_identities`), pronta para futuros logins sociais e PIN de uso único por e-mail — apenas Google e login de desenvolvimento estão implementados.
-- Identidade visual **Papel & Surpresa** (papel, selo de cera e etiquetas), com página inicial pública `/`, páginas públicas `/privacidade` e `/termos` e o restante da aplicação privado após login.
+- Identidade visual **Papel & Surpresa** com o logotipo em pixel art fornecido pelo projeto, fonte Fraunces auto-hospedada, papel, selo de cera e etiquetas; página inicial pública `/` com cache HTTP curto, páginas públicas `/privacidade` e `/termos` e o restante da aplicação privado após login.
 - Vários eventos por organizador.
 - Links de convite únicos, com hash no banco e uso único. É necessário entrar com o Google antes de usar o link; visitas não autenticadas são redirecionadas para o login e voltam à confirmação.
 - Prazo de aceitação por evento. O sorteio só acontece depois do prazo.
@@ -17,6 +17,7 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 - Mínimo de três participantes; o organizador pode remover participantes antes do sorteio.
 - Sorteio atômico e idempotente: atribuições um a um, sem tirar a si mesmo, com um único ciclo. Não é possível sortear duas vezes.
 - Revelação em envelope selado: o nome do amigo secreto e a pista mais recente só aparecem após abrir o envelope, com respeito a `prefers-reduced-motion`.
+- Depois do sorteio, cada participante recebe por e-mail (via FMail RPC, texto simples) apenas o nome de quem vai presentear; o organizador acompanha o envio e pode verificar/reenviar pendências após confirmação.
 - Atribuições privadas. O mapa para o organizador é opcional, definido antes do sorteio e bloqueado depois dele.
 - O organizador informa data/hora local e um fuso IANA; o servidor converte para UTC e cada participante vê no próprio fuso.
 - E-mail de convite opcional via Worker de e-mail por ambiente; se falhar, o link ainda é entregue ao organizador.
@@ -114,7 +115,7 @@ Guias detalhados: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAut
 - [Operações e implantação](docs/operations.md)
 - [Guia de implantação](docs/deploy/README.md)
 - [Privacidade e retenção](docs/privacy.md)
-- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md)
+- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md) · [e-mails do sorteio via FMail RPC](docs/adr/0008-assignment-email-deliveries.md)
 
 ## Limitações conhecidas
 
@@ -122,7 +123,7 @@ Guias detalhados: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAut
 - Facebook e PIN de uso único por e-mail ainda não são suportados: existem apenas os contratos de extensão documentados em [docs/auth.md](docs/auth.md).
 - Os textos de `/privacidade` e `/termos` são um rascunho de produto, não aconselhamento jurídico.
 - A faixa de presente suporta apenas BRL; as pistas são texto simples (sem imagens, links ou pré-visualizações).
-- O contrato do Worker de e-mail precisa ser conferido com os Workers existentes.
+- A entrega real de e-mails, a allowlist RPC e os limites do FMail precisam ser conferidos em staging; os testes usam um binding FMail falso. `EMAIL_FROM` deve coincidir com `ALLOWED_SENDERS`.
 - Regras de WAF/rate limiting são configuradas na Cloudflare, não no Worker.
 - Não há suíte E2E com navegador configurada.
 - A exportação/exclusão de dados pelo usuário é feita operacionalmente. Veja [docs/privacy.md](docs/privacy.md).

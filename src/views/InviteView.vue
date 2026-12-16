@@ -124,7 +124,7 @@ const canAccept = computed(
           </button>
           <p class="hint">
             O link pode ser usado uma vez. Após confirmar, o organizador sorteará os nomes depois do
-            prazo.
+            prazo; você verá seu amigo secreto aqui e também por e-mail.
           </p>
         </div>
 

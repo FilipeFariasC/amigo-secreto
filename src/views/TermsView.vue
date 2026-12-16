@@ -46,8 +46,9 @@ import {
         O Amigo Secreto ajuda a organizar trocas de presentes no estilo amigo secreto: o organizador
         cria um evento, define data, local, prazo e, opcionalmente, uma faixa de valores em reais;
         cada participante pode deixar uma pista (lista de desejos); os convites usam links únicos; e
-        o sorteio acontece quando o organizador decidir. O serviço não realiza pagamentos, entregas
-        ou intermediação de presentes.
+        o sorteio acontece quando o organizador decidir. Depois do sorteio, cada participante vê o
+        próprio amigo secreto na página do evento e recebe o resultado por e-mail. O serviço não
+        realiza pagamentos, entregas ou intermediação de presentes.
       </p>
     </section>
 
@@ -125,11 +126,17 @@ import {
     </section>
 
     <section>
-      <h2>8. Convites e e-mails</h2>
+      <h2>8. Convites, e-mails e resultado do sorteio</h2>
       <p>
         O envio de e-mail de convite é opcional e depende de um provedor de e-mail. Se o envio
         falhar, o convite ainda é criado e o link é exibido ao organizador, que pode criar um novo
         convite. O organizador é responsável por conferir os destinatários e o prazo.
+      </p>
+      <p>
+        Depois do sorteio, cada participante recebe por e-mail apenas o nome da pessoa que vai
+        presentear e o link do evento; pistas e o mapa completo de atribuições não são enviados por
+        e-mail. Uma falha no envio não desfaz o sorteio, e o organizador pode verificar e reenviar
+        e-mails pendentes ou falhos pela página do evento.
       </p>
     </section>
 

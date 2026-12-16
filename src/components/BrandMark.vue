@@ -5,13 +5,8 @@ withDefaults(defineProps<{ size?: 'small' | 'medium' | 'large' }>(), {
 </script>
 
 <template>
-  <img
-    class="brand-mark"
-    :class="`brand-mark-${size}`"
-    src="/brand/mark.svg"
-    alt=""
-    aria-hidden="true"
-    width="64"
-    height="64"
-  />
+  <picture class="brand-mark" :class="`brand-mark-${size}`">
+    <source srcset="/brand/amigo-secreto-logo.webp" type="image/webp" />
+    <img src="/brand/amigo-secreto-logo.png" alt="" aria-hidden="true" width="512" height="512" />
+  </picture>
 </template>

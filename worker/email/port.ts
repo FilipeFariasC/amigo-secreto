@@ -1,4 +1,10 @@
 import type { Env } from '../env'
+import type { SendEmailRequest, SendEmailResult } from './fmail-contract'
+import {
+  buildAssignmentEmailMessage,
+  buildInvitationEmailMessage,
+  EMAIL_FROM_DISPLAY_NAME,
+} from './messages'
 
 export interface InvitationEmail {
   idempotencyKey: string
@@ -7,60 +13,142 @@ export interface InvitationEmail {
   organizerName: string
   inviteUrl: string
   deadline: string
+  timezone: string
+}
+
+export interface AssignmentEmail {
+  idempotencyKey: string
+  to: string
+  giverName: string
+  eventTitle: string
+  receiverName: string
+  eventUrl: string
+  startsAt: string
+  timezone: string
+}
+
+export type AssignmentEmailOutcome = 'sent' | 'pending' | 'failed' | 'unknown'
+
+export interface AssignmentEmailSendResult {
+  outcome: AssignmentEmailOutcome
+  errorCode?: string
 }
 
 export interface EmailTransport {
   sendInvitation(email: InvitationEmail): Promise<'sent' | 'failed'>
+  sendAssignment(email: AssignmentEmail): Promise<AssignmentEmailSendResult>
+}
+
+const logEmailOutcome = (event: string, result: SendEmailResult): void => {
+  console.warn(
+    JSON.stringify({
+      level: 'warn',
+      event,
+      status: result.status,
+      errorCode: result.errorCode ?? null,
+      requestId: result.requestId,
+    }),
+  )
+}
+
+const buildRequest = (
+  env: Env & { EMAIL_FROM: string },
+  input: {
+    idempotencyKey: string
+    to: string
+    message: { subject: string; content: string }
+  },
+): SendEmailRequest => ({
+  idempotencyKey: input.idempotencyKey,
+  from: env.EMAIL_FROM,
+  fromDisplayName: EMAIL_FROM_DISPLAY_NAME,
+  to: input.to,
+  subject: input.message.subject,
+  content: input.message.content,
+  contentType: 'text/plain',
+})
+
+const classifyAssignmentResult = (result: SendEmailResult): AssignmentEmailSendResult => {
+  switch (result.status) {
+    case 'SENT':
+      return { outcome: 'sent' }
+    case 'PENDING':
+      return { outcome: 'pending', errorCode: result.errorCode ?? 'PENDING' }
+    case 'FAILED':
+    case 'ERROR':
+      return { outcome: 'failed', errorCode: result.errorCode ?? result.status }
+    case 'UNKNOWN':
+      return { outcome: 'unknown', errorCode: result.errorCode ?? 'UNKNOWN' }
+  }
 }
 
 /**
- * The email Worker is reached through a service binding, never a public URL.
- * Contract (documented in docs/operations.md):
- *   POST https://email.internal/v1/send
- *   { idempotencyKey, template, to, data: { eventTitle, organizerName, inviteUrl, deadline } }
- * A 2xx response means the provider accepted the message.
- * The template ID is an external Worker contract: keep `secret-santa-invitation`
- * until fmail-staging and fmail-production accept a renamed ID. The external
- * Worker owns HTML escaping of the interpolated values.
+ * FMail is reached through the environment Service Binding RPC surface
+ * (`sendEmail`). Missing binding or sender configuration disables delivery
+ * without throwing; the caller decides whether a pending/failed state is
+ * recorded. The application sends direct plain-text content, so no stored
+ * template or HTML rendering is involved.
  */
 export const createEmailTransport = (env: Env): EmailTransport | null => {
   const binding = env.EMAIL
-  if (!binding) return null
+  const sender = env.EMAIL_FROM?.trim()
+  if (!binding || !sender) return null
+
+  const configuredEnv = { ...env, EMAIL_FROM: sender } as Env & { EMAIL_FROM: string }
 
   return {
     async sendInvitation(email: InvitationEmail): Promise<'sent' | 'failed'> {
-      try {
-        const response = await binding.fetch('https://email.internal/v1/send', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            idempotencyKey: email.idempotencyKey,
-            template: 'secret-santa-invitation',
-            to: email.to,
-            data: {
-              eventTitle: email.eventTitle,
-              organizerName: email.organizerName,
-              inviteUrl: email.inviteUrl,
-              deadline: email.deadline,
-            },
-          }),
-        })
+      const message = buildInvitationEmailMessage({
+        eventTitle: email.eventTitle,
+        organizerName: email.organizerName,
+        inviteUrl: email.inviteUrl,
+        deadline: email.deadline,
+        timezone: email.timezone,
+      })
+      const request = buildRequest(configuredEnv, {
+        idempotencyKey: email.idempotencyKey,
+        to: email.to,
+        message,
+      })
 
-        if (!response.ok) {
-          console.warn(
-            JSON.stringify({
-              level: 'warn',
-              event: 'invitation_email_rejected',
-              status: response.status,
-            }),
-          )
-          return 'failed'
-        }
-        return 'sent'
+      try {
+        const result = await binding.sendEmail(request)
+        if (result.status === 'SENT') return 'sent'
+        logEmailOutcome('invitation_email_rejected', result)
+        return 'failed'
       } catch {
-        // Delivery is best effort: the invitation link is still returned to the organizer.
         console.warn(JSON.stringify({ level: 'warn', event: 'invitation_email_unreachable' }))
         return 'failed'
+      }
+    },
+
+    async sendAssignment(email: AssignmentEmail): Promise<AssignmentEmailSendResult> {
+      const message = buildAssignmentEmailMessage({
+        giverName: email.giverName,
+        eventTitle: email.eventTitle,
+        receiverName: email.receiverName,
+        eventUrl: email.eventUrl,
+        startsAt: email.startsAt,
+        timezone: email.timezone,
+      })
+      const request = buildRequest(configuredEnv, {
+        idempotencyKey: email.idempotencyKey,
+        to: email.to,
+        message,
+      })
+
+      try {
+        const result = await binding.sendEmail(request)
+        const classified = classifyAssignmentResult(result)
+        if (classified.outcome !== 'sent') {
+          logEmailOutcome('assignment_email_not_sent', result)
+        }
+        return classified
+      } catch {
+        // A transport-level rejection is an unknown outcome in FMail terms:
+        // retry with the same idempotency key and payload.
+        console.warn(JSON.stringify({ level: 'warn', event: 'assignment_email_unreachable' }))
+        return { outcome: 'pending', errorCode: 'TRANSPORT_ERROR' }
       }
     },
   }

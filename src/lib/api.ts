@@ -2,6 +2,7 @@ import type {
   AcceptInvitationResponse,
   ApiProblem,
   AppConfig,
+  AssignmentEmailSummary,
   CreateInvitationResponse,
   EventDetail,
   EventListResponse,
@@ -113,6 +114,12 @@ export const api = {
     request<{ draw: { drawnAt: string; participantCount: number } }>(
       'POST',
       `/api/events/${encodeURIComponent(eventId)}/draw`,
+      {},
+    ),
+  retryAssignmentEmails: (eventId: string) =>
+    request<{ assignmentEmails: AssignmentEmailSummary }>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/assignment-emails/retry`,
       {},
     ),
   previewInvitation: (token: string) =>

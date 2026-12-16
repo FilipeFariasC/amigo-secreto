@@ -14,8 +14,9 @@ flowchart LR
   H --> DB[(D1)]
   H --> S[Session + OIDC adapter]
   S --> G[Google OIDC]
-  W -->|service binding| E[Email Worker per env]
+  H -->|draw outbox + waitUntil| E[FMail Worker per env via RPC binding]
   C[Cron 03:17 UTC] --> R[Retention service]
+  R -->|retry pending assignment emails| E
   R -->|SSE-C AES-256| O[(R2 archive)]
   R --> DB
 ```
@@ -40,7 +41,7 @@ public-facing for invitees.
 | `worker/domain/`  | Pure rules: identity contracts, timezone conversion, draw, tokens, eligibility                           |
 | `worker/data/`    | D1 SQL adapters and row mappers                                                                          |
 | `worker/api/`     | Use cases: events, budgets, wishlists, invitations, participants, assignments                            |
-| `worker/email/`   | Service-binding transport for invitation email                                                           |
+| `worker/email/`   | FMail RPC binding contract, plain-text message builders, invitation + assignment delivery outbox         |
 | `worker/archive/` | Snapshot builder and 90+90-day retention job                                                             |
 
 Dependencies point inward: `api` may use `data` and `domain`, `domain` imports
@@ -54,7 +55,7 @@ provider subject → user), `sessions` (hashed opaque token), `oauth_states`
 (hashed state + provider + nonce + PKCE verifier), `events`, `participants`,
 `invitations`, `draws`, `assignments`, `event_budgets` (optional BRL range in
 integer centavos), `participant_wishlists` (one plain-text hint per
-participant).
+participant), `assignment_email_deliveries` (per-assignment outbox metadata).
 
 Key constraints:
 
@@ -74,6 +75,10 @@ Key constraints:
 - `draws.event_id` unique: one draw per event.
 - `assignments` unique giver and receiver per event, plus
   `CHECK (giver <> receiver)`.
+- `assignment_email_deliveries` is one-to-one with `assignments`, with
+  `status IN (pending|sent|failed|unknown)`, unique idempotency key (16–128
+  chars), attempt counters, and retry timestamps. It stores no email addresses
+  or receiver names; they are joined at delivery time.
 
 All timestamps are ISO-8601 UTC strings. Personal data is intentionally minimal.
 
@@ -193,13 +198,37 @@ status='collecting'`. Concurrent callers lose the claim.
    single cycle, so every giver receives exactly once and nobody draws
    themselves. Randomness comes from `crypto.getRandomValues` with rejection
    sampling.
-3. Commit in one atomic D1 batch: draw row, all assignments, status `drawn`.
-   Unique constraints prevent partial/duplicate state. Failures release the
-   claim; a stale claim can be retaken after 60 seconds.
+3. Commit in one atomic D1 batch: draw row, all assignments, one pending
+   `assignment_email_deliveries` row per assignment, status `drawn`. Unique
+   constraints prevent partial/duplicate state. Failures release the claim; a
+   stale claim can be retaken after 60 seconds.
 
 Visibility: each participant can query only their own assignment. The
 organizer map is returned only when `reveal_to_organizer=1` and the draw exists.
 The setting can change only while `collecting`.
+
+## Assignment emails
+
+- The draw batch creates an outbox row per assignment with idempotency key
+  `assignment-email:<assignment-id>:1`. After commit, the handler schedules
+  delivery with `executionCtx.waitUntil`; email failures never undo or block a
+  completed draw.
+- Delivery joins the assignment to the giver's email/name and the receiver's
+  name, then calls FMail RPC `env.EMAIL.sendEmail(SendEmailRequest)` with
+  `contentType: 'text/plain'` and sender `EMAIL_FROM` + display name
+  `Amigo Secreto`. The subject omits the receiver name; the body contains only
+  the giver's own recipient, event link, and event date. Wishlists and the full
+  assignment map are never emailed.
+- FMail results drive state: `SENT` → `sent`; `PENDING` or transport exception
+  keep `pending` with the same key and exponential backoff; `FAILED`/`ERROR` →
+  `failed` (manual retry uses a new attempt key); `UNKNOWN` → `unknown` (not
+  auto-retried; manual retry reuses the same key and payload).
+- The daily cron retries due `pending` deliveries. The organizer can trigger
+  `POST /api/events/:eventId/assignment-emails/retry` after a confirmation
+  prompt; it resets failed/unknown rows according to the key rules and returns
+  only status counts. Delivered rows are never resent.
+- Outbox rows are deleted during event purge; delivery metadata is not included
+  in archive snapshots.
 
 ## Time model
 
@@ -218,7 +247,8 @@ The setting can change only while `collecting`.
   successful write is the event hidden. If the key is missing or invalid,
   nothing is hidden.
 - `archived_at <= now - 90 days`: delete the R2 object and the live event rows
-  (assignments, draw, invitations, wishlists, participants, budget, event).
+  (assignment email deliveries, assignments, draw, invitations, wishlists,
+  participants, budget, event).
 - The daily cron runs at 03:17 UTC in production; staging keeps it disabled.
 - Archive objects are never served by the application.
 
@@ -233,10 +263,17 @@ The setting can change only while `collecting`.
 - CSP, HSTS (production), `nosniff`, `Referrer-Policy`,
   `Permissions-Policy`, `frame-ancestors 'none'`.
 - Static SPA responses get the same baseline from `public/_headers`
-  (plus `X-Robots-Tag: noindex`; `robots.txt` disallows crawling). Hashed assets
-  under `/assets/*` are cached immutably.
-- Error logs contain event names/statuses, never tokens, emails, wishlists, or
-  assignments.
+  (plus `X-Robots-Tag: noindex`; `robots.txt` disallows crawling). The public SPA
+  shell at `/` is cached for 5 minutes with `must-revalidate`; hashed assets
+  under `/assets/*` are cached immutably. Private pages contain no user-specific
+  HTML; all personalized data comes from no-store API calls.
+- Error logs contain event names/statuses and stable email reason codes, never
+  tokens, emails, names, wishlists, or assignments. Assignment email bodies,
+  addresses, and receiver names are not logged.
+- Assignment emails are plain text via FMail RPC; the receiver name stays out of
+  the subject, and only the giver's own assignment is included. `EMAIL_FROM`
+  must match FMail's `ALLOWED_SENDERS`; the Service Binding RPC consumer must be
+  allowlisted in FMail.
 - Wishlist text is user content: Vue escapes interpolation, there is no
   `v-html`, and the API accepts only plain text with a 2,000-character limit.
   Removed participants' hints are filtered out of event views.

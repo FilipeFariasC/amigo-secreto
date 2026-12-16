@@ -41,6 +41,35 @@ export const findDrawByEvent = async (db: D1Database, eventId: string): Promise<
  * Unique constraints on draws.event_id and assignments make retries safe.
  */
 export const commitDraw = async (db: D1Database, draw: NewDraw): Promise<void> => {
+  const assignmentIds = draw.pairs.map(() => crypto.randomUUID())
+
+  const assignmentStatements = draw.pairs.map((pair, index) =>
+    db
+      .prepare(
+        `INSERT INTO assignments
+           (id, draw_id, event_id, giver_participant_id, receiver_participant_id)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        assignmentIds[index],
+        draw.id,
+        draw.eventId,
+        pair.giverParticipantId,
+        pair.receiverParticipantId,
+      ),
+  )
+
+  const deliveryStatements = assignmentIds.map((assignmentId) =>
+    db
+      .prepare(
+        `INSERT INTO assignment_email_deliveries
+           (assignment_id, event_id, status, idempotency_key, attempt_number, attempts,
+            created_at, updated_at)
+         VALUES (?, ?, 'pending', ?, 1, 0, ?, ?)`,
+      )
+      .bind(assignmentId, draw.eventId, `assignment-email:${assignmentId}:1`, draw.now, draw.now),
+  )
+
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
@@ -48,21 +77,8 @@ export const commitDraw = async (db: D1Database, draw: NewDraw): Promise<void> =
          VALUES (?, ?, ?, ?, ?, 'sattolo-single-cycle')`,
       )
       .bind(draw.id, draw.eventId, draw.createdBy, draw.now, draw.participantCount),
-    ...draw.pairs.map((pair) =>
-      db
-        .prepare(
-          `INSERT INTO assignments
-             (id, draw_id, event_id, giver_participant_id, receiver_participant_id)
-           VALUES (?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          crypto.randomUUID(),
-          draw.id,
-          draw.eventId,
-          pair.giverParticipantId,
-          pair.receiverParticipantId,
-        ),
-    ),
+    ...assignmentStatements,
+    ...deliveryStatements,
     markDrawnStatement(db, draw.eventId, draw.now),
   ]
 

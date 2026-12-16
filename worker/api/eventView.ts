@@ -1,4 +1,5 @@
 import type { EventDetail, EventInvitation, EventParticipant } from '../../shared/types'
+import { findAssignmentEmailSummary } from '../data/assignmentEmails'
 import type { EventRow } from '../data/events'
 import { findDrawByEvent, findAssignmentForParticipant, listAssignments } from '../data/draws'
 import { findEventBudget, listWishlistsForEvent, toEventBudget } from '../data/gifts'
@@ -90,6 +91,8 @@ export const buildEventDetail = async (options: {
     : null
 
   const invitations = isOrganizer ? await listEventInvitations(env.DB, event.id) : null
+  const assignmentEmails =
+    isOrganizer && isDrawn ? await findAssignmentEmailSummary(env.DB, event.id) : null
 
   return {
     id: event.id,
@@ -112,6 +115,7 @@ export const buildEventDetail = async (options: {
     ),
     invitations: invitations ? invitations.map((row) => toEventInvitation(row, now)) : null,
     draw: draw ? { drawnAt: draw.created_at, participantCount: draw.participant_count } : null,
+    assignmentEmails,
     myAssignment,
     assignments,
     permissions: {

@@ -1,9 +1,13 @@
+import type { FmailWorkerBinding } from './email/fmail-contract'
+
 export interface Env {
   DB: D1Database
   ARCHIVE: R2Bucket
   ASSETS: Fetcher
-  /** Service binding to the environment-specific email Worker. */
-  EMAIL?: Fetcher
+  /** Service binding RPC to the environment-specific FMail Worker. */
+  EMAIL?: FmailWorkerBinding
+  /** Verified sender address matching FMail's ALLOWED_SENDERS. */
+  EMAIL_FROM?: string
   APP_ENV: string
   APP_ORIGIN: string
   EXTRA_ALLOWED_ORIGINS?: string

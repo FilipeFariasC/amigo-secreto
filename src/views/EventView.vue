@@ -172,7 +172,7 @@ const drawNames = async (): Promise<void> => {
     await api.drawNames(event.value.id)
     confirmDraw.value = false
     actionNotice.value =
-      'Nomes sorteados. Cada participante agora vê apenas o próprio amigo secreto.'
+      'Nomes sorteados. Cada participante agora vê apenas o próprio amigo secreto e recebe o resultado por e-mail.'
     await load()
   } catch (problem) {
     actionError.value = messageFor(problem)
@@ -191,6 +191,32 @@ const changeReveal = async (next: boolean): Promise<void> => {
   } catch (problem) {
     actionError.value = messageFor(problem)
     await load()
+  } finally {
+    busy.value = false
+  }
+}
+
+const emailsNeedRetry = computed(() => {
+  const summary = event.value?.assignmentEmails
+  if (!summary) return false
+  return summary.pending + summary.failed + summary.unknown > 0
+})
+
+const retryAssignmentEmails = async (): Promise<void> => {
+  if (!event.value) return
+  const confirmed = window.confirm(
+    'Verificar e, quando necessário, reenviar os e-mails do sorteio? Participantes com envio confirmado não serão reenviados.',
+  )
+  if (!confirmed) return
+
+  resetMessages()
+  busy.value = true
+  try {
+    const response = await api.retryAssignmentEmails(event.value.id)
+    event.value = { ...event.value, assignmentEmails: response.assignmentEmails }
+    actionNotice.value = 'Verificação de e-mails concluída.'
+  } catch (problem) {
+    actionError.value = messageFor(problem)
   } finally {
     busy.value = false
   }
@@ -472,10 +498,7 @@ const changeReveal = async (next: boolean): Promise<void> => {
                 :disabled="busy || !event.permissions.canChangeSettings"
                 @change="changeReveal(($event.target as HTMLInputElement).checked)"
               />
-              <label for="reveal-toggle">
-                Mostrar o mapa de atribuições após o sorteio
-                <span class="hint block">Bloqueado após o sorteio.</span>
-              </label>
+              <label for="reveal-toggle">Mostrar o mapa de atribuições após o sorteio</label>
             </div>
 
             <button
@@ -509,6 +532,40 @@ const changeReveal = async (next: boolean): Promise<void> => {
             <p v-if="!event.revealToOrganizer" class="muted small">
               Você optou por não ver o mapa de atribuições. Ele permanece oculto para você também.
             </p>
+
+            <div v-if="event.assignmentEmails" class="email-summary">
+              <h3>E-mails do sorteio</h3>
+              <p class="small">
+                {{ event.assignmentEmails.sent }} de {{ event.assignmentEmails.total }} enviados
+              </p>
+              <p
+                v-if="
+                  event.assignmentEmails.pending > 0 ||
+                  event.assignmentEmails.failed > 0 ||
+                  event.assignmentEmails.unknown > 0
+                "
+                class="small muted"
+              >
+                <span v-if="event.assignmentEmails.pending > 0">
+                  {{ event.assignmentEmails.pending }} pendentes
+                </span>
+                <span v-if="event.assignmentEmails.failed > 0">
+                  · {{ event.assignmentEmails.failed }} falharam
+                </span>
+                <span v-if="event.assignmentEmails.unknown > 0">
+                  · {{ event.assignmentEmails.unknown }} sem confirmação
+                </span>
+              </p>
+              <button
+                v-if="emailsNeedRetry"
+                type="button"
+                class="btn btn-secondary btn-small"
+                :disabled="busy"
+                @click="retryAssignmentEmails"
+              >
+                Verificar e reenviar e-mails
+              </button>
+            </div>
           </section>
 
           <section v-if="!isOrganizer" class="card">
