@@ -19,8 +19,9 @@ ACCESS_AUD=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
-# Verified sender address matching FMail's ALLOWED_SENDERS (leave empty to disable email locally).
-EMAIL_FROM=
+# Sender for the local FMail stub (any non-empty value is accepted and shown
+# in the email preview). Leave empty to exercise the disabled/link-only state.
+EMAIL_FROM=dev@example.com
 
 # R2 SSE-C key: 64 hexadecimal characters (32 bytes).
 # Generate with: openssl rand -hex 32

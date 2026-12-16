@@ -35,7 +35,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['worker/**/*.ts', 'tests/**/*.ts'],
+    files: ['worker/**/*.ts', 'dev/**/*.ts', 'tests/**/*.ts'],
     languageOptions: {
       globals: {
         ...globals.worker,

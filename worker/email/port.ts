@@ -89,10 +89,29 @@ const classifyAssignmentResult = (result: SendEmailResult): AssignmentEmailSendR
  * recorded. The application sends direct branded HTML content built with
  * escaped values, so no stored template is involved.
  */
+const isDeployedEnvironment = (env: Env): boolean =>
+  env.APP_ENV === 'staging' || env.APP_ENV === 'production'
+
+const logEmailDisabled = (env: Env, hasBinding: boolean, hasSender: boolean): void => {
+  if (!isDeployedEnvironment(env)) return
+  console.warn(
+    JSON.stringify({
+      level: 'warn',
+      event: 'email_transport_disabled',
+      environment: env.APP_ENV,
+      hasBinding,
+      hasSender,
+    }),
+  )
+}
+
 export const createEmailTransport = (env: Env): EmailTransport | null => {
   const binding = env.EMAIL
   const sender = env.EMAIL_FROM?.trim()
-  if (!binding || !sender) return null
+  if (!binding || !sender) {
+    logEmailDisabled(env, Boolean(binding), Boolean(sender))
+    return null
+  }
 
   const configuredEnv = { ...env, EMAIL_FROM: sender } as Env & { EMAIL_FROM: string }
 

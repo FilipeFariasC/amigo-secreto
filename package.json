@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "dev:worker": "wrangler dev",
+    "dev:worker": "wrangler dev -c wrangler.jsonc -c dev/fmail-stub/wrangler.jsonc --env development",
     "build": "vite build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
