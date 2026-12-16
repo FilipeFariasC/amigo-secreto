@@ -55,16 +55,17 @@ Verify staging:
 3. DevTools shows `amigo_secreto_session` with `Max-Age=21600`.
 4. `GET /api/config` reports `environment: "staging"`, `devLoginEnabled:
 false`, `googleLoginEnabled: true`.
-5. Open `/`, `/privacidade`, and `/termos` (after the Access login): they render
+5. Open `/`, `/privacy`, and `/terms` (after the Access login): they render
    in the brand style and pt-BR with the visible last-updated date and footer
-   links, without an app session. Opening `/painel` signed out redirects to
+   links, without an app session. Opening `/dashboard` signed out redirects to
    login with the correct `returnTo`.
 6. Create an event with and without a BRL gift range; organizer enters local
    time and timezone; inspect the stored/displayed time and range.
 7. Add a participant wishlist (“Deixar uma pista”), edit it, and verify accepted
    members see it while the invitation preview shows only the budget.
 8. Create invitations with and without email; verify FMail accepts the branded
-   HTML RPC request (or records `failed` while still returning the link).
+   HTML RPC request (or records `disabled`/link-only when transport is
+   unconfigured, or `failed` when rejected, while still returning the link).
 9. Open an invite link signed out → Google → confirmation screen; accept once;
    reopen the link → already-member/revoked response.
 10. Add participants, pass a disposable deadline (staging data only), draw.
@@ -103,10 +104,10 @@ Cloudflare Access redirect, and `GET /api/config` reports
 Verify production:
 
 1. `curl -sI https://amigosecreto.filipefariasc.dev/` returns the app response
-   (no Access redirect). `/`, `/privacidade`, and `/termos` load without an app
-   session; `/painel` redirects to login.
+   (no Access redirect). `/`, `/privacy`, and `/terms` load without an app
+   session; `/dashboard` redirects to login.
 2. Google sign-in works with a non-test account (published consent screen) and
-   returns to `/painel` by default.
+   returns to `/dashboard` by default.
 3. Create and delete/ignore a smoke event with a BRL range and a wishlist; the
    full invitation and sealed-envelope reveal flow works for a signed-in
    participant.

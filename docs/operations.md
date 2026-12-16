@@ -152,10 +152,10 @@ public-facing for invitees and has no Access application. See
 
 Staging smoke checklist:
 
-1. `/`, `/privacidade`, and `/termos` render in the brand style and pt-BR with
+1. `/`, `/privacy`, and `/terms` render in the brand style and pt-BR with
    correct titles, visible last-updated dates, and working footer links without
    an app session (on staging the Cloudflare Access login still applies first).
-2. `/painel` and event pages redirect to login when signed out; Google login
+2. `/dashboard` and event pages redirect to login when signed out; Google login
    returns to the intended page and sets a session cookie.
 3. Create an event with and without a BRL gift range (minimum/maximum fields,
    no enable checkbox); verify the stored times in UTC and the range on the
@@ -188,9 +188,9 @@ must-revalidate` while `/api/*` stays `no-store` and hashed assets remain
 
 ### Legal pages
 
-`/` (public landing), `/privacidade` (privacy policy), and `/termos` (terms of
-service) are public SPA routes in Brazilian Portuguese. `/privacidade` and
-`/termos` are linked from the footer and rendered without app login; they are a
+`/` (public landing), `/privacy` (privacy policy), and `/terms` (terms of
+service) are public SPA routes in Brazilian Portuguese. `/privacy` and
+`/terms` are linked from the footer and rendered without app login; they are a
 product draft, not legal advice. The controller/operator, contact e-mail,
 location, and dates are constants in `src/lib/legal.ts`; update the
 last-updated date there whenever the legal text changes, and keep

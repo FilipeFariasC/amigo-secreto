@@ -116,18 +116,18 @@ e-mail across providers.
 | Route                             | Access             | Purpose                                                                            |
 | --------------------------------- | ------------------ | ---------------------------------------------------------------------------------- |
 | `/`                               | Public             | Branded landing page and “Começar um Amigo Secreto” CTA                            |
-| `/privacidade`, `/termos`         | Public             | pt-BR privacy policy and terms                                                     |
+| `/privacy`, `/terms`              | Public             | pt-BR privacy policy and terms                                                     |
 | `/login`                          | Public             | Google/development authentication                                                  |
-| `/painel`                         | Private            | Event dashboard                                                                    |
+| `/dashboard`                      | Private            | Event dashboard                                                                    |
 | `/events/new`, `/events/:eventId` | Private            | Event creation and event workspace                                                 |
 | `/invite/:token`                  | Private after auth | Invitation confirmation; unauthenticated visits go through login/Google and return |
 
-Login defaults to `/painel` when no valid same-site `returnTo` is supplied.
+Login defaults to `/dashboard` when no valid same-site `returnTo` is supplied.
 Route guards are a UX control; Worker API authorization (`requireUser`,
 `requireEventAccess`, `requireOrganizer`) remains the security boundary. Public
 pages contain no event or participant data. On staging every route (including
 public SPA pages) still requires Cloudflare Access; production is public-facing
-for `/`, `/privacidade`, `/termos`, and `/login`.
+for `/`, `/privacy`, `/terms`, and `/login`.
 
 ### Cloudflare Access (staging)
 

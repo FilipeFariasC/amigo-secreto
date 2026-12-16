@@ -226,7 +226,7 @@ const retryAssignmentEmails = async (): Promise<void> => {
 
 <template>
   <div class="container page">
-    <RouterLink to="/painel" class="back-link">← Todos os eventos</RouterLink>
+    <RouterLink to="/dashboard" class="back-link">← Todos os eventos</RouterLink>
 
     <p v-if="loading" class="muted" role="status">Carregando evento…</p>
 
@@ -234,7 +234,7 @@ const retryAssignmentEmails = async (): Promise<void> => {
       <BrandArt variant="tag" size="medium" />
       <h1>Evento indisponível</h1>
       <p class="muted">{{ loadError }}</p>
-      <RouterLink to="/painel" class="btn btn-primary">Voltar aos seus eventos</RouterLink>
+      <RouterLink to="/dashboard" class="btn btn-primary">Voltar aos seus eventos</RouterLink>
     </div>
 
     <template v-else-if="event">

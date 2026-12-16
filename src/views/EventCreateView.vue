@@ -88,7 +88,7 @@ const submit = async (): Promise<void> => {
 
 <template>
   <div class="container page narrow">
-    <RouterLink to="/painel" class="back-link">← Todos os eventos</RouterLink>
+    <RouterLink to="/dashboard" class="back-link">← Todos os eventos</RouterLink>
     <div class="create-heading">
       <div>
         <p class="eyebrow">Novo evento</p>
@@ -222,7 +222,7 @@ const submit = async (): Promise<void> => {
         <button type="submit" class="btn btn-primary" :disabled="submitting">
           {{ submitting ? 'Criando…' : 'Criar evento' }}
         </button>
-        <RouterLink to="/painel" class="btn btn-ghost">Cancelar</RouterLink>
+        <RouterLink to="/dashboard" class="btn btn-ghost">Cancelar</RouterLink>
       </div>
     </form>
   </div>

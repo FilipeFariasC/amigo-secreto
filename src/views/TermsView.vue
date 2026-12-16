@@ -34,7 +34,7 @@ import {
       <h2>2. Aceitação dos termos</h2>
       <p>
         Ao acessar ou usar o Amigo Secreto, você concorda com estes Termos de Serviço e com a
-        <RouterLink to="/privacidade">Política de Privacidade</RouterLink>. Se não concordar, não
+        <RouterLink to="/privacy">Política de Privacidade</RouterLink>. Se não concordar, não
         utilize o serviço. Ao criar ou administrar um evento em nome de um grupo, você declara ter
         autorização para fazê-lo.
       </p>
@@ -144,10 +144,10 @@ import {
       <h2>9. Retenção, encerramento e alterações</h2>
       <p>
         Os eventos, incluindo pistas e faixa de valores, seguem os prazos de retenção descritos na
-        <RouterLink to="/privacidade">Política de Privacidade</RouterLink> (90 dias visíveis e mais
-        90 dias arquivados). A conta e os dados pessoais podem ser excluídos mediante solicitação
-        pelo e-mail de contato, observadas obrigações legais e dados compartilhados em eventos. O
-        acesso pode ser suspenso em caso de violação destes termos.
+        <RouterLink to="/privacy">Política de Privacidade</RouterLink> (90 dias visíveis e mais 90
+        dias arquivados). A conta e os dados pessoais podem ser excluídos mediante solicitação pelo
+        e-mail de contato, observadas obrigações legais e dados compartilhados em eventos. O acesso
+        pode ser suspenso em caso de violação destes termos.
       </p>
     </section>
 
@@ -175,8 +175,7 @@ import {
       <h2>12. Privacidade</h2>
       <p>
         O tratamento de dados pessoais é descrito na
-        <RouterLink to="/privacidade">Política de Privacidade</RouterLink>, que integra estes
-        termos.
+        <RouterLink to="/privacy">Política de Privacidade</RouterLink>, que integra estes termos.
       </p>
     </section>
 
@@ -199,7 +198,7 @@ import {
     </section>
 
     <p class="legal-footer">
-      <RouterLink to="/privacidade">Política de Privacidade</RouterLink> ·
+      <RouterLink to="/privacy">Política de Privacidade</RouterLink> ·
       <RouterLink to="/">Voltar ao início</RouterLink>
     </p>
   </article>

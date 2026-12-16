@@ -38,7 +38,7 @@ small group per event.
 - Archive snapshots schema version 2 include the budget and accepted
   participants' hints; the retention purge deletes both new tables with the
   event rows.
-- Public copy (`/privacidade`, `/termos`) and `docs/privacy.md` disclose these
+- Public copy (`/privacy`, `/terms`) and `docs/privacy.md` disclose these
   data uses and retention.
 
 ## Consequences

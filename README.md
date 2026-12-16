@@ -9,9 +9,9 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 ## Recursos
 
 - Login com Google (OIDC Authorization Code + PKCE) e sessões no servidor. A estrutura de identidade é neutra em relação ao provedor (`auth_identities`), pronta para futuros logins sociais e PIN de uso único por e-mail — apenas Google e login de desenvolvimento estão implementados.
-- Identidade visual **Papel & Surpresa** com o logotipo em pixel art fornecido pelo projeto, fonte Fraunces auto-hospedada, papel, selo de cera e etiquetas; página inicial pública `/` com cache HTTP curto, páginas públicas `/privacidade` e `/termos` e o restante da aplicação privado após login.
+- Identidade visual **Papel & Surpresa** com o logotipo em pixel art fornecido pelo projeto, fonte Fraunces auto-hospedada, papel, selo de cera e etiquetas; página inicial pública `/` com cache HTTP curto, páginas públicas `/privacy` e `/terms` e o restante da aplicação privado após login.
 - Vários eventos por organizador.
-- Links de convite únicos, com hash no banco e uso único. É necessário entrar com o Google antes de usar o link; visitas não autenticadas são redirecionadas para o login e voltam à confirmação.
+- Links de convite únicos, com hash no banco e uso único, ou um link aberto reutilizável por várias pessoas até o prazo. É necessário entrar com o Google antes de usar o link; visitas não autenticadas são redirecionadas para o login e voltam à confirmação.
 - Prazo de aceitação por evento. O sorteio só acontece depois do prazo.
 - Faixa de presente opcional em reais (BRL) definida pelo organizador, bloqueada após o sorteio, e pistas (listas de desejos) por participante visíveis somente aos membros confirmados.
 - Mínimo de três participantes; o organizador pode remover participantes antes do sorteio.
@@ -116,13 +116,13 @@ Guias detalhados: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAut
 - [Operações e implantação](docs/operations.md)
 - [Guia de implantação](docs/deploy/README.md)
 - [Privacidade e retenção](docs/privacy.md)
-- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md) · [e-mails do sorteio via FMail RPC](docs/adr/0008-assignment-email-deliveries.md)
+- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md) · [e-mails do sorteio via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [links abertos e reenvio](docs/adr/0009-open-invites-and-email-resend.md)
 
 ## Limitações conhecidas
 
 - O fluxo real de OIDC do Google e do Cloudflare Access é verificado apenas em staging; os testes offline cobrem a verificação de JWT com chaves de teste.
 - Facebook e PIN de uso único por e-mail ainda não são suportados: existem apenas os contratos de extensão documentados em [docs/auth.md](docs/auth.md).
-- Os textos de `/privacidade` e `/termos` são um rascunho de produto, não aconselhamento jurídico.
+- Os textos de `/privacy` e `/terms` são um rascunho de produto, não aconselhamento jurídico.
 - A faixa de presente suporta apenas BRL; as pistas são texto simples (sem imagens, links ou pré-visualizações).
 - A entrega real de e-mails, a allowlist RPC e os limites do FMail precisam ser conferidos em staging; os testes usam um binding FMail falso. `EMAIL_FROM` deve coincidir com `ALLOWED_SENDERS`.
 - Regras de WAF/rate limiting são configuradas na Cloudflare, não no Worker.

@@ -11,7 +11,7 @@ const routes = [
     meta: { title: 'Amigo Secreto — Sorteio privado de presentes' },
   },
   {
-    path: '/painel',
+    path: '/dashboard',
     name: 'dashboard',
     component: () => import('./views/DashboardView.vue'),
     meta: { requiresAuth: true, title: 'Seus eventos — Amigo Secreto' },
@@ -41,13 +41,13 @@ const routes = [
     meta: { requiresAuth: true, authRedirect: true, title: 'Convite — Amigo Secreto' },
   },
   {
-    path: '/privacidade',
+    path: '/privacy',
     name: 'privacy',
     component: () => import('./views/PrivacyView.vue'),
     meta: { title: 'Política de Privacidade — Amigo Secreto' },
   },
   {
-    path: '/termos',
+    path: '/terms',
     name: 'terms',
     component: () => import('./views/TermsView.vue'),
     meta: { title: 'Termos de Serviço — Amigo Secreto' },

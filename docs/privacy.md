@@ -1,7 +1,7 @@
 # Privacy and retention
 
-Public-facing legal text (pt-BR) lives in the SPA at `/privacidade` and
-`/termos`, linked from the footer. Those pages are a product draft, not legal
+Public-facing legal text (pt-BR) lives in the SPA at `/privacy` and
+`/terms`, linked from the footer. Those pages are a product draft, not legal
 advice. This document is the technical privacy and data-protection reference for
 engineers and operators.
 

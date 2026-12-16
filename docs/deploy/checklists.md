@@ -50,9 +50,9 @@ evidence (command output or smoke-test result).
       `Max-Age=21600`.
 - [ ] `GET /api/config` shows staging, dev login disabled, Google login
       enabled.
-- [ ] `/`, `/privacidade`, and `/termos` render in the brand style and pt-BR
+- [ ] `/`, `/privacy`, and `/terms` render in the brand style and pt-BR
       after Access login without an app session; last-updated date and footer
-      links are visible. `/painel` signed out redirects to login.
+      links are visible. `/dashboard` signed out redirects to login.
 - [ ] Create event with/without BRL range, set a wishlist, verify accepted
       members see it while invitation preview shows only the budget; send
       invitation email, open invite link signed out → Google → confirmation,
@@ -80,10 +80,10 @@ evidence (command output or smoke-test result).
       pending migrations).
 - [ ] `npm run deploy:production` succeeded.
 - [ ] Production hostname responds without an Access redirect.
-- [ ] `/`, `/privacidade`, and `/termos` load publicly without an app session,
+- [ ] `/`, `/privacy`, and `/terms` load publicly without an app session,
       show the footer links, operator/contact, last-updated date, and the
-      wishlist/budget disclosures; `/painel` signed out redirects to login.
-- [ ] Google login works for a non-test Google account and lands on `/painel`.
+      wishlist/budget disclosures; `/dashboard` signed out redirects to login.
+- [ ] Google login works for a non-test Google account and lands on `/dashboard`.
 - [ ] Invitation link flow, budget preview, wishlist, and sealed-envelope reveal
       work for an invited participant.
 - [ ] Assignment email delivery through FMail works and the retry confirmation

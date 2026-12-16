@@ -249,7 +249,7 @@ import {
     </section>
 
     <p class="legal-footer">
-      <RouterLink to="/termos">Termos de Serviço</RouterLink> ·
+      <RouterLink to="/terms">Termos de Serviço</RouterLink> ·
       <RouterLink to="/">Voltar ao início</RouterLink>
     </p>
   </article>

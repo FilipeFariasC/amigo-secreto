@@ -9,9 +9,9 @@ The UI is in Brazilian Portuguese. Technical documentation under `docs/` is in E
 ## Features
 
 - Google sign-in (OIDC Authorization Code + PKCE) with server-side sessions. Identity storage is provider-neutral (`auth_identities`), ready for future social logins and e-mail one-time PINs — only Google and development login are implemented.
-- **Papel & Surpresa** visual identity with the project-supplied pixel-art logo, self-hosted Fraunces, paper, wax seal, and gift tags; a public landing page `/` with short HTTP caching, public `/privacidade` and `/termos` pages, and the rest of the app private after sign-in.
+- **Papel & Surpresa** visual identity with the project-supplied pixel-art logo, self-hosted Fraunces, paper, wax seal, and gift tags; a public landing page `/` with short HTTP caching, public `/privacy` and `/terms` pages, and the rest of the app private after sign-in.
 - Multiple events per organizer.
-- Unique, hashed, single-use invitation links. Authentication is required before the link can be used; unauthenticated visitors are redirected to login and returned to the confirmation screen.
+- Unique, hashed, single-use invitation links, plus one reusable open link per event until the deadline. Authentication is required before the link can be used; unauthenticated visitors are redirected to login and returned to the confirmation screen.
 - Acceptance deadline per event. Names can only be drawn after it passes.
 - Optional BRL gift spending range set by the organizer and locked after the draw, plus one plain-text wishlist hint per participant visible only to accepted members.
 - Minimum of three accepted participants; organizer can remove participants before the draw.
@@ -116,13 +116,13 @@ Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAuth
 - [Operations and deployment](docs/operations.md)
 - [Deployment guide](docs/deploy/README.md)
 - [Privacy and retention](docs/privacy.md)
-- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md)
+- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md)
 
 ## Known limitations
 
 - The real Google OIDC and Cloudflare Access flows are only verified in staging; offline tests cover JWT verification with test keys.
 - Facebook login and e-mail one-time PINs are not supported yet; only the extension contracts documented in [docs/auth.md](docs/auth.md) exist.
-- The `/privacidade` and `/termos` copy is a product draft, not legal advice.
+- The `/privacy` and `/terms` copy is a product draft, not legal advice.
 - Gift budgets support BRL only; wishlists are plain text (no images, links, or previews).
 - Real email delivery, FMail RPC allowlisting, and quota limits must be confirmed in staging; tests use a fake FMail binding. `EMAIL_FROM` must match FMail `ALLOWED_SENDERS`.
 - WAF/rate-limit rules are configured in Cloudflare, not in the Worker.

@@ -104,7 +104,7 @@ const primaryLabel = computed(() =>
           <li>Eventos ficam 90 dias visíveis e depois são arquivados com segurança.</li>
         </ul>
         <p class="feature-link">
-          <RouterLink to="/privacidade">Ler a Política de Privacidade</RouterLink>
+          <RouterLink to="/privacy">Ler a Política de Privacidade</RouterLink>
         </p>
       </div>
     </section>

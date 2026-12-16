@@ -76,7 +76,7 @@ const safeOrigin = (value: string): string | null => {
 }
 
 /** Post-login default for authenticated pages; `/` is the public home. */
-export const DEFAULT_RETURN_TO = '/painel'
+export const DEFAULT_RETURN_TO = '/dashboard'
 
 /** Prevent open redirects: only same-site absolute paths are honoured. */
 export const safeReturnTo = (value: string | null | undefined): string => {

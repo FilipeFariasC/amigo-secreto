@@ -1,5 +1,5 @@
 /** Post-login default for authenticated pages; `/` is the public home. */
-export const DEFAULT_RETURN_TO = '/painel'
+export const DEFAULT_RETURN_TO = '/dashboard'
 
 /** Only same-site absolute paths are accepted for post-login navigation. */
 export const localReturnTo = (value: unknown): string => {

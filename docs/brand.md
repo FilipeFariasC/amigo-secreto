@@ -123,8 +123,8 @@ name and contain no control characters.
 ## Public and private surfaces
 
 - Public SPA routes: `/` (landing, HTTP-cached for 5 minutes with
-  `must-revalidate`), `/privacidade`, `/termos`, `/login`.
-- Private routes: `/painel`, `/events/new`, `/events/:eventId`, `/invite/:token`
+  `must-revalidate`), `/privacy`, `/terms`, `/login`.
+- Private routes: `/dashboard`, `/events/new`, `/events/:eventId`, `/invite/:token`
   (authentication required; invitation links return to confirmation after login).
 - On staging, every route still sits behind Cloudflare Access; "public" means
   public to authenticated Access reviewers. Production has no Access layer.
@@ -135,7 +135,7 @@ name and contain no control characters.
 - WCAG 2.2 AA baseline: semantic landmarks, visible focus, 44px touch targets,
   320px reflow, 200% zoom, keyboard operation, accessible name for meaningful
   icons (decorative art is `aria-hidden`).
-- Pre-delivery checks: `npm run check`, local `/`, `/privacidade`, `/termos`,
-  `/painel`, private redirect, and `tests/unit/brand.test.ts`.
+- Pre-delivery checks: `npm run check`, local `/`, `/privacy`, `/terms`,
+  `/dashboard`, private redirect, and `tests/unit/brand.test.ts`.
 - Rollback: revert the brand CSS/assets/components; no schema or data changes
   are involved in the visual layer.

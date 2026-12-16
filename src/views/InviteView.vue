@@ -65,7 +65,7 @@ const canAccept = computed(
       <BrandArt variant="envelope" size="medium" />
       <h1>Convite indisponível</h1>
       <p class="muted">{{ error }}</p>
-      <RouterLink to="/painel" class="btn btn-primary">Ir para seus eventos</RouterLink>
+      <RouterLink to="/dashboard" class="btn btn-primary">Ir para seus eventos</RouterLink>
     </div>
 
     <template v-else-if="preview">

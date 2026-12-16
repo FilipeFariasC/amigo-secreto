@@ -25,16 +25,16 @@ describe('safeReturnTo', () => {
   })
 
   it('defaults to the private dashboard when no destination is provided', () => {
-    expect(safeReturnTo(null)).toBe('/painel')
-    expect(safeReturnTo(undefined)).toBe('/painel')
+    expect(safeReturnTo(null)).toBe('/dashboard')
+    expect(safeReturnTo(undefined)).toBe('/dashboard')
   })
 
   it('rejects open redirects', () => {
-    expect(safeReturnTo('https://evil.example')).toBe('/painel')
-    expect(safeReturnTo('//evil.example')).toBe('/painel')
-    expect(safeReturnTo('/\\evil.example')).toBe('/painel')
-    expect(safeReturnTo('javascript:alert(1)')).toBe('/painel')
-    expect(safeReturnTo('x'.repeat(1000))).toBe('/painel')
+    expect(safeReturnTo('https://evil.example')).toBe('/dashboard')
+    expect(safeReturnTo('//evil.example')).toBe('/dashboard')
+    expect(safeReturnTo('/\\evil.example')).toBe('/dashboard')
+    expect(safeReturnTo('javascript:alert(1)')).toBe('/dashboard')
+    expect(safeReturnTo('x'.repeat(1000))).toBe('/dashboard')
   })
 })
 

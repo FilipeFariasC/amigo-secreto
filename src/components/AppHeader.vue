@@ -23,7 +23,7 @@ const handleLogout = async (): Promise<void> => {
       </RouterLink>
 
       <nav v-if="currentUser" class="header-nav" aria-label="Conta">
-        <RouterLink to="/painel" class="btn btn-ghost btn-small">Painel</RouterLink>
+        <RouterLink to="/dashboard" class="btn btn-ghost btn-small">Painel</RouterLink>
         <RouterLink to="/events/new" class="btn btn-ghost btn-small">Novo evento</RouterLink>
         <span class="header-user">
           <UserAvatar :name="currentUser.name" :picture-url="currentUser.pictureUrl" size="small" />

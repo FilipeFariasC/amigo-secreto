@@ -26,10 +26,10 @@ import { bootstrapError, currentUser } from './lib/session'
     </div>
     <p class="footer-links">
       <RouterLink to="/">Início</RouterLink> ·
-      <RouterLink v-if="currentUser" to="/painel">Painel</RouterLink>
+      <RouterLink v-if="currentUser" to="/dashboard">Painel</RouterLink>
       <template v-if="currentUser"> · </template>
-      <RouterLink to="/privacidade">Política de Privacidade</RouterLink> ·
-      <RouterLink to="/termos">Termos de Serviço</RouterLink>
+      <RouterLink to="/privacy">Política de Privacidade</RouterLink> ·
+      <RouterLink to="/terms">Termos de Serviço</RouterLink>
     </p>
   </footer>
 </template>
