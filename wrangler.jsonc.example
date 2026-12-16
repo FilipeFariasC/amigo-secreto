@@ -1,3 +1,5 @@
+// Copy to wrangler.jsonc for local work and deployments. Real D1 IDs,
+// FMail worker names, and Access AUD stay in the ignored local file.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "amigo-secreto",
@@ -32,6 +34,40 @@
     "APP_ENV": "development",
   },
   "env": {
+    // Local development only: `npm run dev:worker` starts dev/fmail-stub
+    // alongside this Worker and previews captured mail at /api/dev/email-previews.
+    "development": {
+      "name": "amigo-secreto",
+      "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"],
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "amigo-secreto",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "ARCHIVE",
+          "bucket_name": "amigo-secreto-archive-dev",
+        },
+      ],
+      "services": [
+        {
+          "binding": "EMAIL",
+          "service": "fmail-dev-stub",
+        },
+      ],
+      "vars": {
+        "APP_ENV": "development",
+      },
+    },
     "staging": {
       "name": "amigo-secreto-staging",
       "workers_dev": false,
@@ -65,7 +101,6 @@
       ],
       "services": [
         {
-          // Replace with the staging email Worker's script name (resolved from its Worker ID).
           "binding": "EMAIL",
           "service": "fmail-staging",
         },
