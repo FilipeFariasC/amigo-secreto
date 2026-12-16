@@ -11,6 +11,7 @@ import { formatDateTimeWithZone, viewerTimeZone } from '../lib/format'
 const events = ref<EventSummary[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
+const viewerZone = viewerTimeZone()
 
 const statusLabels: Record<EventSummary['status'], string> = {
   collecting: 'Recebendo participantes',
@@ -74,9 +75,9 @@ onMounted(async () => {
           <p class="event-card-time">
             {{ formatDateTimeWithZone(event.startsAt, event.timezone) }}
           </p>
-          <p class="muted small">
+          <p v-if="event.timezone !== viewerZone" class="muted small">
             No fuso do evento · seu horário:
-            {{ formatDateTimeWithZone(event.startsAt, viewerTimeZone()) }}
+            {{ formatDateTimeWithZone(event.startsAt, viewerZone) }}
           </p>
         </RouterLink>
       </li>

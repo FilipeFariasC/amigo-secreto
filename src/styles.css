@@ -876,6 +876,11 @@ a:hover {
   font-weight: 500;
 }
 
+.field-inline .reveal-toggle-label {
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
 .field-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -1245,6 +1250,10 @@ textarea::placeholder {
 .invite-form .field {
   flex: 1;
   min-width: 220px;
+}
+
+.invite-form .btn {
+  min-height: 48px;
 }
 
 .invite-link {

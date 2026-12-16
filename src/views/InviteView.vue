@@ -15,6 +15,7 @@ const route = useRoute()
 const router = useRouter()
 const token = computed(() => String(route.params.token ?? ''))
 const viewerZone = viewerTimeZone()
+const sameTimezone = computed(() => preview.value?.timezone === viewerZone)
 
 const preview = ref<InvitationPreview | null>(null)
 const loading = ref(true)
@@ -73,8 +74,9 @@ const canAccept = computed(
         <p class="eyebrow">Você foi convidado</p>
         <h1>{{ preview.eventTitle }}</h1>
         <p class="muted">
-          Organizado por {{ preview.organizerName }}. Os horários aparecem no fuso do evento e no
-          seu fuso.
+          Organizado por {{ preview.organizerName }}.
+          <template v-if="sameTimezone">Os horários aparecem no fuso do evento.</template>
+          <template v-else>Os horários aparecem no fuso do evento e no seu fuso.</template>
         </p>
 
         <dl class="detail-list compact">
@@ -82,7 +84,7 @@ const canAccept = computed(
             <dt>Quando</dt>
             <dd>
               {{ formatDateTimeWithZone(preview.startsAt, preview.timezone) }}
-              <span class="muted block small">
+              <span v-if="!sameTimezone" class="muted block small">
                 Seu horário: {{ formatDateTimeWithZone(preview.startsAt, viewerZone) }}
               </span>
             </dd>
@@ -91,7 +93,7 @@ const canAccept = computed(
             <dt>Confirmar até</dt>
             <dd>
               {{ formatDateTimeWithZone(preview.deadline, preview.timezone) }}
-              <span class="muted block small">
+              <span v-if="!sameTimezone" class="muted block small">
                 Seu horário: {{ formatDateTimeWithZone(preview.deadline, viewerZone) }}
               </span>
             </dd>
