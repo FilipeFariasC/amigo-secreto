@@ -22,7 +22,7 @@ const primaryLabel = computed(() =>
         sizes="100vw"
         width="1152"
         height="864"
-        alt="Ilustração de cinco amigos trocando presentes embrulhados e etiquetas de papel"
+        alt="Ilustração de amigos trocando presentes embrulhados: dois chegam com caixas, um entrega ajoelhado e uma pessoa sentada aplaude"
         fetchpriority="high"
       />
     </figure>

@@ -73,16 +73,10 @@ text and an icon or label.
   recolored to ink, canvas, and vermilion. All SVGs have a `viewBox`, no
   scripts, no external references, and decorative `alt=""` usage.
 - Home hero banner: `public/brand/hero-banner-full.webp` (1152px) and
-  `hero-banner-960.webp`, exported from owner-generated art and shown
-  full-bleed above the hero copy with a capped height. Provenance and the
-  owner's approval are recorded in `brand/assets/manifest.json` and
-  `brand/inspiration/index.json`.
-- Hero banner candidates: `brand/assets/hero/banner-candidate-{1..5}.webp`
-  are owner-supplied illustrations kept tracked but unapproved (no
-  `public/` delivery copy, no manifest entry) until the owner picks one;
-  the pick then becomes the home hero with full provenance, and the
-  others are deleted. Their origin is recorded in
-  `brand/inspiration/index.json`.
+  `hero-banner-960.webp`, exported from the owner-picked AI-generated
+  illustration and shown full-bleed above the hero copy with a capped
+  height. Provenance and the owner's pick are recorded in
+  `brand/assets/manifest.json` and `brand/inspiration/index.json`.
 
 ## Motion
 

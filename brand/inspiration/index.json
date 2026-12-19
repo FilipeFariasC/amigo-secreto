@@ -269,52 +269,12 @@
       "inspires": ["style-tiles: layout and typography", "brand: editorial composition"]
     },
     {
-      "file": "amigo-secreto-banner-1.jpeg",
-      "title": "Hero banner candidate 1: celebration with opened gifts",
-      "source": "Owner-supplied file; AI image generation",
-      "author": "Filipe Farias Chagas (owner-supplied)",
-      "license": "Owner-generated artwork",
-      "permission": "Owner-generated; picked as a hero candidate, approval pending owner pick",
-      "addedAt": "2026-12-19",
-      "inspires": ["home hero banner"]
-    },
-    {
-      "file": "amigo-secreto-banner-2.jpeg",
-      "title": "Hero banner candidate 2: drawing names from a bowl",
-      "source": "Owner-supplied file; AI image generation",
-      "author": "Filipe Farias Chagas (owner-supplied)",
-      "license": "Owner-generated artwork",
-      "permission": "Owner-generated; picked as a hero candidate, approval pending owner pick",
-      "addedAt": "2026-12-19",
-      "inspires": ["home hero banner"]
-    },
-    {
-      "file": "amigo-secreto-banner-3.jpeg",
-      "title": "Hero banner candidate 3: gift on a sofa",
-      "source": "Owner-supplied file; AI image generation",
-      "author": "Filipe Farias Chagas (owner-supplied)",
-      "license": "Owner-generated artwork",
-      "permission": "Owner-generated; picked as a hero candidate, approval pending owner pick",
-      "addedAt": "2026-12-19",
-      "inspires": ["home hero banner"]
-    },
-    {
       "file": "amigo-secreto-banner-4.jpeg",
       "title": "Hero banner candidate 4: gifts arriving for the recipient",
       "source": "Owner-supplied file; AI image generation",
       "author": "Filipe Farias Chagas (owner-supplied)",
       "license": "Owner-generated artwork",
-      "permission": "Owner-generated; picked as a hero candidate, approval pending owner pick",
-      "addedAt": "2026-12-19",
-      "inspires": ["home hero banner"]
-    },
-    {
-      "file": "amigo-secreto-banner-5.jpeg",
-      "title": "Hero banner candidate 5: wrapping a gift and holding a name slip",
-      "source": "Owner-supplied file; AI image generation",
-      "author": "Filipe Farias Chagas (owner-supplied)",
-      "license": "Owner-generated artwork",
-      "permission": "Owner-generated; picked as a hero candidate, approval pending owner pick",
+      "permission": "Owner-generated; picked as the home hero (tracked as assets/hero/hero-banner-full.webp)",
       "addedAt": "2026-12-19",
       "inspires": ["home hero banner"]
     }
