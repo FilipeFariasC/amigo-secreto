@@ -536,7 +536,7 @@ const retryAssignmentEmails = async (): Promise<void> => {
               participantes.
             </p>
 
-            <div v-if="lastInvite" class="invite-link" role="status">
+            <div v-if="lastInvite" id="invite-link-result" class="invite-link" role="status">
               <p v-if="lastInvite.invitation.kind === 'open'">
                 Link aberto · expira em
                 {{ formatDateTimeWithZone(lastInvite.invitation.expiresAt, viewerZone) }}
@@ -699,7 +699,7 @@ const retryAssignmentEmails = async (): Promise<void> => {
         <aside class="event-side">
           <FirstGifterPicker v-if="event.status === 'drawn'" :participants="event.participants" />
 
-          <section v-if="isOrganizer && event.status === 'collecting'" class="card">
+          <section v-if="isOrganizer && event.status === 'collecting'" class="card draw-card">
             <h2>Sortear nomes</h2>
             <ul class="readiness-list">
               <li

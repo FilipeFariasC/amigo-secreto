@@ -64,6 +64,10 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
+@view-transition {
+  navigation: auto;
+}
+
 *,
 *::before,
 *::after {
@@ -156,12 +160,12 @@ a:hover {
 }
 
 .container {
-  width: min(1120px, 100% - 2.5rem);
+  width: min(85rem, 100% - 2 * clamp(1rem, 4vw, 3rem));
   margin-inline: auto;
 }
 
 .container.narrow {
-  width: min(720px, 100% - 2.5rem);
+  width: min(45rem, 100% - 2 * clamp(1rem, 4vw, 3rem));
 }
 
 .app-main {
@@ -211,6 +215,7 @@ a:hover {
 .brand-mark {
   display: block;
   flex: none;
+  aspect-ratio: 1 / 1;
 }
 
 .brand-mark img {
@@ -283,10 +288,12 @@ a:hover {
 
 .app-footer {
   display: flex;
+  flex-direction: column;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  justify-content: center;
+  text-align: center;
+  gap: 0.75rem;
   padding-block: 1.5rem 2.5rem;
   color: var(--muted);
   font-size: 0.88rem;
@@ -296,6 +303,8 @@ a:hover {
 .footer-brand {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 0.45rem;
   margin: 0;
 }
@@ -875,7 +884,7 @@ a:hover {
 
 .field-inline {
   grid-template-columns: auto 1fr;
-  align-items: start;
+  align-items: center;
   gap: 0.7rem;
 }
 
@@ -884,8 +893,8 @@ a:hover {
 }
 
 .field-inline .reveal-toggle-label {
-  font-size: 0.82rem;
-  line-height: 1.35;
+  font-size: 0.9rem;
+  line-height: 1.4;
 }
 
 .field-grid {
@@ -938,7 +947,7 @@ textarea::placeholder {
 .checkbox {
   width: 1.15rem;
   height: 1.15rem;
-  margin-top: 0.2rem;
+  margin-top: 0;
   accent-color: var(--action);
   flex: none;
 }
@@ -1669,6 +1678,15 @@ fieldset.invite-kind {
 
 /* Draw readiness */
 
+.draw-card {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.draw-card > * {
+  margin-block: 0;
+}
+
 .readiness-list {
   list-style: none;
   margin: 0 0 0.9rem;
@@ -1830,7 +1848,7 @@ fieldset.invite-kind {
 @media (max-width: 640px) {
   .container,
   .container.narrow {
-    width: min(100% - 1.5rem, 1120px);
+    width: calc(100% - 1.5rem);
   }
 
   .app-header-inner {
@@ -1869,6 +1887,12 @@ fieldset.invite-kind {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {
