@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
-  <g fill="#1B3B2B" opacity="0.06">
+  <g fill="#242429" opacity="0.06">
     <circle cx="12" cy="18" r="1"/>
     <circle cx="38" cy="9" r="0.7"/>
     <circle cx="72" cy="22" r="1.2"/>
@@ -22,7 +22,7 @@
     <circle cx="19" cy="150" r="0.7"/>
     <circle cx="74" cy="154" r="0.9"/>
   </g>
-  <g stroke="#1B3B2B" stroke-width="0.6" opacity="0.045" stroke-linecap="round">
+  <g stroke="#242429" stroke-width="0.6" opacity="0.045" stroke-linecap="round">
     <path d="M30 36l9-3"/>
     <path d="M122 38l8 2"/>
     <path d="M66 76l7-4"/>

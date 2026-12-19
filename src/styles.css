@@ -1,55 +1,66 @@
-/* Amigo Secreto — Papel & Surpresa brand system, hand-written, no UI framework. */
+/* Amigo Secreto - editorial calm R4 brand system, hand-written, no UI framework. */
 
 @font-face {
-  font-family: 'Fraunces';
-  src: url('/fonts/fraunces-latin.woff2') format('woff2');
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/atkinson-hyperlegible-next-latin-400.woff2') format('woff2');
   font-style: normal;
-  font-weight: 600 700;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/atkinson-hyperlegible-next-latin-700.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
   font-display: swap;
 }
 
 :root {
   color-scheme: light;
 
-  /* Brand primitives (60% paper / 30% forest / 10% wax) */
-  --paper-50: #faf6f0;
-  --paper-100: #f3ece1;
-  --paper-200: #e7dac7;
-  --forest-900: #1b3b2b;
-  --forest-700: #2a5742;
-  --forest-100: #e4ede7;
-  --wax-600: #c83e37;
-  --wax-700: #a62f2a;
-  --wax-100: #f8e5e2;
-  --kraft-200: #d9c3a5;
-  --gold-600: #8a5a12;
-  --gold-100: #fbf0d9;
+  /* Brand primitives (editorial calm R4: paper canvas, ink, one vermilion action) */
+  --canvas: #f7f5f0;
+  --canvas-soft: #f1eee6;
+  --canvas-deep: #e9e5db;
+  --ink: #242429;
+  --ink-soft: #45454c;
+  --highlight: #f3eda0;
+  --success-tint: #e8efe9;
+  --action: #b5361f;
+  --action-strong: #962b17;
+  --danger-tint: #f6e3de;
+  --warning: #7a4b0e;
+  --warning-tint: #f7efd8;
 
   /* Semantic tokens */
-  --bg: var(--paper-50);
-  --surface: var(--paper-50);
-  --surface-soft: var(--paper-100);
-  --surface-strong: var(--forest-900);
-  --text: var(--forest-900);
-  --muted: #4e6457;
-  --muted-on-forest: #d7e1da;
-  --border: rgba(27, 59, 43, 0.14);
-  --border-strong: rgba(27, 59, 43, 0.28);
-  --border-tag: rgba(27, 59, 43, 0.4);
-  --border-on-forest: rgba(250, 246, 240, 0.38);
-  --accent: var(--wax-600);
-  --accent-strong: var(--wax-700);
+  --bg: var(--canvas);
+  --surface: var(--canvas);
+  --surface-soft: var(--canvas-soft);
+  --surface-strong: var(--ink);
+  --text: var(--ink);
+  --muted: #66666b;
+  --muted-on-ink: #d9d6cd;
+  --border: rgba(36, 36, 41, 0.16);
+  --border-strong: rgba(36, 36, 41, 0.32);
+  --border-tag: rgba(36, 36, 41, 0.4);
+  --border-on-ink: rgba(247, 245, 240, 0.32);
+  --accent: var(--action);
+  --accent-strong: var(--action-strong);
   --accent-ink: #ffffff;
-  --success-text: #1f523c;
-  --focus-ring: var(--forest-900);
-  --radius-card: 12px;
-  --radius-control: 10px;
+  --success-text: #24614a;
+  --warning-text: var(--warning);
+  --danger-text: #9b2a1c;
+  --focus-ring: var(--ink);
+  --radius-card: 4px;
+  --radius-control: 4px;
   --radius-pill: 999px;
-  --shadow: 0 14px 40px rgba(27, 59, 43, 0.08);
-  --shadow-hover: 0 20px 48px rgba(27, 59, 43, 0.14);
-  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --shadow: 0 1px 0 rgba(36, 36, 41, 0.05);
+  --shadow-hover: 0 2px 0 rgba(36, 36, 41, 0.08);
+  --font-display:
+    'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', ui-sans-serif, system-ui, sans-serif;
   --font-body:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -57,6 +68,11 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+::selection {
+  background: var(--highlight);
+  color: var(--ink);
 }
 
 html {
@@ -71,15 +87,6 @@ body {
   line-height: 1.55;
   color: var(--text);
   background-color: var(--bg);
-  background-image:
-    radial-gradient(900px 520px at 88% -8%, rgba(200, 62, 55, 0.06), transparent 60%),
-    radial-gradient(820px 520px at -8% 108%, rgba(27, 59, 43, 0.08), transparent 55%),
-    url('/brand/paper-grain.svg');
-  background-repeat: no-repeat, no-repeat, repeat;
-  background-size:
-    auto,
-    auto,
-    180px 180px;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -87,7 +94,7 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.12;
   margin: 0 0 0.5rem;
@@ -111,24 +118,24 @@ p {
 }
 
 a {
-  color: var(--forest-900);
-  text-decoration-color: var(--wax-600);
+  color: var(--ink);
+  text-decoration-color: var(--action);
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
 
 a:hover {
-  color: var(--wax-700);
+  color: var(--action-strong);
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 3px;
-  border-radius: 6px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
 }
 
 .gift-card :focus-visible {
-  outline-color: var(--paper-50);
+  outline-color: var(--canvas);
 }
 
 .skip-link {
@@ -137,8 +144,8 @@ a:hover {
   left: 1rem;
   z-index: 100;
   padding: 0.7rem 1rem;
-  background: var(--forest-900);
-  color: var(--paper-50);
+  background: var(--ink);
+  color: var(--canvas);
   border-radius: var(--radius-control);
   font-weight: 700;
   text-decoration: none;
@@ -168,7 +175,7 @@ a:hover {
   top: 0;
   z-index: 20;
   border-bottom: 1px solid var(--border);
-  background: rgba(250, 246, 240, 0.92);
+  background: rgba(247, 245, 240, 0.92);
   backdrop-filter: blur(10px);
 }
 
@@ -309,12 +316,12 @@ a:hover {
   letter-spacing: 0.14em;
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--wax-700);
+  color: var(--action-strong);
   margin: 0 0 0.4rem;
 }
 
 .gift-card .eyebrow {
-  color: var(--paper-200);
+  color: var(--canvas-deep);
 }
 
 .muted {
@@ -322,7 +329,7 @@ a:hover {
 }
 
 .gift-card .muted {
-  color: var(--muted-on-forest);
+  color: var(--muted-on-ink);
 }
 
 .small {
@@ -345,7 +352,7 @@ a:hover {
 }
 
 .gift-card .hint {
-  color: var(--muted-on-forest);
+  color: var(--muted-on-ink);
 }
 
 .preserve-lines,
@@ -434,8 +441,8 @@ a:hover {
   align-items: center;
   gap: 0.75rem;
   padding: 1.6rem;
-  background: var(--paper-50);
-  border: 1.5px dashed var(--border-tag);
+  background: var(--canvas);
+  border: 1px solid var(--border-tag);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow);
   transition:
@@ -444,7 +451,7 @@ a:hover {
 }
 
 .hero-envelope:hover {
-  transform: translateY(-4px) rotate(-0.4deg);
+  transform: translateY(-2px);
   box-shadow: var(--shadow-hover);
 }
 
@@ -455,7 +462,7 @@ a:hover {
 .hero-envelope-note {
   font-family: var(--font-display);
   font-size: 1.05rem;
-  color: var(--forest-900);
+  color: var(--ink);
   text-align: center;
   margin: 0;
 }
@@ -488,7 +495,7 @@ a:hover {
 .step-number {
   font-family: var(--font-display);
   font-size: 1.6rem;
-  color: var(--wax-600);
+  color: var(--action);
   font-weight: 700;
   line-height: 1;
 }
@@ -518,16 +525,16 @@ a:hover {
 }
 
 .feature-list li::marker {
-  color: var(--wax-600);
+  color: var(--action);
 }
 
 .gift-card .feature-list li::marker {
-  color: var(--paper-200);
+  color: var(--canvas-deep);
 }
 
 .feature-link {
   margin: 0.4rem 0 0;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .home-cta {
@@ -545,7 +552,7 @@ a:hover {
 
 .home-cta p {
   margin: 0 0 0.4rem;
-  color: var(--muted-on-forest);
+  color: var(--muted-on-ink);
 }
 
 .home-cta .btn {
@@ -555,7 +562,7 @@ a:hover {
 /* Cards and tags */
 
 .card {
-  background: var(--paper-50);
+  background: var(--canvas);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   padding: 1.4rem;
@@ -563,36 +570,36 @@ a:hover {
 }
 
 .gift-card {
-  background: var(--forest-900);
-  color: var(--paper-50);
-  border: 1.5px dashed var(--border-on-forest);
+  background: var(--ink);
+  color: var(--canvas);
+  border: 1px solid var(--border-on-ink);
   border-radius: var(--radius-card);
   padding: 1.4rem;
-  box-shadow: 0 18px 44px rgba(27, 59, 43, 0.18);
+  box-shadow: none;
 }
 
 .gift-card h2,
 .gift-card h3 {
-  color: var(--paper-50);
+  color: var(--canvas);
 }
 
 .gift-card a {
-  color: var(--paper-50);
-  text-decoration-color: var(--paper-200);
+  color: var(--canvas);
+  text-decoration-color: var(--canvas-deep);
 }
 
 .gift-card a:hover {
-  color: var(--paper-200);
+  color: var(--canvas-deep);
 }
 
 .gift-tag {
-  border-style: dashed;
+  border-style: solid;
   border-color: var(--border-tag);
   border-radius: var(--radius-card);
 }
 
 .gift-card.gift-tag {
-  border-color: var(--border-on-forest);
+  border-color: var(--border-on-ink);
 }
 
 .card > h2:first-child {
@@ -636,7 +643,7 @@ a:hover {
   border-radius: var(--radius-control);
   padding: 0.68rem 1.15rem;
   font: inherit;
-  font-weight: 650;
+  font-weight: 700;
   font-size: 0.95rem;
   line-height: 1.2;
   text-decoration: none;
@@ -682,7 +689,7 @@ a:hover {
 .btn-primary {
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: 0 10px 24px rgba(200, 62, 55, 0.22);
+  box-shadow: none;
 }
 
 .btn-primary:hover {
@@ -691,14 +698,14 @@ a:hover {
 }
 
 .btn-secondary {
-  background: var(--forest-900);
-  color: var(--paper-50);
-  border-color: var(--forest-900);
+  background: var(--ink);
+  color: var(--canvas);
+  border-color: var(--ink);
 }
 
 .btn-secondary:hover {
-  background: var(--forest-700);
-  color: var(--paper-50);
+  background: var(--ink-soft);
+  color: var(--canvas);
 }
 
 .btn-ghost {
@@ -709,42 +716,42 @@ a:hover {
 
 .btn-ghost:hover {
   background: var(--surface-soft);
-  border-color: var(--forest-900);
+  border-color: var(--ink);
   color: var(--text);
 }
 
 .gift-card .btn-primary {
-  background: var(--paper-50);
-  color: var(--forest-900);
+  background: var(--canvas);
+  color: var(--ink);
   box-shadow: none;
 }
 
 .gift-card .btn-primary:hover {
-  background: var(--paper-100);
-  color: var(--forest-900);
+  background: var(--canvas-soft);
+  color: var(--ink);
 }
 
 .gift-card .btn-secondary {
-  background: var(--paper-50);
-  border-color: var(--paper-50);
-  color: var(--forest-900);
+  background: var(--canvas);
+  border-color: var(--canvas);
+  color: var(--ink);
 }
 
 .gift-card .btn-secondary:hover {
-  background: var(--paper-100);
-  color: var(--forest-900);
+  background: var(--canvas-soft);
+  color: var(--ink);
 }
 
 .gift-card .btn-ghost {
   background: transparent;
-  border-color: var(--border-on-forest);
-  color: var(--paper-50);
+  border-color: var(--border-on-ink);
+  color: var(--canvas);
 }
 
 .gift-card .btn-ghost:hover {
-  background: rgba(250, 246, 240, 0.12);
-  border-color: var(--paper-50);
-  color: var(--paper-50);
+  background: rgba(247, 245, 240, 0.12);
+  border-color: var(--canvas);
+  color: var(--canvas);
 }
 
 /* Badges */
@@ -769,36 +776,36 @@ a:hover {
 }
 
 .badge-collecting {
-  background: var(--forest-100);
-  border-color: rgba(27, 59, 43, 0.22);
-  color: var(--forest-900);
+  background: var(--success-tint);
+  border-color: rgba(36, 36, 41, 0.22);
+  color: var(--ink);
 }
 
 .badge-drawing,
 .badge-drawn {
-  background: var(--wax-100);
-  border-color: rgba(200, 62, 55, 0.32);
-  color: #8f2a25;
+  background: var(--danger-tint);
+  border-color: rgba(181, 54, 31, 0.32);
+  color: var(--danger-text);
 }
 
 .badge-archived {
-  background: var(--paper-100);
+  background: var(--canvas-soft);
   color: var(--muted);
 }
 
 .badge-invite-pending {
-  background: var(--gold-100);
-  color: var(--gold-600);
+  background: var(--warning-tint);
+  color: var(--warning);
 }
 
 .badge-invite-accepted {
-  background: var(--forest-100);
-  color: var(--forest-900);
+  background: var(--success-tint);
+  color: var(--ink);
 }
 
 .badge-invite-revoked,
 .badge-invite-expired {
-  background: var(--paper-100);
+  background: var(--canvas-soft);
   color: var(--muted);
 }
 
@@ -823,20 +830,20 @@ a:hover {
 }
 
 .alert-danger {
-  background: var(--wax-100);
-  border-color: rgba(200, 62, 55, 0.32);
-  color: #8f2a25;
+  background: var(--danger-tint);
+  border-color: rgba(181, 54, 31, 0.32);
+  color: var(--danger-text);
 }
 
 .alert-warning {
-  background: var(--gold-100);
-  border-color: rgba(138, 90, 18, 0.28);
-  color: var(--gold-600);
+  background: var(--warning-tint);
+  border-color: rgba(122, 75, 14, 0.28);
+  color: var(--warning);
 }
 
 .alert-success {
-  background: var(--forest-100);
-  border-color: rgba(27, 59, 43, 0.22);
+  background: var(--success-tint);
+  border-color: rgba(36, 36, 41, 0.22);
   color: var(--success-text);
 }
 
@@ -862,7 +869,7 @@ a:hover {
 }
 
 .field label {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.92rem;
 }
 
@@ -873,7 +880,7 @@ a:hover {
 }
 
 .field-inline label {
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .field-inline .reveal-toggle-label {
@@ -894,7 +901,7 @@ textarea {
   width: 100%;
   font: inherit;
   color: var(--text);
-  background: #fffdf9;
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   padding: 0.65rem 0.8rem;
@@ -908,8 +915,8 @@ textarea {
 
 input:focus,
 textarea:focus {
-  border-color: var(--forest-900);
-  box-shadow: 0 0 0 3px rgba(27, 59, 43, 0.12);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(36, 36, 41, 0.12);
 }
 
 input:focus-visible,
@@ -920,47 +927,47 @@ textarea:focus-visible {
 
 .gift-card input:focus-visible,
 .gift-card textarea:focus-visible {
-  outline-color: var(--paper-50);
+  outline-color: var(--canvas);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: rgba(78, 100, 87, 0.72);
+  color: rgba(102, 102, 107, 0.72);
 }
 
 .checkbox {
   width: 1.15rem;
   height: 1.15rem;
   margin-top: 0.2rem;
-  accent-color: var(--wax-600);
+  accent-color: var(--action);
   flex: none;
 }
 
 .gift-card .checkbox {
-  accent-color: var(--paper-50);
+  accent-color: var(--canvas);
 }
 
 .field-error {
-  color: #8f2a25;
+  color: var(--danger-text);
   font-size: 0.85rem;
   margin: 0;
 }
 
 .gift-card .field-error {
-  color: #ffd7d2;
+  color: #f6d3cc;
 }
 
 .gift-notice {
-  color: #bee8d7;
+  color: #d8e8dd;
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
   margin: 0;
 }
 
 .char-count {
   text-align: right;
   font-size: 0.78rem;
-  color: var(--muted-on-forest);
+  color: var(--muted-on-ink);
   margin: 0.15rem 0 0;
 }
 
@@ -1090,8 +1097,8 @@ textarea::placeholder {
 
 .event-card-time {
   margin: 0;
-  color: var(--wax-700);
-  font-weight: 650;
+  color: var(--action-strong);
+  font-weight: 700;
 }
 
 .event-header {
@@ -1161,7 +1168,7 @@ textarea::placeholder {
 
 .detail-list dd {
   margin: 0;
-  font-weight: 550;
+  font-weight: 700;
 }
 
 /* Participants */
@@ -1190,7 +1197,7 @@ textarea::placeholder {
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
-  font-weight: 550;
+  font-weight: 700;
 }
 
 /* Avatars */
@@ -1200,12 +1207,12 @@ textarea::placeholder {
   place-items: center;
   border-radius: 50%;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--forest-700), var(--forest-900));
-  color: var(--paper-50);
+  background: linear-gradient(135deg, var(--ink-soft), var(--ink));
+  color: var(--canvas);
   font-weight: 700;
   flex: none;
-  border: 2px solid var(--paper-50);
-  box-shadow: 0 2px 8px rgba(27, 59, 43, 0.15);
+  border: 2px solid var(--canvas);
+  box-shadow: none;
 }
 
 .avatar img {
@@ -1257,8 +1264,8 @@ textarea::placeholder {
 }
 
 .invite-link {
-  border: 1.5px dashed var(--border-tag);
-  background: var(--paper-100);
+  border: 1px solid var(--border-tag);
+  background: var(--canvas-soft);
   border-radius: var(--radius-control);
   padding: 0.9rem;
   margin-block: 1rem;
@@ -1284,7 +1291,7 @@ textarea::placeholder {
   margin: 0;
   color: var(--success-text);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .invite-sent-check {
@@ -1314,7 +1321,7 @@ fieldset.invite-kind {
   width: 100%;
   margin-bottom: 0.3rem;
   padding: 0;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.92rem;
 }
 
@@ -1322,7 +1329,7 @@ fieldset.invite-kind {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-weight: 500;
+  font-weight: 400;
   font-size: 0.9rem;
 }
 
@@ -1333,7 +1340,7 @@ fieldset.invite-kind {
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgba(27, 59, 43, 0.45);
+  background: rgba(36, 36, 41, 0.45);
 }
 
 .confirm-dialog {
@@ -1384,7 +1391,7 @@ fieldset.invite-kind {
 
 .invitation-email {
   margin: 0;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.92rem;
 }
 
@@ -1394,7 +1401,7 @@ fieldset.invite-kind {
 
 .invite-hero {
   padding: 2rem;
-  border-style: dashed;
+  border-style: solid;
   border-color: var(--border-tag);
 }
 
@@ -1446,10 +1453,10 @@ fieldset.invite-kind {
   font-size: 1.55rem;
   font-weight: 700;
   line-height: 1.15;
-  color: var(--forest-900);
+  color: var(--ink);
   padding: 0.45rem 0.75rem;
-  background: var(--paper-100);
-  border: 1.5px dashed var(--border-tag);
+  background: var(--canvas-soft);
+  border: 1px solid var(--border-tag);
   border-radius: var(--radius-control);
   overflow-wrap: anywhere;
 }
@@ -1485,8 +1492,8 @@ fieldset.invite-kind {
 .budget-range {
   font-family: var(--font-display);
   font-size: 1.55rem;
-  font-weight: 650;
-  color: var(--paper-50);
+  font-weight: 700;
+  color: var(--canvas);
   margin: 0.3rem 0 0.2rem;
 }
 
@@ -1500,7 +1507,7 @@ fieldset.invite-kind {
 }
 
 .wishlist-card .field label {
-  color: var(--paper-50);
+  color: var(--canvas);
 }
 
 .wishlist-card textarea {
@@ -1510,7 +1517,7 @@ fieldset.invite-kind {
 .wishlist-list-wrap {
   margin-top: 0.75rem;
   padding-top: 1rem;
-  border-top: 1px solid rgba(250, 246, 240, 0.2);
+  border-top: 1px solid rgba(247, 245, 240, 0.2);
 }
 
 .wishlist-list-wrap h3 {
@@ -1528,29 +1535,27 @@ fieldset.invite-kind {
 
 .wishlist-list li {
   padding: 0.7rem 0.8rem;
-  border: 1px solid rgba(250, 246, 240, 0.2);
+  border: 1px solid rgba(247, 245, 240, 0.2);
   border-radius: var(--radius-control);
-  background: rgba(250, 246, 240, 0.07);
+  background: rgba(247, 245, 240, 0.07);
 }
 
 .wishlist-author {
   margin: 0 0 0.2rem;
   font-weight: 700;
-  color: var(--paper-50);
+  color: var(--canvas);
 }
 
 .wishlist-list .wishlist-text {
   margin: 0;
-  color: var(--paper-50);
+  color: var(--canvas);
 }
 
 /* Assignment reveal */
 
 .assignment-card {
-  border: 1.5px dashed rgba(200, 62, 55, 0.45);
-  background:
-    radial-gradient(600px 240px at 50% 0%, rgba(200, 62, 55, 0.07), transparent 70%),
-    var(--paper-50);
+  border: 1px solid var(--border-strong);
+  background: var(--canvas);
 }
 
 .assignment-card > h2 {
@@ -1605,10 +1610,10 @@ fieldset.invite-kind {
   letter-spacing: 0.02em;
   margin: 0;
   padding: 0.45rem 0.9rem;
-  background: var(--paper-100);
-  border: 1.5px dashed var(--border-tag);
+  background: var(--canvas-soft);
+  border: 1px solid var(--border-tag);
   border-radius: var(--radius-control);
-  color: var(--forest-900);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -1617,8 +1622,8 @@ fieldset.invite-kind {
   margin-top: 0.8rem;
   padding: 0.9rem 1rem;
   text-align: left;
-  background: var(--paper-100);
-  border: 1.5px dashed var(--border-tag);
+  background: var(--canvas-soft);
+  border: 1px solid var(--border-tag);
   border-radius: var(--radius-control);
 }
 
@@ -1658,8 +1663,8 @@ fieldset.invite-kind {
 }
 
 .assignment-arrow {
-  color: var(--wax-600);
-  font-weight: 800;
+  color: var(--action);
+  font-weight: 700;
 }
 
 /* Draw readiness */
@@ -1692,7 +1697,7 @@ fieldset.invite-kind {
 
 .readiness-list li.done::before {
   content: '●';
-  color: var(--forest-700);
+  color: var(--ink-soft);
 }
 
 /* Legal pages */
@@ -1737,12 +1742,12 @@ fieldset.invite-kind {
 }
 
 .legal li::marker {
-  color: var(--wax-600);
+  color: var(--action);
 }
 
 .legal code {
   font-size: 0.9em;
-  background: var(--paper-100);
+  background: var(--canvas-soft);
   border-radius: 5px;
   padding: 0.1rem 0.3rem;
 }

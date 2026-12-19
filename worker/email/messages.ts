@@ -3,13 +3,13 @@ export const EMAIL_FROM_DISPLAY_NAME = 'Amigo Secreto'
 const MAX_SUBJECT_LENGTH = 255
 
 const COLORS = {
-  paper: '#FAF6F0',
-  paperSoft: '#F3ECE1',
-  paperBorder: '#E7DAC7',
-  forest: '#1B3B2B',
-  forestMuted: '#4E6457',
-  textOnForest: '#D7E1DA',
-  wax: '#C83E37',
+  paper: '#F7F5F0',
+  paperSoft: '#F1EEE6',
+  paperBorder: '#E9E5DB',
+  forest: '#242429',
+  forestMuted: '#66666B',
+  textOnForest: '#D9D6CD',
+  wax: '#B5361F',
   waxInk: '#FFFFFF',
 } as const
 
@@ -87,7 +87,7 @@ const renderEmailShell = (input: EmailShellInput): string => {
                 ${input.bodyHtml}
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 14px;">
                   <tr>
-                    <td style="background-color:${COLORS.wax};border-radius:10px;">
+                    <td style="background-color:${COLORS.wax};border-radius:4px;">
                       <a href="${safeUrl}" style="display:inline-block;padding:12px 20px;font-family:${FONT_BODY};font-size:15px;font-weight:700;color:${COLORS.waxInk};text-decoration:none;">${escapeHtml(input.actionLabel)}</a>
                     </td>
                   </tr>
@@ -133,7 +133,7 @@ export const buildInvitationEmailMessage = (input: {
       `<strong>${organizer}</strong> está organizando o Amigo Secreto <strong>&ldquo;${title}&rdquo;</strong> e convidou você.`,
     ),
     paragraph(`Confirme sua participação até <strong>${when}</strong> (${timezone}).`),
-    `<div style="margin:0 0 14px;padding:16px;border:1.5px dashed rgba(27,59,43,0.4);border-radius:10px;background-color:${COLORS.paperSoft};font-size:14px;line-height:1.5;color:${COLORS.forest};">O link é único, pode ser usado uma vez e exige login com o Google para confirmar.</div>`,
+    `<div style="margin:0 0 14px;padding:16px;border:1px solid rgba(36,36,41,0.32);border-radius:4px;background-color:${COLORS.paperSoft};font-size:14px;line-height:1.5;color:${COLORS.forest};">O link é único, pode ser usado uma vez e exige login com o Google para confirmar.</div>`,
   ].join('')
 
   return {
@@ -174,7 +174,7 @@ export const buildAssignmentEmailMessage = (input: {
   const bodyHtml = [
     paragraph(`Olá, <strong>${giver}</strong>!`),
     paragraph(`O sorteio do Amigo Secreto <strong>&ldquo;${title}&rdquo;</strong> foi realizado.`),
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 16px;border:1.5px dashed rgba(27,59,43,0.4);border-radius:10px;background-color:${COLORS.paperSoft};">
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 16px;border:1px solid rgba(36,36,41,0.32);border-radius:4px;background-color:${COLORS.paperSoft};">
       <tr>
         <td align="center" style="padding:18px 16px;">
           <div style="font-family:${FONT_BODY};font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${COLORS.wax};">Você vai presentear</div>

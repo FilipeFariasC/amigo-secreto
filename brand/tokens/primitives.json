@@ -3,96 +3,104 @@
   "schemaVersion": "1.0.0",
   "status": "provisional",
   "color": {
-    "paper": {
-      "50": { "$type": "color", "$value": "#faf6f0", "$description": "Page canvas, cards, tags" },
-      "100": { "$type": "color", "$value": "#f3ece1", "$description": "Soft surfaces" },
-      "200": { "$type": "color", "$value": "#e7dac7", "$description": "Deep paper tint" }
-    },
-    "forest": {
-      "900": {
-        "$type": "color",
-        "$value": "#1b3b2b",
-        "$description": "Primary text and strong surfaces"
-      },
-      "700": { "$type": "color", "$value": "#2a5742", "$description": "Forest hover" },
-      "100": { "$type": "color", "$value": "#e4ede7", "$description": "Success and calm tint" }
-    },
-    "wax": {
-      "600": { "$type": "color", "$value": "#c83e37", "$description": "Primary action and seals" },
-      "700": { "$type": "color", "$value": "#a62f2a", "$description": "Primary action hover" },
-      "100": { "$type": "color", "$value": "#f8e5e2", "$description": "Danger tint" }
-    },
-    "kraft": {
-      "200": { "$type": "color", "$value": "#d9c3a5", "$description": "Kraft paper accents" }
-    },
-    "gold": {
-      "600": { "$type": "color", "$value": "#8a5a12", "$description": "Warning text" },
-      "100": { "$type": "color", "$value": "#fbf0d9", "$description": "Warning tint" }
+    "canvas": {
+      "50": { "$type": "color", "$value": "#f7f5f0", "$description": "Page canvas and cards" },
+      "100": { "$type": "color", "$value": "#f1eee6", "$description": "Soft surfaces" },
+      "200": { "$type": "color", "$value": "#e9e5db", "$description": "Deep canvas tint" }
     },
     "ink": {
-      "0": { "$type": "color", "$value": "#ffffff", "$description": "Text on wax" },
-      "muted": { "$type": "color", "$value": "#4e6457", "$description": "Secondary text" },
-      "mutedOnForest": {
+      "900": {
         "$type": "color",
-        "$value": "#d7e1da",
-        "$description": "Secondary text on forest"
+        "$value": "#242429",
+        "$description": "Primary text, rules, strong surfaces"
       },
-      "success": { "$type": "color", "$value": "#1f523c", "$description": "Success text" },
-      "danger": { "$type": "color", "$value": "#8f2a25", "$description": "Danger text" }
+      "700": { "$type": "color", "$value": "#45454c", "$description": "Secondary strong text" },
+      "0": { "$type": "color", "$value": "#ffffff", "$description": "Text on action fills" },
+      "muted": { "$type": "color", "$value": "#66666b", "$description": "Secondary text" },
+      "mutedOnInk": {
+        "$type": "color",
+        "$value": "#d9d6cd",
+        "$description": "Secondary text on ink surfaces"
+      },
+      "success": { "$type": "color", "$value": "#24614a", "$description": "Success text" },
+      "danger": { "$type": "color", "$value": "#9b2a1c", "$description": "Danger text" },
+      "warning": { "$type": "color", "$value": "#7a4b0e", "$description": "Warning text" }
+    },
+    "action": {
+      "600": {
+        "$type": "color",
+        "$value": "#b5361f",
+        "$description": "Primary action (vermilion)"
+      },
+      "700": { "$type": "color", "$value": "#962b17", "$description": "Primary action hover" },
+      "100": { "$type": "color", "$value": "#f6e3de", "$description": "Danger tint" }
+    },
+    "highlight": {
+      "200": {
+        "$type": "color",
+        "$value": "#f3eda0",
+        "$description": "Selection and emphasis mark"
+      }
+    },
+    "success": {
+      "100": { "$type": "color", "$value": "#e8efe9", "$description": "Success tint" }
+    },
+    "warning": {
+      "100": { "$type": "color", "$value": "#f7efd8", "$description": "Warning tint" }
     },
     "line": {
       "subtle": {
         "$type": "color",
-        "$value": "rgba(27, 59, 43, 0.14)",
-        "$description": "Default border"
+        "$value": "rgba(36, 36, 41, 0.16)",
+        "$description": "Default hairline"
       },
       "strong": {
         "$type": "color",
-        "$value": "rgba(27, 59, 43, 0.28)",
-        "$description": "Strong border"
+        "$value": "rgba(36, 36, 41, 0.32)",
+        "$description": "Strong hairline"
       },
       "tag": {
         "$type": "color",
-        "$value": "rgba(27, 59, 43, 0.4)",
-        "$description": "Dashed gift-tag border"
+        "$value": "rgba(36, 36, 41, 0.4)",
+        "$description": "Tag and emphasis border"
       },
-      "onForest": {
+      "onInk": {
         "$type": "color",
-        "$value": "rgba(250, 246, 240, 0.38)",
-        "$description": "Border on forest"
+        "$value": "rgba(247, 245, 240, 0.32)",
+        "$description": "Hairline on ink"
       },
-      "wax": {
+      "action": {
         "$type": "color",
-        "$value": "rgba(200, 62, 55, 0.32)",
+        "$value": "rgba(181, 54, 31, 0.32)",
         "$description": "Danger border"
       },
-      "gold": {
+      "warning": {
         "$type": "color",
-        "$value": "rgba(138, 90, 18, 0.28)",
+        "$value": "rgba(122, 75, 14, 0.28)",
         "$description": "Warning border"
       },
-      "forest": {
+      "success": {
         "$type": "color",
-        "$value": "rgba(27, 59, 43, 0.22)",
+        "$value": "rgba(36, 36, 41, 0.22)",
         "$description": "Success border"
       }
     }
   },
   "radius": {
-    "card": { "$type": "dimension", "$value": "12px" },
-    "control": { "$type": "dimension", "$value": "10px" },
+    "card": { "$type": "dimension", "$value": "4px" },
+    "control": { "$type": "dimension", "$value": "4px" },
     "pill": { "$type": "dimension", "$value": "999px" }
   },
   "shadow": {
-    "default": { "$type": "shadow", "$value": "0 14px 40px rgba(27, 59, 43, 0.08)" },
-    "hover": { "$type": "shadow", "$value": "0 20px 48px rgba(27, 59, 43, 0.14)" }
+    "default": { "$type": "shadow", "$value": "0 1px 0 rgba(36, 36, 41, 0.05)" },
+    "hover": { "$type": "shadow", "$value": "0 2px 0 rgba(36, 36, 41, 0.08)" }
   },
   "motion": {
     "feedback": { "$type": "duration", "$value": "160ms" },
     "envelope": { "$type": "duration", "$value": "340ms" }
   },
   "notes": [
-    "Values mirror the custom properties in src/styles.css.",
+    "Values mirror the custom properties in src/styles.css after the editorial calm R4 rebrand.",
     "Spacing, type sizes, and breakpoints are not tokenized in the implementation yet; do not invent a scale without an owner decision.",
     "Reduced motion removes all durations; see design/visual-intent.md."
   ]

@@ -14,33 +14,34 @@ const readJson = <T>(path: string): T => JSON.parse(readRoot(path)) as T
 
 /** Implemented CSS custom property -> primitive token path. */
 const CSS_TO_TOKEN: Record<string, string> = {
-  'paper-50': 'color.paper.50',
-  'paper-100': 'color.paper.100',
-  'paper-200': 'color.paper.200',
-  'forest-900': 'color.forest.900',
-  'forest-700': 'color.forest.700',
-  'forest-100': 'color.forest.100',
-  'wax-600': 'color.wax.600',
-  'wax-700': 'color.wax.700',
-  'wax-100': 'color.wax.100',
-  'kraft-200': 'color.kraft.200',
-  'gold-600': 'color.gold.600',
-  'gold-100': 'color.gold.100',
+  canvas: 'color.canvas.50',
+  'canvas-soft': 'color.canvas.100',
+  'canvas-deep': 'color.canvas.200',
+  ink: 'color.ink.900',
+  'ink-soft': 'color.ink.700',
+  highlight: 'color.highlight.200',
+  action: 'color.action.600',
+  'action-strong': 'color.action.700',
   muted: 'color.ink.muted',
-  'muted-on-forest': 'color.ink.mutedOnForest',
+  'muted-on-ink': 'color.ink.mutedOnInk',
   'success-text': 'color.ink.success',
+  'danger-text': 'color.ink.danger',
   border: 'color.line.subtle',
   'border-strong': 'color.line.strong',
   'border-tag': 'color.line.tag',
-  'border-on-forest': 'color.line.onForest',
+  'border-on-ink': 'color.line.onInk',
   'radius-card': 'radius.card',
   'radius-control': 'radius.control',
   'radius-pill': 'radius.pill',
   shadow: 'shadow.default',
   'shadow-hover': 'shadow.hover',
+  'font-display': 'font.family.display',
+  'font-body': 'font.family.body',
+  'font-mono': 'font.family.mono',
 }
 
-const normalize = (value: string): string => value.toLowerCase().replace(/\s+/g, ' ').trim()
+const normalize = (value: string): string =>
+  value.toLowerCase().replace(/['"]/g, '').replace(/\s+/g, ' ').trim()
 
 const cssProperties = (): Map<string, string> => {
   const properties = new Map<string, string>()
@@ -80,7 +81,9 @@ describe('brand package', () => {
       const source = tokenPath.startsWith('font.') ? typography : primitives
       const value = tokenValue(source, tokenPath.split('.'))
       expect(value, `${tokenPath} missing from brand tokens`).toBeTruthy()
-      expect(normalize(String(value)), tokenPath).toBe(cssValue)
+      expect(normalize(Array.isArray(value) ? value.join(', ') : String(value)), tokenPath).toBe(
+        cssValue,
+      )
     }
   })
 
@@ -110,6 +113,8 @@ describe('brand package', () => {
     const publicPathFor = (assetPath: string): string | null => {
       const name = assetPath.split('/').pop() ?? ''
       if (name === 'fraunces-latin.woff2') return `public/fonts/${name}`
+      if (name === 'atkinson-hyperlegible-next-latin-400.woff2') return `public/fonts/${name}`
+      if (name === 'atkinson-hyperlegible-next-latin-700.woff2') return `public/fonts/${name}`
       if (/\.(svg|png|webp)$/.test(name)) return `public/brand/${name}`
       return null
     }

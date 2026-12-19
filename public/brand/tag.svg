@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200">
   <title>Etiqueta de papel kraft com selo</title>
-  <g stroke="#1B3B2B" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="#242429" stroke-linecap="round" stroke-linejoin="round">
     <path
       d="M46 34h128l30 30v102a10 10 0 0 1-10 10H46a10 10 0 0 1-10-10V44a10 10 0 0 1 10-10Z"
-      fill="#D9C3A5"
+      fill="#D8D2C5"
       stroke-width="3"
     />
     <path
@@ -13,12 +13,12 @@
       stroke-dasharray="6 7"
       opacity=".7"
     />
-    <circle cx="176" cy="59" r="7" fill="#FAF6F0" stroke-width="2.5" />
-    <path d="M176 32c9-12 22-6 15 3-4 5-13 1-15-3Z" fill="#C83E37" stroke="#A62F2A" stroke-width="1.8" />
+    <circle cx="176" cy="59" r="7" fill="#F7F5F0" stroke-width="2.5" />
+    <path d="M176 32c9-12 22-6 15 3-4 5-13 1-15-3Z" fill="#B5361F" stroke="#962B17" stroke-width="1.8" />
     <path d="M62 96h86M62 114h62M62 132h74" fill="none" stroke-width="2.6" opacity=".75" />
-    <circle cx="184" cy="148" r="23" fill="#C83E37" stroke="#A62F2A" stroke-width="2" />
-    <circle cx="184" cy="148" r="15.5" fill="none" stroke="#FAF6F0" stroke-opacity=".7" stroke-width="1.5" />
-    <g fill="none" stroke="#FAF6F0" stroke-width="2">
+    <circle cx="184" cy="148" r="23" fill="#B5361F" stroke="#962B17" stroke-width="2" />
+    <circle cx="184" cy="148" r="15.5" fill="none" stroke="#F7F5F0" stroke-opacity=".7" stroke-width="1.5" />
+    <g fill="none" stroke="#F7F5F0" stroke-width="2">
       <path d="M184 138v20M174 148h20" />
     </g>
   </g>

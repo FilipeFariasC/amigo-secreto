@@ -6,7 +6,7 @@
     "text": {
       "primary": {
         "$type": "color",
-        "$value": "{color.forest.900}",
+        "$value": "{color.ink.900}",
         "$description": "Default body text"
       },
       "muted": {
@@ -14,49 +14,56 @@
         "$value": "{color.ink.muted}",
         "$description": "Secondary text"
       },
-      "onForest": {
+      "onInk": {
         "$type": "color",
-        "$value": "{color.ink.mutedOnForest}",
-        "$description": "Secondary text on forest surfaces"
+        "$value": "{color.ink.mutedOnInk}",
+        "$description": "Secondary text on ink surfaces"
       },
       "onStrong": {
         "$type": "color",
-        "$value": "{color.paper.50}",
+        "$value": "{color.canvas.50}",
         "$description": "Text on strong surfaces"
       },
       "onAccent": {
         "$type": "color",
         "$value": "{color.ink.0}",
-        "$description": "Text on wax actions"
+        "$description": "Text on vermilion actions"
       }
     },
     "surface": {
       "canvas": {
         "$type": "color",
-        "$value": "{color.paper.50}",
+        "$value": "{color.canvas.50}",
         "$description": "Page background"
       },
       "soft": {
         "$type": "color",
-        "$value": "{color.paper.100}",
-        "$description": "Cards and quiet badges"
+        "$value": "{color.canvas.100}",
+        "$description": "Quiet badges and form surfaces"
       },
       "strong": {
         "$type": "color",
-        "$value": "{color.forest.900}",
-        "$description": "Forest panels and secondary buttons"
+        "$value": "{color.ink.900}",
+        "$description": "Ink panels and secondary buttons"
       }
     },
     "action": {
       "primary": {
         "$type": "color",
-        "$value": "{color.wax.600}",
+        "$value": "{color.action.600}",
         "$description": "Primary action"
       },
       "hover": {
         "$type": "color",
-        "$value": "{color.wax.700}",
+        "$value": "{color.action.700}",
         "$description": "Primary action hover"
+      }
+    },
+    "highlight": {
+      "mark": {
+        "$type": "color",
+        "$value": "{color.highlight.200}",
+        "$description": "Selection and editorial emphasis"
       }
     },
     "border": {
@@ -65,9 +72,9 @@
       "tag": {
         "$type": "color",
         "$value": "{color.line.tag}",
-        "$description": "Dashed gift-tag borders"
+        "$description": "Tag and emphasis border"
       },
-      "onForest": { "$type": "color", "$value": "{color.line.onForest}" }
+      "onInk": { "$type": "color", "$value": "{color.line.onInk}" }
     },
     "status": {
       "success": {
@@ -82,14 +89,14 @@
       },
       "warning": {
         "$type": "color",
-        "$value": "{color.gold.600}",
+        "$value": "{color.ink.warning}",
         "$description": "Warning feedback"
       }
     },
     "focus": {
       "ring": {
         "$type": "color",
-        "$value": "{color.forest.900}",
+        "$value": "{color.ink.900}",
         "$description": "Keyboard focus indicator"
       }
     }

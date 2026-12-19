@@ -24,34 +24,38 @@ const contrastRatio = (foreground: string, background: string): number => {
 }
 
 describe('brand tokens and assets', () => {
-  it('declares the palette, radius, Fraunces, grain, and reduced motion', () => {
+  it('declares the editorial calm palette, hairline radius, and self-hosted type', () => {
     const css = readRoot('src/styles.css')
 
-    expect(css).toContain('--paper-50: #faf6f0;')
-    expect(css).toContain('--forest-900: #1b3b2b;')
-    expect(css).toContain('--wax-600: #c83e37;')
-    expect(css).toContain('--radius-card: 12px;')
-    expect(css).toContain("font-family: 'Fraunces'")
-    expect(css).toContain("url('/fonts/fraunces-latin.woff2')")
-    expect(css).toContain("url('/brand/paper-grain.svg')")
+    expect(css).toContain('--canvas: #f7f5f0;')
+    expect(css).toContain('--ink: #242429;')
+    expect(css).toContain('--action: #b5361f;')
+    expect(css).toContain('--highlight: #f3eda0;')
+    expect(css).toContain('--radius-card: 4px;')
+    expect(css).toContain("font-family: 'Atkinson Hyperlegible Next'")
+    expect(css).toContain("url('/fonts/atkinson-hyperlegible-next-latin-400.woff2')")
+    expect(css).not.toContain("url('/brand/paper-grain.svg')")
     expect(css).toContain('prefers-reduced-motion: reduce')
     expect(css).not.toContain('fonts.googleapis.com')
     expect(css).not.toContain('fonts.gstatic.com')
   })
 
   it('keeps supplied color pairings at accessible contrast', () => {
-    expect(contrastRatio('#1B3B2B', '#FAF6F0')).toBeGreaterThanOrEqual(7)
-    expect(contrastRatio('#FFFFFF', '#C83E37')).toBeGreaterThanOrEqual(4.5)
-    expect(contrastRatio('#C83E37', '#FAF6F0')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio('#242429', '#F7F5F0')).toBeGreaterThanOrEqual(7)
+    expect(contrastRatio('#FFFFFF', '#B5361F')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio('#B5361F', '#F7F5F0')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio('#242429', '#F3EDA0')).toBeGreaterThanOrEqual(7)
   })
 
   it('preloads and declares the self-hosted brand assets in the document shell', () => {
     const html = readRoot('index.html')
-    expect(html).toContain('name="theme-color" content="#FAF6F0"')
+    expect(html).toContain('name="theme-color" content="#F7F5F0"')
     expect(html).toContain('name="color-scheme" content="light"')
     expect(html).toContain('rel="icon" href="/brand/amigo-secreto-logo.png"')
-    expect(html).toContain('href="/fonts/fraunces-latin.woff2"')
-    expect(existsSync(rootFile('public/fonts/fraunces-latin.woff2'))).toBe(true)
+    expect(html).toContain('href="/fonts/atkinson-hyperlegible-next-latin-400.woff2"')
+    expect(existsSync(rootFile('public/fonts/atkinson-hyperlegible-next-latin-400.woff2'))).toBe(
+      true,
+    )
     expect(readRoot('public/fonts/OFL.txt')).toContain('SIL Open Font License')
 
     const logoPng = readFileSync(rootFile('public/brand/amigo-secreto-logo.png'))
