@@ -9,7 +9,7 @@ const envFor = (overrides: Partial<Env> = {}): Env =>
     ARCHIVE: {} as R2Bucket,
     ASSETS: {} as Fetcher,
     APP_ENV: 'staging',
-    APP_ORIGIN: 'https://staging.amigosecreto.filipefariasc.dev',
+    APP_ORIGIN: 'https://amigosecreto-staging.filipefariasc.dev',
     ...overrides,
   }) as Env
 

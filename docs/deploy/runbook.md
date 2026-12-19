@@ -50,7 +50,7 @@ npm run deploy:staging
 ```
 
 Expected result: checks pass, dry-run shows staging bindings and vars, migration
-is applied, and `https://staging.amigosecreto.filipefariasc.dev` serves the app
+is applied, and `https://amigosecreto-staging.filipefariasc.dev` serves the app
 behind Cloudflare Access.
 
 Verify staging:
@@ -83,7 +83,7 @@ false`, `googleLoginEnabled: true`.
     confirm re-checks/re-sends without resending sent rows).
 12. Verify each participant sees only their own assignment, the organizer map
     follows the configured reveal setting, and budget/settings lock after draw.
-13. Check `curl -sI https://staging.amigosecreto.filipefariasc.dev/` shows
+13. Check `curl -sI https://amigosecreto-staging.filipefariasc.dev/` shows
     `Cache-Control: public, max-age=300, must-revalidate` (after Access auth);
     `/api/*` remains `no-store` and hashed assets immutable.
 14. If testing retention, use only disposable staging data and restore

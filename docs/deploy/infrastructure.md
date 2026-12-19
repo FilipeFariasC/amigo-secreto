@@ -22,12 +22,12 @@ and a service binding to the environment-specific email Worker. Wrangler
 | Setting              | Local                                            | Staging                                                         | Production                                                   |
 | -------------------- | ------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------ |
 | Worker name          | `amigo-secreto`                                  | `amigo-secreto-staging`                                         | `amigo-secreto-production`                                   |
-| Custom domain        | none (`localhost:8787`)                          | `staging.amigosecreto.filipefariasc.dev`                        | `amigosecreto.filipefariasc.dev`                             |
+| Custom domain        | none (`localhost:8787`)                          | `amigosecreto-staging.filipefariasc.dev`                        | `amigosecreto.filipefariasc.dev`                             |
 | Static assets        | `./dist`                                         | `./dist`, `run_worker_first: true` (Access check on all routes) | `./dist`, `run_worker_first: ["/api/*"]`                     |
 | D1 binding `DB`      | local state                                      | `amigo-secreto-staging`                                         | `amigo-secreto-production`                                   |
 | R2 binding `ARCHIVE` | local bucket                                     | `amigo-secreto-archive-staging`                                 | `amigo-secreto-archive-production`                           |
 | Email binding        | `fmail-dev-stub` (local preview; never deployed) | RPC service binding `fmail-staging` + `EMAIL_FROM` secret       | RPC service binding `fmail-production` + `EMAIL_FROM` secret |
-| `APP_ORIGIN`         | `http://localhost:8787`                          | `https://staging.amigosecreto.filipefariasc.dev`                | `https://amigosecreto.filipefariasc.dev`                     |
+| `APP_ORIGIN`         | `http://localhost:8787`                          | `https://amigosecreto-staging.filipefariasc.dev`                | `https://amigosecreto.filipefariasc.dev`                     |
 | `ARCHIVE_ENABLED`    | `false`                                          | `false`                                                         | `true`                                                       |
 | Access               | disabled                                         | `ACCESS_REQUIRED=true`, team domain and AUD tag                 | `ACCESS_REQUIRED=false`                                      |
 | Session TTL          | `SESSION_TTL_DAYS=30`                            | `SESSION_TTL_HOURS=6`                                           | 30 days default                                              |
@@ -110,7 +110,7 @@ requires the key for the daily retention job.
 
 The Worker routes create the custom domains:
 
-- staging: `staging.amigosecreto.filipefariasc.dev`
+- staging: `amigosecreto-staging.filipefariasc.dev`
 - production: `amigosecreto.filipefariasc.dev`
 
 Both must be proxied through Cloudflare. If a conflicting DNS record or older
@@ -154,7 +154,7 @@ environment.
 
 Expected dry-run result for staging: assets read from `./dist`, bindings `DB`,
 `ARCHIVE`, `EMAIL` (`fmail-staging`), `ASSETS`, and vars `APP_ENV=staging`,
-`APP_ORIGIN=https://staging.amigosecreto.filipefariasc.dev`,
+`APP_ORIGIN=https://amigosecreto-staging.filipefariasc.dev`,
 `ARCHIVE_ENABLED=false`, `ACCESS_REQUIRED=true`,
 `ACCESS_TEAM_DOMAIN=filipefariasc.cloudflareaccess.com`, `ACCESS_AUD=<real
 tag>`, `SESSION_TTL_HOURS=6`.

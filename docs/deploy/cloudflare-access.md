@@ -2,7 +2,7 @@
 
 Owner: `<access-owner>` (deployment owner: `<deployment-owner>`)
 
-Staging (`https://staging.amigosecreto.filipefariasc.dev`) is protected by a
+Staging (`https://amigosecreto-staging.filipefariasc.dev`) is protected by a
 Cloudflare Access application with Google as the identity provider and an email
 allowlist. Production (`https://amigosecreto.filipefariasc.dev`) intentionally
 has **no** Access application because invitees are public.
@@ -41,7 +41,7 @@ closed. See [ADR 0005](../adr/0005-cloudflare-access-staging.md).
 2. Application name: `Amigo Secreto staging`.
 3. Session duration: **6 hours**. This matches the staging app session
    (`SESSION_TTL_HOURS: "6"` in `wrangler.jsonc`).
-4. Application domain: `staging.amigosecreto.filipefariasc.dev` (whole host;
+4. Application domain: `amigosecreto-staging.filipefariasc.dev` (whole host;
    do not add a path restriction that leaves other paths unprotected).
 5. Identity provider: Google.
 6. Add one **Allow** policy with an `Emails` include rule listing the staging
@@ -113,7 +113,7 @@ npm run deploy:staging
 
 Expected result: build and deploy succeed. Then verify:
 
-1. `curl -sI https://staging.amigosecreto.filipefariasc.dev/` returns a `302`
+1. `curl -sI https://amigosecreto-staging.filipefariasc.dev/` returns a `302`
    to the Cloudflare Access login (edge blocks before the Worker).
 2. In a browser, sign in with an allowlisted Google account that is also a
    Google test user in `amigo-secreto-staging`; the app loads and Google login

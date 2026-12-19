@@ -98,7 +98,7 @@ API error messages remain in English; only client-side copy is localized.
 | Environment | Hostname                                         | Access                                                                   |
 | ----------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
 | Production  | `https://amigosecreto.filipefariasc.dev`         | Public for invitees; no Cloudflare Access                                |
-| Staging     | `https://staging.amigosecreto.filipefariasc.dev` | Cloudflare Access (Google login + allowlist) and Worker JWT verification |
+| Staging     | `https://amigosecreto-staging.filipefariasc.dev` | Cloudflare Access (Google login + allowlist) and Worker JWT verification |
 | Local       | `http://localhost:8787`                          | Local development login                                                  |
 
 1. Create Google Cloud projects `amigo-secreto-staging` (testing consent screen) and `amigo-secreto-production` (published), with separate OAuth clients and exact redirect URIs.

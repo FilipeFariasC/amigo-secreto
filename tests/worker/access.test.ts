@@ -42,7 +42,7 @@ const harness = (overrides: Partial<Env> = {}): TestHarness => {
     ARCHIVE: testEnv.ARCHIVE,
     ASSETS: assets,
     APP_ENV: 'staging',
-    APP_ORIGIN: 'https://staging.amigosecreto.filipefariasc.dev',
+    APP_ORIGIN: 'https://amigosecreto-staging.filipefariasc.dev',
     ACCESS_REQUIRED: 'true',
     ACCESS_TEAM_DOMAIN: TEST_TEAM_DOMAIN,
     ACCESS_AUD: TEST_ACCESS_AUD,

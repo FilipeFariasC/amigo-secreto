@@ -8,7 +8,7 @@ OAuth client; never reuse a client or secret between environments.
 
 | Environment | Google Cloud project       | Publishing state | OAuth redirect URI                                                        |
 | ----------- | -------------------------- | ---------------- | ------------------------------------------------------------------------- |
-| Staging     | `amigo-secreto-staging`    | Testing          | `https://staging.amigosecreto.filipefariasc.dev/api/auth/google/callback` |
+| Staging     | `amigo-secreto-staging`    | Testing          | `https://amigosecreto-staging.filipefariasc.dev/api/auth/google/callback` |
 | Production  | `amigo-secreto-production` | Published        | `https://amigosecreto.filipefariasc.dev/api/auth/google/callback`         |
 | Local       | optional local client      | Testing          | `http://localhost:8787/api/auth/google/callback`                          |
 

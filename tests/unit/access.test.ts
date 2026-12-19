@@ -279,7 +279,7 @@ describe('checkAccess', () => {
     }) as Env
 
   const request = (token?: string): Request =>
-    new Request('https://staging.amigosecreto.filipefariasc.dev/', {
+    new Request('https://amigosecreto-staging.filipefariasc.dev/', {
       headers: token ? { [ACCESS_HEADER]: token } : {},
     })
 

@@ -98,7 +98,7 @@ As mensagens de erro da API permanecem em inglês; a interface traduz apenas o t
 | Ambiente | Endereço                                         | Acesso                                                               |
 | -------- | ------------------------------------------------ | -------------------------------------------------------------------- |
 | Produção | `https://amigosecreto.filipefariasc.dev`         | Público para convidados; sem Cloudflare Access                       |
-| Staging  | `https://staging.amigosecreto.filipefariasc.dev` | Cloudflare Access (login Google + allowlist) e verificação no Worker |
+| Staging  | `https://amigosecreto-staging.filipefariasc.dev` | Cloudflare Access (login Google + allowlist) e verificação no Worker |
 | Local    | `http://localhost:8787`                          | Login de desenvolvimento local                                       |
 
 1. Crie os projetos Google Cloud `amigo-secreto-staging` (consent screen em teste) e `amigo-secreto-production` (publicado), com clientes OAuth separados e URIs de redirecionamento exatas.

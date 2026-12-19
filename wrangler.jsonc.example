@@ -74,7 +74,7 @@
       "preview_urls": false,
       "routes": [
         {
-          "pattern": "staging.amigosecreto.filipefariasc.dev",
+          "pattern": "amigosecreto-staging.filipefariasc.dev",
           "custom_domain": true,
         },
       ],
@@ -107,7 +107,7 @@
       ],
       "vars": {
         "APP_ENV": "staging",
-        "APP_ORIGIN": "https://staging.amigosecreto.filipefariasc.dev",
+        "APP_ORIGIN": "https://amigosecreto-staging.filipefariasc.dev",
         "ARCHIVE_ENABLED": "false",
         "ACCESS_REQUIRED": "true",
         "ACCESS_TEAM_DOMAIN": "filipefariasc.cloudflareaccess.com",

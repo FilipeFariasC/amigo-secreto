@@ -9,7 +9,7 @@ reference for secrets, migrations, retention, backup, and cost.
 | Environment | Hostname                                         | Access                                                                    | App session      | Google Cloud project       |
 | ----------- | ------------------------------------------------ | ------------------------------------------------------------------------- | ---------------- | -------------------------- |
 | Local       | `http://localhost:8787`                          | Disabled (`ALLOW_DEV_LOGIN=true` for offline work)                        | 30 days (config) | optional                   |
-| Staging     | `https://staging.amigosecreto.filipefariasc.dev` | Cloudflare Access (Google IdP, email allowlist) + Worker JWT verification | 6 hours          | `amigo-secreto-staging`    |
+| Staging     | `https://amigosecreto-staging.filipefariasc.dev` | Cloudflare Access (Google IdP, email allowlist) + Worker JWT verification | 6 hours          | `amigo-secreto-staging`    |
 | Production  | `https://amigosecreto.filipefariasc.dev`         | None — public-facing for invitees                                         | 30 days          | `amigo-secreto-production` |
 
 Both deployed environments use custom-domain Worker routes only. `workers_dev`

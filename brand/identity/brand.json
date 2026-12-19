@@ -12,7 +12,7 @@
   "version": "0.1.0",
   "lastReviewed": "2026-12-18",
   "domains": ["https://amigosecreto.filipefariasc.dev"],
-  "stagingDomain": "https://staging.amigosecreto.filipefariasc.dev",
+  "stagingDomain": "https://amigosecreto-staging.filipefariasc.dev",
   "canonicalOrganization": "identity/organization.json",
   "logoAsset": "assets/logos/amigo-secreto-logo.png",
   "approvedSources": ["docs/brand.md", "src/styles.css"]
