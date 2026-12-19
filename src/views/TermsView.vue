@@ -59,10 +59,7 @@ import {
         <li>
           Mantenha sua conta Google segura; você é responsável pelas ações realizadas na sua sessão.
         </li>
-        <li>
-          As sessões expiram conforme o ambiente (30 dias em produção e 6 horas em staging) e podem
-          ser encerradas pelo logout.
-        </li>
+        <li>A sessão expira em até 30 dias e pode ser encerrada pelo logout a qualquer momento.</li>
         <li>
           Não compartilhe links de convite com quem não deve participar do grupo. Os links são de
           uso único e expiram no prazo definido pelo organizador.

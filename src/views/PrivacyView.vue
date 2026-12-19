@@ -35,30 +35,30 @@ import {
       <h2>2. Dados pessoais tratados</h2>
       <ul>
         <li>
-          <strong>Login com Google:</strong> identificador da conta Google (<code>sub</code>), nome,
-          endereço de e-mail, URL da foto de perfil e indicação de e-mail verificado. O aplicativo
-          não recebe nem armazena sua senha do Google.
+          <strong>Login com Google:</strong> identificador da conta Google, nome, endereço de
+          e-mail, foto de perfil e indicação de e-mail verificado. O aplicativo não recebe nem
+          armazena sua senha do Google.
         </li>
         <li>
-          <strong>Eventos e participantes:</strong> título, descrição opcional, local, data e hora
-          (armazenadas em UTC), fuso horário, prazo para aceitar convites, nome e foto dos
-          participantes, papéis e status de participação.
+          <strong>Eventos e participantes:</strong> título, descrição opcional, local, data e hora,
+          fuso horário, prazo para aceitar convites, nome e foto dos participantes, papéis e status
+          de participação.
         </li>
         <li>
           <strong>Convites:</strong> e-mail opcional informado pelo organizador, status de entrega
-          do e-mail e hash do token do link de convite. O token do link não é armazenado em texto
-          legível.
+          do e-mail e o link de convite, que é guardado apenas de forma ilegível e não pode ser
+          recuperado em texto.
         </li>
         <li>
           <strong>Sorteio:</strong> atribuições resultantes (quem tirou quem) e metadados do
-          sorteio, como data, quantidade de participantes e algoritmo utilizado.
+          sorteio, como data e quantidade de participantes.
         </li>
         <li>
           <strong>E-mails do sorteio:</strong> seu endereço de e-mail, nome do evento, seu nome e o
           nome da pessoa que você vai presentear são compartilhados com o provedor de e-mail
-          transacional (via Worker de e-mail do ambiente) para enviar o resultado do sorteio. O
-          e-mail não inclui pistas nem o mapa completo de atribuições. A aplicação guarda apenas
-          status, contadores e chave de idempotência do envio, sem armazenar o corpo da mensagem.
+          transacional para enviar o resultado do sorteio. O e-mail não inclui pistas nem o mapa
+          completo de atribuições. A aplicação guarda apenas os registros de controle do envio
+          (status e contadores), sem armazenar o corpo da mensagem.
         </li>
         <li>
           <strong>Pistas e regras de presente:</strong> texto da pista (lista de desejos) de cada
@@ -67,20 +67,13 @@ import {
           também aparece na prévia do convite.
         </li>
         <li>
-          <strong>Sessão:</strong> token opaco no cookie essencial
-          <code>amigo_secreto_session</code>. Apenas o hash SHA-256 do token é persistido no banco,
-          com validade de 30 dias em produção (6 horas em staging) ou até o logout.
+          <strong>Sessão:</strong> cookie essencial <code>amigo_secreto_session</code>, necessário
+          para manter você autenticado, com validade de até 30 dias ou até o logout.
         </li>
         <li>
           <strong>Registros técnicos:</strong> logs operacionais não contêm tokens, e-mails, URLs de
           foto nem atribuições. A Cloudflare pode tratar dados técnicos como endereço IP e
           cabeçalhos de requisição para segurança, operação e desempenho.
-        </li>
-        <li>
-          <strong>Ambiente de staging:</strong> protegido por Cloudflare Access com login Google e
-          lista de e-mails autorizados. O Cloudflare Zero Trust pode registrar e-mails autorizados,
-          eventos de login e endereços IP conforme as configurações da conta. Staging não deve
-          conter dados pessoais reais de produção.
         </li>
       </ul>
     </section>
@@ -129,18 +122,17 @@ import {
       <h2>4. Compartilhamento e operadores</h2>
       <ul>
         <li>
-          <strong>Google:</strong> identidade e login via OAuth/OIDC. A foto de perfil é carregada
-          diretamente pelo seu navegador a partir dos servidores do Google
-          (<code>googleusercontent.com</code>).
+          <strong>Google:</strong> identidade e login com a sua conta Google. A foto de perfil é
+          carregada diretamente pelo seu navegador a partir dos servidores do Google.
         </li>
         <li>
-          <strong>Cloudflare:</strong> hospedagem do Worker, banco de dados D1, armazenamento em
-          nuvem R2, logs operacionais e Cloudflare Access em staging.
+          <strong>Cloudflare:</strong> hospedagem, banco de dados, armazenamento em nuvem e logs
+          operacionais.
         </li>
         <li>
-          <strong>Provedor de e-mail transacional:</strong> acionado pelo Worker de e-mail do
-          ambiente para enviar convites solicitados pelo organizador e o resultado do sorteio a cada
-          participante. O provedor aplica sua própria política de retenção.
+          <strong>Provedor de e-mail transacional:</strong> acionado para enviar convites
+          solicitados pelo organizador e o resultado do sorteio a cada participante. O provedor
+          aplica sua própria política de retenção.
         </li>
       </ul>
       <p>
@@ -156,20 +148,19 @@ import {
       <ul>
         <li>
           Um evento fica visível por <strong>90 dias após a data de início</strong>. Depois disso,
-          um snapshot é arquivado no R2 com criptografia SSE-C (AES-256) e o evento é ocultado do
-          aplicativo.
+          uma cópia criptografada é arquivada e o evento é ocultado do aplicativo.
         </li>
         <li>
-          Após <strong>mais 90 dias</strong>, o objeto arquivado e os registros do evento no banco
-          de dados são excluídos. Se o arquivamento falhar, o evento não é ocultado.
+          Após <strong>mais 90 dias</strong>, a cópia arquivada e os registros do evento são
+          excluídos. Se o arquivamento falhar, o evento não é ocultado.
         </li>
         <li>
-          As pistas e a faixa de valores fazem parte do evento: entram no snapshot arquivado e são
+          As pistas e a faixa de valores fazem parte do evento: entram na cópia arquivada e são
           excluídas junto com os registros do evento.
         </li>
         <li>
-          Os registros operacionais de envio dos e-mails do sorteio (status, contadores e chave de
-          idempotência) são excluídos junto com os registros do evento.
+          Os registros de controle do envio dos e-mails do sorteio (status e contadores) são
+          excluídos junto com os registros do evento.
         </li>
         <li>
           Conta, identidades de login e sessões não são excluídas pela retenção de eventos. Sessões
@@ -210,12 +201,11 @@ import {
     <section>
       <h2>7. Segurança</h2>
       <p>
-        Tokens de sessão e de convite são armazenados apenas como hash. O cookie de sessão é
-        <code>HttpOnly</code> e <code>SameSite=Lax</code>, com o atributo <code>Secure</code> em
-        conexões HTTPS. As respostas da API usam <code>Cache-Control: no-store</code> e cabeçalhos
-        de segurança; os arquivos históricos no R2 usam criptografia SSE-C AES-256. Staging exige
-        autenticação no Cloudflare Access. Nenhum método de segurança é infalível, mas adotamos
-        medidas razoáveis para proteger os dados.
+        Sessões e links de convite são guardados de forma ilegível no banco. O cookie de sessão é
+        restrito ao nosso domínio, não pode ser lido por scripts da página e só trafega em conexões
+        seguras. As respostas da aplicação não ficam em cache e os arquivos históricos são
+        criptografados. Nenhum método de segurança é infalível, mas adotamos medidas razoáveis para
+        proteger os dados.
       </p>
     </section>
 
