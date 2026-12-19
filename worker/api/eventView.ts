@@ -76,9 +76,7 @@ export const buildEventDetail = async (options: {
 
   const blocker = drawBlocker({
     status: event.status,
-    deadline: event.invitation_deadline,
     acceptedCount: participants.length,
-    now,
   })
 
   const draw = await findDrawByEvent(env.DB, event.id)

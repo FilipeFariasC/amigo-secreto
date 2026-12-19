@@ -189,7 +189,7 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
 - A `personal` link is consumed on first use. An `open` link is reusable by any
   signed-in non-member until the same deadline, never sets `consumed_at`, and
   cannot reactivate removed members. Both link types close when the event
-  leaves `collecting` (the draw happens only after the deadline).
+  leaves `collecting` (drawing revokes unused invitations).
 - Invitation email resend is organizer-only and gated by six hours from the
   last attempt. Each resend rotates the single-use token and uses a new FMail
   idempotency key, so the previous link stops working. Only `sent` invitations

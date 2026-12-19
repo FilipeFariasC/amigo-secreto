@@ -90,8 +90,7 @@ export interface DrawReadiness {
   blockedReason: DrawBlockedReason | null
 }
 
-export type DrawBlockedReason =
-  'deadline_not_reached' | 'not_enough_participants' | 'already_drawn' | 'event_not_collecting'
+export type DrawBlockedReason = 'not_enough_participants' | 'already_drawn' | 'event_not_collecting'
 
 export interface EventDetail {
   id: string

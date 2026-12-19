@@ -4,6 +4,7 @@ import type { EventDetail } from '../../shared/types'
 import { testEnv } from './setup'
 import {
   createEvent,
+  createInvite,
   expireDeadline,
   failure,
   getJson,
@@ -45,12 +46,32 @@ const assignmentsFor = async (eventId: string) => {
 }
 
 describe('draw eligibility', () => {
-  it('blocks drawing before the deadline', async () => {
+  it('draws before the deadline and revokes unused invitations', async () => {
     const fixture = await setupThree()
+    const pending = await createInvite(fixture.organizer, fixture.event.id)
+
+    const before = await getJson<{ event: EventDetail }>(
+      await fixture.organizer.get(`/api/events/${fixture.event.id}`),
+    )
+    expect(before.event.drawReadiness.deadlinePassed).toBe(false)
+    expect(before.event.drawReadiness.blockedReason).toBeNull()
+    expect(before.event.permissions.canDraw).toBe(true)
 
     const response = await fixture.organizer.post(`/api/events/${fixture.event.id}/draw`)
-    await failure(response, 409, 'deadline_not_reached')
-    expect(await assignmentsFor(fixture.event.id)).toHaveLength(0)
+    expect(response.status).toBe(201)
+    expect(await assignmentsFor(fixture.event.id)).toHaveLength(3)
+
+    const invitation = await testEnv.DB.prepare(
+      'SELECT revoked_at, revoke_reason FROM invitations WHERE id = ?',
+    )
+      .bind(pending.invitation.id)
+      .first<{ revoked_at: string | null; revoke_reason: string | null }>()
+    expect(invitation?.revoked_at).toBeTruthy()
+    expect(invitation?.revoke_reason).toBe('event_drawn')
+
+    const lateGuest = await signIn(`draw-late-${crypto.randomUUID()}@example.com`, 'Late Guest')
+    const late = await lateGuest.post(`/api/invitations/${pending.token}/accept`, {})
+    await failure(late, 410, 'invitation_revoked')
   })
 
   it('blocks drawing with fewer than three accepted participants', async () => {

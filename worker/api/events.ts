@@ -534,9 +534,7 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
   const participants = await listAcceptedParticipants(env.DB, event.id)
   const blocker = drawBlocker({
     status: event.status,
-    deadline: event.invitation_deadline,
     acceptedCount: participants.length,
-    now,
   })
 
   if (blocker) throw conflict(blocker, drawBlockerMessage(blocker))
@@ -625,8 +623,6 @@ export const retryAssignmentEmailsHandler = async (context: RequestContext): Pro
 
 const drawBlockerMessage = (blocker: NonNullable<ReturnType<typeof drawBlocker>>): string => {
   switch (blocker) {
-    case 'deadline_not_reached':
-      return 'Wait until the invitation deadline before drawing names.'
     case 'not_enough_participants':
       return 'At least three accepted participants are required.'
     case 'already_drawn':

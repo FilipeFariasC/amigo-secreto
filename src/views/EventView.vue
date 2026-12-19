@@ -66,7 +66,6 @@ const emailLabels: Record<EventInvitation['emailDelivery'], string> = {
 }
 
 const blockerLabels: Record<NonNullable<EventDetail['drawReadiness']['blockedReason']>, string> = {
-  deadline_not_reached: 'Aguarde o prazo antes de sortear os nomes.',
   not_enough_participants: 'São necessários pelo menos três participantes confirmados.',
   already_drawn: 'Os nomes já foram sorteados.',
   event_not_collecting:
@@ -786,8 +785,8 @@ const retryAssignmentEmails = async (): Promise<void> => {
               Cancelar
             </button>
             <p v-if="confirmDraw" class="alert alert-warning small" role="alert">
-              Esta ação é final. Cada participante recebe um amigo secreto e ninguém tira a si
-              mesmo.
+              Esta ação é final e encerra os convites pendentes. Cada participante recebe um amigo
+              secreto e ninguém tira a si mesmo.
             </p>
           </section>
 
@@ -842,7 +841,8 @@ const retryAssignmentEmails = async (): Promise<void> => {
               Os nomes foram sorteados. Seu amigo secreto está nesta página.
             </p>
             <p v-else class="muted">
-              Você está confirmado. O organizador sorteará os nomes após o prazo do convite.
+              Você está confirmado. O organizador pode sortear os nomes quando houver participantes
+              suficientes.
             </p>
             <p class="muted small">
               Prazo: {{ formatDateTimeWithZone(event.deadline, viewerZone) }}

@@ -3,61 +3,22 @@ import { describe, expect, it } from 'vitest'
 import { drawBlocker, invitationState, invitationStatusLabel } from '../../worker/domain/rules'
 
 describe('drawBlocker', () => {
-  const now = new Date('2026-12-20T12:00:00.000Z')
-
-  it('blocks before the deadline', () => {
-    expect(
-      drawBlocker({
-        status: 'collecting',
-        deadline: '2026-12-20T13:00:00.000Z',
-        acceptedCount: 5,
-        now,
-      }),
-    ).toBe('deadline_not_reached')
-  })
-
-  it('allows drawing exactly at the deadline', () => {
-    expect(
-      drawBlocker({
-        status: 'collecting',
-        deadline: '2026-12-20T12:00:00.000Z',
-        acceptedCount: 3,
-        now,
-      }),
-    ).toBeNull()
+  it('allows drawing before the deadline when there are enough participants', () => {
+    expect(drawBlocker({ status: 'collecting', acceptedCount: 3 })).toBeNull()
+    expect(drawBlocker({ status: 'collecting', acceptedCount: 5 })).toBeNull()
   })
 
   it('blocks with fewer than three participants', () => {
-    expect(
-      drawBlocker({
-        status: 'collecting',
-        deadline: '2026-12-20T11:00:00.000Z',
-        acceptedCount: 2,
-        now,
-      }),
-    ).toBe('not_enough_participants')
+    expect(drawBlocker({ status: 'collecting', acceptedCount: 2 })).toBe('not_enough_participants')
   })
 
   it('reports an existing draw', () => {
-    expect(
-      drawBlocker({
-        status: 'drawn',
-        deadline: '2026-12-20T11:00:00.000Z',
-        acceptedCount: 4,
-        now,
-      }),
-    ).toBe('already_drawn')
+    expect(drawBlocker({ status: 'drawn', acceptedCount: 4 })).toBe('already_drawn')
+    expect(drawBlocker({ status: 'archived', acceptedCount: 4 })).toBe('already_drawn')
   })
 
   it('blocks while another draw runs', () => {
-    expect(
-      drawBlocker({
-        status: 'drawing',
-        deadline: '2026-12-20T11:00:00.000Z',
-        acceptedCount: 4,
-        now,
-      }),
-    ).toBe('event_not_collecting')
+    expect(drawBlocker({ status: 'drawing', acceptedCount: 4 })).toBe('event_not_collecting')
   })
 })
 

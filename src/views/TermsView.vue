@@ -86,8 +86,9 @@ import {
           Não usar o serviço para spam, assédio, discriminação, fraude ou qualquer conteúdo ilícito.
         </li>
         <li>
-          Entender que o sorteio exige no mínimo três participantes, só pode ocorrer após o prazo e
-          uma única vez; depois de realizado, não pode ser desfeito ou refeito.
+          Entender que o sorteio exige no mínimo três participantes, acontece uma única vez, pode
+          ocorrer antes do prazo quando houver participantes suficientes e encerra os convites
+          pendentes; depois de realizado, não pode ser desfeito ou refeito.
         </li>
         <li>
           Escolher com cuidado se o mapa completo de atribuições será exibido ao organizador. Essa

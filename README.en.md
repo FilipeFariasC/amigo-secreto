@@ -13,7 +13,7 @@ The UI is in Brazilian Portuguese. Technical documentation under `docs/` is in E
 - Multiple events per organizer.
 - Unique, hashed, single-use invitation links, plus one reusable open link per event until the deadline. Authentication is required before the link can be used; unauthenticated visitors are redirected to login and returned to the confirmation screen.
 - WhatsApp sharing for active invitations: the organizer opens WhatsApp with a prefilled message (event title and deadline, organizer name, and invite link). The action runs in the browser with no server-side send and collects no phone numbers.
-- Acceptance deadline per event. Names can only be drawn after it passes.
+- Acceptance deadline per event. With enough participants, the organizer can draw before it passes; drawing closes pending invitations.
 - Optional BRL gift spending range set by the organizer and locked after the draw, plus one plain-text wishlist hint per participant visible only to accepted members.
 - Minimum of three accepted participants; organizer can remove participants before the draw.
 - Atomic and idempotent draw: one-to-one assignments, no self-assignment, single cycle. It cannot run twice.

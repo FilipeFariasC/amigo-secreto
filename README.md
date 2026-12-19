@@ -13,7 +13,7 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 - Vários eventos por organizador.
 - Links de convite únicos, com hash no banco e uso único, ou um link aberto reutilizável por várias pessoas até o prazo. É necessário entrar com o Google antes de usar o link; visitas não autenticadas são redirecionadas para o login e voltam à confirmação.
 - Compartilhamento de convites ativos pelo WhatsApp: o organizador abre o WhatsApp com uma mensagem pronta (título e prazo do evento, nome de quem organiza e o link). A ação acontece no navegador, sem envio pelo servidor e sem coletar números de telefone.
-- Prazo de aceitação por evento. O sorteio só acontece depois do prazo.
+- Prazo de aceitação por evento. Com participantes suficientes, o organizador pode sortear antes do prazo; o sorteio encerra os convites pendentes.
 - Faixa de presente opcional em reais (BRL) definida pelo organizador, bloqueada após o sorteio, e pistas (listas de desejos) por participante visíveis somente aos membros confirmados.
 - Mínimo de três participantes; o organizador pode remover participantes antes do sorteio.
 - Sorteio atômico e idempotente: atribuições um a um, sem tirar a si mesmo, com um único ciclo. Não é possível sortear duas vezes.

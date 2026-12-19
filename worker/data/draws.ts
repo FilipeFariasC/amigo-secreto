@@ -79,6 +79,13 @@ export const commitDraw = async (db: D1Database, draw: NewDraw): Promise<void> =
       .bind(draw.id, draw.eventId, draw.createdBy, draw.now, draw.participantCount),
     ...assignmentStatements,
     ...deliveryStatements,
+    // Drawing closes the event: unused invitations can no longer be accepted.
+    db
+      .prepare(
+        `UPDATE invitations SET revoked_at = ?, revoke_reason = 'event_drawn'
+         WHERE event_id = ? AND consumed_at IS NULL AND revoked_at IS NULL`,
+      )
+      .bind(draw.now, draw.eventId),
     markDrawnStatement(db, draw.eventId, draw.now),
   ]
 

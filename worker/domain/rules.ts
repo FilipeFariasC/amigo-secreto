@@ -2,20 +2,16 @@ import type { EventStatus } from '../../shared/types'
 
 export const MIN_DRAW_PARTICIPANTS = 3
 
-export type DrawBlocker =
-  'event_not_collecting' | 'deadline_not_reached' | 'not_enough_participants' | 'already_drawn'
+export type DrawBlocker = 'event_not_collecting' | 'not_enough_participants' | 'already_drawn'
 
 export interface DrawEligibilityInput {
   status: EventStatus
-  deadline: string
   acceptedCount: number
-  now: Date
 }
 
 export const drawBlocker = (input: DrawEligibilityInput): DrawBlocker | null => {
   if (input.status === 'drawn' || input.status === 'archived') return 'already_drawn'
   if (input.status !== 'collecting') return 'event_not_collecting'
-  if (new Date(input.deadline).getTime() > input.now.getTime()) return 'deadline_not_reached'
   if (input.acceptedCount < MIN_DRAW_PARTICIPANTS) return 'not_enough_participants'
   return null
 }
