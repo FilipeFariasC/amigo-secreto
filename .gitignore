@@ -16,3 +16,5 @@ wrangler.jsonc
 .idea/
 .vscode/
 *.log
+# Local agent task tree; never committed.
+.opencode/

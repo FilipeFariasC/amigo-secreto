@@ -8,7 +8,7 @@ export default tseslint.config(
     ignores: [
       'dist/**',
       'node_modules/**',
-      '.wrangler/**',
+      '**/.wrangler/**',
       'coverage/**',
       'worker-configuration.d.ts',
     ],
