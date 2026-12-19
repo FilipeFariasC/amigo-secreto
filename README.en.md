@@ -9,7 +9,7 @@ The UI is in Brazilian Portuguese. Technical documentation under `docs/` is in E
 ## Features
 
 - Google sign-in (OIDC Authorization Code + PKCE) with server-side sessions. Identity storage is provider-neutral (`auth_identities`), ready for future social logins and e-mail one-time PINs — only Google and development login are implemented.
-- **Papel & Surpresa** visual identity with the project-supplied pixel-art logo, self-hosted Fraunces, paper, wax seal, and gift tags; a public landing page `/` with short HTTP caching, public `/privacy` and `/terms` pages, and the rest of the app private after sign-in.
+- **Editorial calm** visual identity with the project-supplied pixel-art logo, self-hosted Atkinson Hyperlegible Next, a paper canvas, ink, and one vermilion action; a public landing page `/` with short HTTP caching, public `/privacy` and `/terms` pages, and the rest of the app private after sign-in.
 - Multiple events per organizer.
 - Unique, hashed, single-use invitation links, plus one reusable open link per event until the deadline. Authentication is required before the link can be used; unauthenticated visitors are redirected to login and returned to the confirmation screen.
 - WhatsApp sharing for active invitations: the organizer opens WhatsApp with a prefilled message (event title and deadline, organizer name, and invite link). The action runs in the browser with no server-side send and collects no phone numbers.
@@ -121,7 +121,7 @@ Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAuth
 - [Operations and deployment](docs/operations.md)
 - [Deployment guide](docs/deploy/README.md)
 - [Privacy and retention](docs/privacy.md)
-- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md) · [link rotation](docs/adr/0010-invitation-link-rotation.md) · [brand specification](docs/adr/0011-brand-specification-package.md)
+- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md) · [link rotation](docs/adr/0010-invitation-link-rotation.md) · [brand specification](docs/adr/0011-brand-specification-package.md) · [R4 as the default identity](docs/adr/0012-editorial-calm-r4-default.md)
 
 ## Known limitations
 

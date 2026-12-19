@@ -1,7 +1,10 @@
 # Style tile decision record
 
-Status: provisional
-Decision: pending
+Status: approved
+Decision: selected `editorial-calmo-r4`
+
+Owner: Filipe Farias Chagas
+Decision date: 2026-12-18
 
 ## Context
 
@@ -47,14 +50,18 @@ accordingly.
 
 ## Decision
 
-Selected: none yet.
+Selected: `editorial-calmo-r4` (legibility first).
 
-Rationale: no owner decision has been recorded. The existing identity remains
-in use as before; this package does not change it.
+Rationale: the owner approved R4 as the default identity on 2026-12-18, with a
+4px hairline radius and the derived semantic colors accepted as proposed. The
+single Atkinson Hyperlegible Next family prioritizes legibility, and the
+vermilion action keeps the editorial direction warm. The `#F3EDA0` highlight
+stays fixed. See ADR 0012.
 
 Rejected directions and reasons:
 
-- None. No direction has been rejected yet.
+- `papel-surpresa` - rejected as the default identity; kept as history. Its
+  warm craft language was superseded by the owner's R4 decision.
 
 ## Promotion plan
 

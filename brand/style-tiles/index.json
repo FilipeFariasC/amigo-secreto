@@ -2,13 +2,13 @@
   "$schema": "../schemas/style-tiles.schema.json",
   "schemaVersion": "1.0.0",
   "status": "provisional",
-  "stage": "exploration",
+  "stage": "decided",
   "tiles": [
     {
       "id": "papel-surpresa",
       "path": "style-tiles/tiles/papel-surpresa.md",
       "hypothesis": "Warm paper-and-wax craft identity for a private gift exchange, already implemented and awaiting formal review",
-      "reviewOutcome": "pending",
+      "reviewOutcome": "rejected",
       "assets": ["assets/logos/amigo-secreto-logo.webp", "assets/icons/envelope.svg"],
       "tokens": [
         "color.action.primary",
@@ -82,7 +82,7 @@
       "id": "editorial-calmo-r4",
       "path": "style-tiles/tiles/editorial-calmo-r4.md",
       "hypothesis": "Editorial calmo built on one low-vision legible typeface with a vermilion action, making accessibility the identity",
-      "reviewOutcome": "pending",
+      "reviewOutcome": "selected",
       "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
     },
     {
@@ -94,9 +94,8 @@
     }
   ],
   "notes": [
-    "Eleven directions are in review: the implemented Papel & Surpresa identity, five exploration tiles derived from the inspiration set, and five revisions of editorial calmo (R1-R5).",
-    "The five exploration tiles are hypotheses only; none of their values are promoted into tokens or the product.",
-    "The R1-R5 revisions isolate typography and the brick action color; the #F3EDA0 highlight stays fixed across them.",
+    "The owner selected editorial calmo R4 on 2026-12-18 (ADR 0012); it is the implemented direction.",
+    "papel-surpresa is rejected and kept as history; the other tiles remain provisional alternatives.",
     "Template tiles 01-03 were removed on 2026-12-18 at the owner's request; the decision record records it.",
     "The static preview lives at style-tiles/preview/index.html."
   ]

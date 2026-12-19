@@ -2,7 +2,7 @@
   "$schema": "../schemas/style-tiles.schema.json",
   "schemaVersion": "1.0.0",
   "status": "provisional",
-  "decision": "pending",
+  "decision": "selected",
   "ratings": ["unverified", "fail", "pass", "strong"],
   "criteria": [
     "audience-task-fit",
