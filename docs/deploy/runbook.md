@@ -176,12 +176,29 @@ authoritative.
 
 ### Google login fails
 
+- Login page says `O login não está configurado neste ambiente`: the Worker has
+  no `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` for that environment. Set them as
+  **Secrets** (`npx wrangler secret put ... --env <env>` or dashboard, type
+  Secret) and verify with `npx wrangler secret list --env <env>`. Values saved
+  as plain-text Variables are replaced by `wrangler deploy`, so they appear to
+  need resetting after every deploy; Secrets persist.
 - `redirect_uri_mismatch` / `invalid_client`: compare Google client redirect
   URI, `APP_ORIGIN`, and secrets for that environment; fix and retry.
 - Staging reviewer rejected: confirm the account is both in the Access
   allowlist and a Google testing user for `amigo-secreto-staging`.
 - Worker logs `id_token_rejected`: inspect the `name` field; likely audience,
   nonce, issuer, expiry, or signature mismatch. Never log the token.
+
+### API returns `internal_error` (500)
+
+- The response never carries internals; run `npx wrangler tail --env <env>`
+  and read the `unhandled_request_error` entry (`name` + `message`).
+- `no such table: ...` means the environment's D1 database is missing
+  migrations: run `npm run db:migrate:staging` or `db:migrate:production`, and
+  verify with `npx wrangler d1 migrations list <database> --env <env> --remote`.
+- `... did not persist` means the database write failed; fix the data layer
+  (constraints, schema), not the handler.
+- Do not return the exception detail to clients to "fix" it.
 
 ### Invitation or assignment email fails
 
