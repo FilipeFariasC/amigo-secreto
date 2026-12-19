@@ -422,9 +422,10 @@ a:hover {
 
 .hero-banner img {
   display: block;
-  width: 100%;
-  height: clamp(14rem, 46svh, 29rem);
-  /* Never crop the illustration: fit it whole and let the paper canvas fill the rest. */
+  /* 4:3 art, never cropped: width follows the native 1152px cap and a 75svh height cap. */
+  width: min(100%, 1152px, calc(75svh * 4 / 3));
+  height: auto;
+  margin-inline: auto;
   object-fit: contain;
   background: var(--canvas);
 }

@@ -19,7 +19,7 @@ const primaryLabel = computed(() =>
       <img
         src="/brand/hero-banner-full.webp"
         srcset="/brand/hero-banner-960.webp 960w, /brand/hero-banner-full.webp 1152w"
-        sizes="100vw"
+        sizes="(min-width: 1152px) 1152px, 100vw"
         width="1152"
         height="864"
         alt="Ilustração de amigos trocando presentes embrulhados: dois chegam com caixas, um entrega ajoelhado e uma pessoa sentada aplaude"

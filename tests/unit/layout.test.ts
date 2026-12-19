@@ -31,7 +31,10 @@ describe('app layout', () => {
 
   it('shows the whole hero illustration instead of cropping it', () => {
     const img = css.slice(css.indexOf('.hero-banner img {'))
-    expect(img.slice(0, img.indexOf('}'))).toContain('object-fit: contain')
+    const rule = img.slice(0, img.indexOf('}'))
+    expect(rule).toContain('object-fit: contain')
+    expect(rule).toContain('height: auto')
+    expect(rule).toContain('width: min(100%, 1152px, calc(75svh * 4 / 3))')
   })
 
   it('floats the API warning over the hero banner', () => {
