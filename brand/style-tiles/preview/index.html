@@ -11,6 +11,60 @@
         font-display: swap;
         font-weight: 100 900;
       }
+      @font-face {
+        font-family: 'Archivo';
+        src: url('../../assets/fonts/archivo-latin-600.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 600;
+      }
+      @font-face {
+        font-family: 'Public Sans';
+        src: url('../../assets/fonts/public-sans-latin-400.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: 'Instrument Serif';
+        src: url('../../assets/fonts/instrument-serif-latin-400.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: 'Schibsted Grotesk';
+        src: url('../../assets/fonts/schibsted-grotesk-latin-600.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 600;
+      }
+      @font-face {
+        font-family: 'Hanken Grotesk';
+        src: url('../../assets/fonts/hanken-grotesk-latin-400.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: 'IBM Plex Mono';
+        src: url('../../assets/fonts/ibm-plex-mono-latin-500.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 500;
+      }
+      @font-face {
+        font-family: 'Atkinson Hyperlegible Next';
+        src: url('../../assets/fonts/atkinson-hyperlegible-next-latin-400.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: 'Newsreader';
+        src: url('../../assets/fonts/newsreader-latin-500.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 500;
+      }
+      @font-face {
+        font-family: 'Instrument Sans';
+        src: url('../../assets/fonts/instrument-sans-latin-400.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 400;
+      }
       * {
         box-sizing: border-box;
       }
@@ -116,6 +170,7 @@
       .display {
         margin: 0;
         font-family: var(--display);
+        font-weight: var(--display-weight, 400);
         font-size: clamp(1.4rem, 3vw, 2.2rem);
         line-height: 1.15;
       }
@@ -126,7 +181,8 @@
       }
       .mono {
         margin: 0;
-        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-family: var(--mono, ui-monospace, Menlo, Consolas, monospace);
+        font-weight: var(--mono-weight, 400);
         font-size: 0.85rem;
         letter-spacing: 0.06em;
         color: var(--muted);
@@ -262,16 +318,20 @@
         exploration tiles built from the inspiration set. No direction is approved.
       </p>
       <p class="fine">
-        Generated 2026-12-18. Only Fraunces is bundled; other proposed fonts are licensed
-        open-source families that render from local stacks when installed. Contrast values were
-        computed with the WCAG 2.x formula.
+        Generated 2026-12-18. Bundled fonts: Fraunces for the implemented identity and the latin
+        subsets used by the editorial calmo revisions. Other proposed families render from local
+        stacks when installed. Contrast values were computed with the WCAG 2.x formula.
       </p>
       <nav>
         <a href="#papel-surpresa">papel &amp; surpresa</a
         ><a href="#festa-colorida">festa colorida</a><a href="#editorial-calmo">editorial calmo</a
         ><a href="#noite-de-encontro">noite de encontro</a
-        ><a href="#traco-de-amizade">traço de amizade</a
-        ><a href="#carimbo-postal">carimbo postal</a>
+        ><a href="#traco-de-amizade">traço de amizade</a><a href="#carimbo-postal">carimbo postal</a
+        ><a href="#editorial-calmo-r1">editorial calmo · r1 grotesk tight</a
+        ><a href="#editorial-calmo-r2">editorial calmo · r2 editorial serif</a
+        ><a href="#editorial-calmo-r3">editorial calmo · r3 mono labels</a
+        ><a href="#editorial-calmo-r4">editorial calmo · r4 legibility first</a
+        ><a href="#editorial-calmo-r5">editorial calmo · r5 brick-free control</a>
       </nav>
     </header>
     <main>
@@ -293,6 +353,9 @@
           --display: Fraunces, 'Iowan Old Style', Georgia, serif;
           --body: ui-sans-serif, system-ui, sans-serif;
           --radius: 12px;
+          --display-weight: 400;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
         "
       >
         <header class="tile-head">
@@ -392,6 +455,9 @@
           --display: 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif;
           --body: ui-sans-serif, system-ui, sans-serif;
           --radius: 16px;
+          --display-weight: 400;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
         "
       >
         <header class="tile-head">
@@ -494,6 +560,9 @@
           --display: 'Archivo', 'Arial Narrow', 'Helvetica Neue', sans-serif;
           --body: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
           --radius: 0;
+          --display-weight: 400;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
         "
       >
         <header class="tile-head">
@@ -592,6 +661,9 @@
           --display: Fraunces, Georgia, serif;
           --body: ui-sans-serif, system-ui, sans-serif;
           --radius: 20px;
+          --display-weight: 400;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
         "
       >
         <header class="tile-head">
@@ -694,6 +766,9 @@
           --display: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
           --body: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
           --radius: 12px;
+          --display-weight: 400;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
         "
       >
         <header class="tile-head">
@@ -792,6 +867,9 @@
           --display: 'Space Grotesk', 'Segoe UI', sans-serif;
           --body: ui-sans-serif, system-ui, sans-serif;
           --radius: 8px;
+          --display-weight: 400;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
         "
       >
         <header class="tile-head">
@@ -872,6 +950,510 @@
         <p class="note">
           Contrast: ink on paper 11.78:1, white on stamp 4.96:1, white on teal 5.96:1.
         </p>
+      </section>
+      <section
+        class="tile"
+        id="editorial-calmo-r1"
+        style="
+          --bg: #f7f5f0;
+          --ink: #242429;
+          --muted: #66666b;
+          --surface: #f7f5f0;
+          --border: #242429;
+          --primary: #b23a2b;
+          --primary-text: #ffffff;
+          --link: #242429;
+          --accent: #f3eda0;
+          --alert-bg: #f3eda0;
+          --alert-ink: #242429;
+          --display: 'Archivo', 'Arial Narrow', sans-serif;
+          --body: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+          --radius: 0;
+          --display-weight: 600;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">revision · exploration</p>
+          <h2>editorial calmo · r1 grotesk tight</h2>
+          <p class="hypothesis">
+            Tight, heavy grotesk display with a cinnabar action; a confident magazine cover.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #f7f5f0"></span>
+            <figcaption>canvas<br /><code>#F7F5F0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #242429"></span>
+            <figcaption>ink<br /><code>#242429</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #f3eda0"></span>
+            <figcaption>highlight<br /><code>#F3EDA0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #b23a2b"></span>
+            <figcaption>cinnabar · action<br /><code>#B23A2B</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #66666b"></span>
+            <figcaption>muted<br /><code>#66666B</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Trocas de presente sem complicação.</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Criar evento</button>
+            <a class="link" href="#editorial-calmo-r1">explorar todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="editorial-calmo-r1-email">seu e-mail</label>
+            <input
+              id="editorial-calmo-r1-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="editorial-calmo-r1-err"
+            />
+            <p class="error" id="editorial-calmo-r1-err">informe um e-mail válido.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> o sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Festa da firma</h3>
+            <p>24 de dezembro · 18 participantes</p>
+            <button class="btn" type="button">abrir evento →</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Trocas de presente sem complicação.</dd>
+          <dt>cta</dt>
+          <dd>Ver todos os eventos →</dd>
+          <dt>empty</dt>
+          <dd>nada por aqui ainda</dd>
+          <dt>error</dt>
+          <dd>não foi possível enviar. tente de novo.</dd>
+          <dt>success</dt>
+          <dd>tudo certo. convite a caminho.</dd>
+        </dl>
+        <p class="note">
+          Contrast: ink on canvas 14.18:1, white on cinnabar 5.94:1, cinnabar on canvas 5.46:1.
+        </p>
+      </section>
+      <section
+        class="tile"
+        id="editorial-calmo-r2"
+        style="
+          --bg: #f7f5f0;
+          --ink: #242429;
+          --muted: #66666b;
+          --surface: #f7f5f0;
+          --border: #242429;
+          --primary: #a9432b;
+          --primary-text: #ffffff;
+          --link: #242429;
+          --accent: #f3eda0;
+          --alert-bg: #f3eda0;
+          --alert-ink: #242429;
+          --display: 'Instrument Serif', Georgia, serif;
+          --body: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+          --radius: 0;
+          --display-weight: 400;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">revision · exploration</p>
+          <h2>editorial calmo · r2 editorial serif</h2>
+          <p class="hypothesis">
+            High-contrast serif display with a terracotta action; a warm printed invitation.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #f7f5f0"></span>
+            <figcaption>canvas<br /><code>#F7F5F0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #242429"></span>
+            <figcaption>ink<br /><code>#242429</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #f3eda0"></span>
+            <figcaption>highlight<br /><code>#F3EDA0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #a9432b"></span>
+            <figcaption>terracotta · action<br /><code>#A9432B</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #66666b"></span>
+            <figcaption>muted<br /><code>#66666B</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Trocas de presente sem complicação.</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Criar evento</button>
+            <a class="link" href="#editorial-calmo-r2">explorar todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="editorial-calmo-r2-email">seu e-mail</label>
+            <input
+              id="editorial-calmo-r2-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="editorial-calmo-r2-err"
+            />
+            <p class="error" id="editorial-calmo-r2-err">informe um e-mail válido.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> o sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Festa da firma</h3>
+            <p>24 de dezembro · 18 participantes</p>
+            <button class="btn" type="button">abrir evento →</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Trocas de presente sem complicação.</dd>
+          <dt>cta</dt>
+          <dd>Ver todos os eventos →</dd>
+          <dt>empty</dt>
+          <dd>nada por aqui ainda</dd>
+          <dt>error</dt>
+          <dd>não foi possível enviar. tente de novo.</dd>
+          <dt>success</dt>
+          <dd>tudo certo. convite a caminho.</dd>
+        </dl>
+        <p class="note">
+          Contrast: ink on canvas 14.18:1, white on terracotta 5.96:1, terracotta on canvas 5.47:1.
+        </p>
+      </section>
+      <section
+        class="tile"
+        id="editorial-calmo-r3"
+        style="
+          --bg: #f7f5f0;
+          --ink: #242429;
+          --muted: #66666b;
+          --surface: #f7f5f0;
+          --border: #242429;
+          --primary: #8e2a24;
+          --primary-text: #ffffff;
+          --link: #242429;
+          --accent: #f3eda0;
+          --alert-bg: #f3eda0;
+          --alert-ink: #242429;
+          --display: 'Schibsted Grotesk', 'Segoe UI', sans-serif;
+          --body: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+          --radius: 0;
+          --display-weight: 600;
+          --mono-weight: 500;
+          --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">revision · exploration</p>
+          <h2>editorial calmo · r3 mono labels</h2>
+          <p class="hypothesis">
+            Monospace for every piece of data, oxblood action; a precise stamped record.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #f7f5f0"></span>
+            <figcaption>canvas<br /><code>#F7F5F0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #242429"></span>
+            <figcaption>ink<br /><code>#242429</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #f3eda0"></span>
+            <figcaption>highlight<br /><code>#F3EDA0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #8e2a24"></span>
+            <figcaption>oxblood · action<br /><code>#8E2A24</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #66666b"></span>
+            <figcaption>muted<br /><code>#66666B</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Trocas de presente sem complicação.</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Criar evento</button>
+            <a class="link" href="#editorial-calmo-r3">explorar todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="editorial-calmo-r3-email">seu e-mail</label>
+            <input
+              id="editorial-calmo-r3-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="editorial-calmo-r3-err"
+            />
+            <p class="error" id="editorial-calmo-r3-err">informe um e-mail válido.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> o sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Festa da firma</h3>
+            <p>24 de dezembro · 18 participantes</p>
+            <button class="btn" type="button">abrir evento →</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Trocas de presente sem complicação.</dd>
+          <dt>cta</dt>
+          <dd>Ver todos os eventos →</dd>
+          <dt>empty</dt>
+          <dd>nada por aqui ainda</dd>
+          <dt>error</dt>
+          <dd>não foi possível enviar. tente de novo.</dd>
+          <dt>success</dt>
+          <dd>tudo certo. convite a caminho.</dd>
+        </dl>
+        <p class="note">
+          Contrast: ink on canvas 14.18:1, white on oxblood 8.38:1, oxblood on canvas 7.69:1.
+        </p>
+      </section>
+      <section
+        class="tile"
+        id="editorial-calmo-r4"
+        style="
+          --bg: #f7f5f0;
+          --ink: #242429;
+          --muted: #66666b;
+          --surface: #f7f5f0;
+          --border: #242429;
+          --primary: #b5361f;
+          --primary-text: #ffffff;
+          --link: #242429;
+          --accent: #f3eda0;
+          --alert-bg: #f3eda0;
+          --alert-ink: #242429;
+          --display: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+          --body: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+          --radius: 0;
+          --display-weight: 400;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">revision · exploration</p>
+          <h2>editorial calmo · r4 legibility first</h2>
+          <p class="hypothesis">
+            One low-vision legible face everywhere with a vermilion action; accessibility as
+            identity.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #f7f5f0"></span>
+            <figcaption>canvas<br /><code>#F7F5F0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #242429"></span>
+            <figcaption>ink<br /><code>#242429</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #f3eda0"></span>
+            <figcaption>highlight<br /><code>#F3EDA0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #b5361f"></span>
+            <figcaption>vermilion · action<br /><code>#B5361F</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #66666b"></span>
+            <figcaption>muted<br /><code>#66666B</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Trocas de presente sem complicação.</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Criar evento</button>
+            <a class="link" href="#editorial-calmo-r4">explorar todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="editorial-calmo-r4-email">seu e-mail</label>
+            <input
+              id="editorial-calmo-r4-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="editorial-calmo-r4-err"
+            />
+            <p class="error" id="editorial-calmo-r4-err">informe um e-mail válido.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> o sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Festa da firma</h3>
+            <p>24 de dezembro · 18 participantes</p>
+            <button class="btn" type="button">abrir evento →</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Trocas de presente sem complicação.</dd>
+          <dt>cta</dt>
+          <dd>Ver todos os eventos →</dd>
+          <dt>empty</dt>
+          <dd>nada por aqui ainda</dd>
+          <dt>error</dt>
+          <dd>não foi possível enviar. tente de novo.</dd>
+          <dt>success</dt>
+          <dd>tudo certo. convite a caminho.</dd>
+        </dl>
+        <p class="note">
+          Contrast: ink on canvas 14.18:1, white on vermilion 5.98:1, vermilion on canvas 5.49:1.
+        </p>
+      </section>
+      <section
+        class="tile"
+        id="editorial-calmo-r5"
+        style="
+          --bg: #f7f5f0;
+          --ink: #242429;
+          --muted: #66666b;
+          --surface: #f7f5f0;
+          --border: #242429;
+          --primary: #242429;
+          --primary-text: #ffffff;
+          --link: #242429;
+          --accent: #f3eda0;
+          --alert-bg: #f3eda0;
+          --alert-ink: #242429;
+          --display: 'Newsreader', Georgia, serif;
+          --body: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+          --radius: 0;
+          --display-weight: 500;
+          --mono-weight: 400;
+          --mono: ui-monospace, Menlo, Consolas, monospace;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">revision · exploration</p>
+          <h2>editorial calmo · r5 brick-free control</h2>
+          <p class="hypothesis">
+            Ink action with brick reserved for attention; tests whether the action needs warmth.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #f7f5f0"></span>
+            <figcaption>canvas<br /><code>#F7F5F0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #242429"></span>
+            <figcaption>ink · action<br /><code>#242429</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #f3eda0"></span>
+            <figcaption>highlight<br /><code>#F3EDA0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #c03b2e"></span>
+            <figcaption>brick · attention<br /><code>#C03B2E</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #66666b"></span>
+            <figcaption>muted<br /><code>#66666B</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Trocas de presente sem complicação.</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Criar evento</button>
+            <a class="link" href="#editorial-calmo-r5">explorar todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="editorial-calmo-r5-email">seu e-mail</label>
+            <input
+              id="editorial-calmo-r5-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="editorial-calmo-r5-err"
+            />
+            <p class="error" id="editorial-calmo-r5-err">informe um e-mail válido.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> o sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Festa da firma</h3>
+            <p>24 de dezembro · 18 participantes</p>
+            <button class="btn" type="button">abrir evento →</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Trocas de presente sem complicação.</dd>
+          <dt>cta</dt>
+          <dd>Ver todos os eventos →</dd>
+          <dt>empty</dt>
+          <dd>nada por aqui ainda</dd>
+          <dt>error</dt>
+          <dd>não foi possível enviar. tente de novo.</dd>
+          <dt>success</dt>
+          <dd>tudo certo. convite a caminho.</dd>
+        </dl>
+        <p class="note">Contrast: white on ink 15.44:1, brick on canvas 4.93:1 (attention only).</p>
       </section>
     </main>
     <footer>

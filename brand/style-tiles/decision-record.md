@@ -19,6 +19,10 @@ Decision: pending
 - `papel-surpresa` - the implemented warm paper-and-wax direction, in review.
 - `festa-colorida` - saturated illustrated celebration, warm and playful.
 - `editorial-calmo` - sparse type-led editorial layout with one highlight.
+- `editorial-calmo-r1` to `r5` - five revisions of `editorial-calmo` that
+  isolate typography and the brick action color (tight grotesk, serif display,
+  mono labels, legibility-first, and an ink action with brick reserved for
+  attention). The `#F3EDA0` highlight is fixed across them.
 - `noite-de-encontro` - cozy evening gathering on a plum night canvas.
 - `traco-de-amizade` - hand-drawn line direction with two spot colors.
 - `carimbo-postal` - postal stamps, postmarks, and perforations.

@@ -56,11 +56,47 @@
       "reviewOutcome": "pending",
       "assets": ["assets/icons/envelope.svg", "assets/icons/tag.svg"],
       "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "editorial-calmo-r1",
+      "path": "style-tiles/tiles/editorial-calmo-r1.md",
+      "hypothesis": "Editorial calmo with a tight heavy grotesk and a cinnabar action, reading as a confident magazine cover",
+      "reviewOutcome": "pending",
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "editorial-calmo-r2",
+      "path": "style-tiles/tiles/editorial-calmo-r2.md",
+      "hypothesis": "Editorial calmo with a high-contrast serif display and a terracotta action, reading as a warm printed invitation",
+      "reviewOutcome": "pending",
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "editorial-calmo-r3",
+      "path": "style-tiles/tiles/editorial-calmo-r3.md",
+      "hypothesis": "Editorial calmo with monospace data labels and an oxblood action, reading as a precise stamped record",
+      "reviewOutcome": "pending",
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "editorial-calmo-r4",
+      "path": "style-tiles/tiles/editorial-calmo-r4.md",
+      "hypothesis": "Editorial calmo built on one low-vision legible typeface with a vermilion action, making accessibility the identity",
+      "reviewOutcome": "pending",
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "editorial-calmo-r5",
+      "path": "style-tiles/tiles/editorial-calmo-r5.md",
+      "hypothesis": "Editorial calmo with an ink action and brick reserved for attention, testing whether the action needs warmth",
+      "reviewOutcome": "pending",
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
     }
   ],
   "notes": [
-    "Six directions are in review: the implemented Papel & Surpresa identity and five exploration tiles derived from the inspiration set.",
+    "Eleven directions are in review: the implemented Papel & Surpresa identity, five exploration tiles derived from the inspiration set, and five revisions of editorial calmo (R1-R5).",
     "The five exploration tiles are hypotheses only; none of their values are promoted into tokens or the product.",
+    "The R1-R5 revisions isolate typography and the brick action color; the #F3EDA0 highlight stays fixed across them.",
     "Template tiles 01-03 were removed on 2026-12-18 at the owner's request; the decision record records it.",
     "The static preview lives at style-tiles/preview/index.html."
   ]

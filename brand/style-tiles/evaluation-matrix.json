@@ -165,6 +165,100 @@
         "Metaphor clarity: email vs physical mail",
         "Decorative stamps must never look like real postage"
       ]
+    },
+    {
+      "tileId": "editorial-calmo-r1",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "pass",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "pass",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": ["brand/style-tiles/tiles/editorial-calmo-r1.md", "brand/assets/fonts/"],
+      "openQuestions": ["Tight leading with pt-BR accents", "Archivo subset weight coverage"]
+    },
+    {
+      "tileId": "editorial-calmo-r2",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "pass",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "pass",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": ["brand/style-tiles/tiles/editorial-calmo-r2.md", "brand/assets/fonts/"],
+      "openQuestions": ["Serif display in operational screens", "Instrument Serif has regular only"]
+    },
+    {
+      "tileId": "editorial-calmo-r3",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "pass",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "pass",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": ["brand/style-tiles/tiles/editorial-calmo-r3.md", "brand/assets/fonts/"],
+      "openQuestions": ["Three families for one product", "Mono label scanning in pt-BR"]
+    },
+    {
+      "tileId": "editorial-calmo-r4",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "pass",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "pass",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": [
+        "brand/style-tiles/tiles/editorial-calmo-r4.md",
+        "brand/assets/fonts/atkinson-hyperlegible-next-latin-400.woff2"
+      ],
+      "openQuestions": [
+        "Single family flattens display voice",
+        "Atkinson Hyperlegible Next weight range"
+      ]
+    },
+    {
+      "tileId": "editorial-calmo-r5",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "unverified",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "pass",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": ["brand/style-tiles/tiles/editorial-calmo-r5.md", "brand/assets/fonts/"],
+      "openQuestions": [
+        "Brick focus ring is 2.86:1 against ink fills",
+        "Does the product need a warm action color?"
+      ]
     }
   ]
 }
