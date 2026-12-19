@@ -66,8 +66,9 @@ text and an icon or label.
 - Main logo: the user-supplied pixel-art **amigo secreto** artwork, used
   unchanged as the primary logo in the header, login page, footer, and favicon
   (`public/brand/amigo-secreto-logo.png` and the optimized `.webp`). Do not
-  redraw, recolor, or crop it; the brand name text beside it provides the
-  accessible name, so the image is decorative (`alt=""`).
+  redraw, recolor, or crop it; the artwork stays centered on a square 1:1
+  canvas. The brand name text beside it provides the accessible name, so the
+  image is decorative (`alt=""`).
 - Supporting illustrations: `public/brand/{envelope,box,tag}.svg` - line art
   recolored to ink, canvas, and vermilion. All SVGs have a `viewBox`, no
   scripts, no external references, and decorative `alt=""` usage.
