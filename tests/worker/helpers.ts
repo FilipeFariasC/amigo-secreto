@@ -93,6 +93,7 @@ export interface EventOverrides {
   startsAtLocal?: string
   deadlineLocal?: string
   revealToOrganizer?: boolean
+  showGroupHints?: boolean
   budget?: { minMinor?: number; maxMinor: number } | null
 }
 

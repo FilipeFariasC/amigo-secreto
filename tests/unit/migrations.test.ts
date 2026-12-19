@@ -260,6 +260,29 @@ describe('migration 0005_invitation_email_disabled', () => {
   })
 })
 
+describe('migration 0007_group_hints_setting', () => {
+  it('adds the opt-in flag, keeps existing events visible, and hides new ones', () => {
+    const db = schemaWithEvent()
+    db.exec(migrationSql('0007_group_hints_setting.sql'))
+
+    expect(db.prepare("SELECT show_group_hints FROM events WHERE id = 'event-1'").get()).toEqual({
+      show_group_hints: 1,
+    })
+
+    db.prepare(
+      `INSERT INTO events
+         (id, organizer_id, title, location, timezone, starts_at, invitation_deadline,
+          created_at, updated_at)
+       VALUES ('event-2', 'user-1', 'New event', 'Room', 'UTC', '2030-12-24T20:00:00.000Z',
+               '2030-12-20T20:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    ).run()
+    expect(db.prepare("SELECT show_group_hints FROM events WHERE id = 'event-2'").get()).toEqual({
+      show_group_hints: 0,
+    })
+    db.close()
+  })
+})
+
 describe('migration 0006_open_invites_and_email_resend', () => {
   it('adds invite kinds and resend metadata while preserving existing rows', () => {
     const db = schemaWithEvent()

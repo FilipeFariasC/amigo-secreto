@@ -43,7 +43,7 @@ All API responses are `Cache-Control: no-store`.
 | GET    | `/api/events`                                      | member    | Events the user participates in, archived excluded                                          |
 | POST   | `/api/events`                                      | user      | Create event; organizer membership created atomically                                       |
 | GET    | `/api/events/:eventId`                             | member    | Role-aware detail (invitations only for organizer)                                          |
-| PATCH  | `/api/events/:eventId/settings`                    | organizer | `{ revealToOrganizer?, budget? }` while collecting only                                     |
+| PATCH  | `/api/events/:eventId/settings`                    | organizer | `{ revealToOrganizer?, showGroupHints?, budget? }` while collecting only                    |
 | PUT    | `/api/events/:eventId/wishlist`                    | member    | Set/clear own wishlist (`{ content }`)                                                      |
 | DELETE | `/api/events/:eventId/participants/:participantId` | organizer | Before the draw; organizer cannot be removed                                                |
 | POST   | `/api/events/:eventId/draw`                        | organizer | ≥3 accepted (deadline not required); revokes pending invitations; idempotent; queues emails |
@@ -71,10 +71,12 @@ least `minMinor`, both are safe integers in centavos up to `99_999_999`.
 `currency` is always `BRL`.
 
 `EventDetail` includes `budget` (`EventBudget | null`), each accepted
-participant's `wishlist` (`string | null`), `myAssignment` with
+participant's `wishlist` (`string | null`; other participants' hints are only
+included when the event has `showGroupHints` on, the viewer's own is always
+included), `myAssignment` with
 `receiverWishlist`, and (for the organizer after a draw) `assignmentEmails`:
 `{ total, pending, sent, failed, unknown }` or `null`. `PATCH /api/events/:eventId/settings` accepts
-`revealToOrganizer` and/or `budget` (`null` clears it); omitted fields stay
+`revealToOrganizer`, `showGroupHints`, and/or `budget` (`null` clears it); omitted fields stay
 unchanged. Both are organizer-only and return 409 `settings_locked` after the
 draw.
 

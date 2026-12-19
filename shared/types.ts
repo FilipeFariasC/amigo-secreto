@@ -102,6 +102,7 @@ export interface EventDetail {
   deadline: string
   status: EventStatus
   revealToOrganizer: boolean
+  showGroupHints: boolean
   budget: EventBudget | null
   role: ParticipantRole
   organizer: { name: string; pictureUrl: string | null }

@@ -11,6 +11,7 @@ export interface EventRow {
   invitation_deadline: string
   status: EventStatus
   reveal_to_organizer: number
+  show_group_hints: number
   draw_started_at: string | null
   drawn_at: string | null
   archived_at: string | null
@@ -33,6 +34,7 @@ export interface NewEvent {
   startsAt: string
   deadline: string
   revealToOrganizer: boolean
+  showGroupHints: boolean
   budget: { minMinor: number; maxMinor: number } | null
   now: string
 }
@@ -63,8 +65,9 @@ const insertEventStatement = (db: D1Database, event: NewEvent): D1PreparedStatem
     .prepare(
       `INSERT INTO events
          (id, organizer_id, title, description, location, timezone, starts_at,
-          invitation_deadline, status, reveal_to_organizer, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'collecting', ?, ?, ?)`,
+          invitation_deadline, status, reveal_to_organizer, show_group_hints,
+          created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'collecting', ?, ?, ?, ?)`,
     )
     .bind(
       event.id,
@@ -76,6 +79,7 @@ const insertEventStatement = (db: D1Database, event: NewEvent): D1PreparedStatem
       event.startsAt,
       event.deadline,
       event.revealToOrganizer ? 1 : 0,
+      event.showGroupHints ? 1 : 0,
       event.now,
       event.now,
     )
@@ -153,6 +157,7 @@ export const markDrawnStatement = (
 
 export interface EventSettingsUpdate {
   revealToOrganizer?: boolean
+  showGroupHints?: boolean
   budget?: { minMinor: number; maxMinor: number } | null
 }
 
@@ -169,14 +174,17 @@ export const updateEventSettings = async (
 ): Promise<number> => {
   const reveal =
     settings.revealToOrganizer === undefined ? null : settings.revealToOrganizer ? 1 : 0
+  const showHints = settings.showGroupHints === undefined ? null : settings.showGroupHints ? 1 : 0
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
         `UPDATE events
-         SET reveal_to_organizer = COALESCE(?, reveal_to_organizer), updated_at = ?
+         SET reveal_to_organizer = COALESCE(?, reveal_to_organizer),
+             show_group_hints = COALESCE(?, show_group_hints),
+             updated_at = ?
          WHERE id = ? AND status = 'collecting'`,
       )
-      .bind(reveal, now, eventId),
+      .bind(reveal, showHints, now, eventId),
   ]
 
   if (settings.budget === null) {

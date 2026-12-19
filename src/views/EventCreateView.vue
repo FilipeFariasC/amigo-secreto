@@ -19,6 +19,7 @@ const form = reactive({
   startsAtLocal: '',
   deadlineLocal: '',
   revealToOrganizer: false,
+  showGroupHints: false,
   budgetMin: '',
   budgetMax: '',
 })
@@ -69,6 +70,7 @@ const submit = async (): Promise<void> => {
       startsAtLocal: form.startsAtLocal,
       deadlineLocal: form.deadlineLocal,
       revealToOrganizer: form.revealToOrganizer,
+      showGroupHints: form.showGroupHints,
       budget: parsedBudget.budget,
     })
 
@@ -168,6 +170,16 @@ const submit = async (): Promise<void> => {
       <div class="field field-inline">
         <input id="reveal" v-model="form.revealToOrganizer" type="checkbox" class="checkbox" />
         <label for="reveal">Ver o mapa completo de atribuições após o sorteio</label>
+      </div>
+
+      <div class="field field-inline">
+        <input
+          id="show-group-hints"
+          v-model="form.showGroupHints"
+          type="checkbox"
+          class="checkbox"
+        />
+        <label for="show-group-hints">Mostrar as pistas do grupo para os participantes</label>
       </div>
 
       <section class="gift-card form-section" aria-labelledby="budget-heading">

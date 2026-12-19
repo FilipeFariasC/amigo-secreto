@@ -14,7 +14,7 @@ The UI is in Brazilian Portuguese. Technical documentation under `docs/` is in E
 - Unique, hashed, single-use invitation links, plus one reusable open link per event until the deadline. Authentication is required before the link can be used; unauthenticated visitors are redirected to login and returned to the confirmation screen.
 - WhatsApp sharing for active invitations: the organizer opens WhatsApp with a prefilled message (event title and deadline, organizer name, and invite link). The action runs in the browser with no server-side send and collects no phone numbers.
 - Acceptance deadline per event. With enough participants, the organizer can draw before it passes; drawing closes pending invitations.
-- Optional BRL gift spending range set by the organizer and locked after the draw, plus one plain-text wishlist hint per participant visible only to accepted members.
+- Optional BRL gift spending range set by the organizer and locked after the draw, plus one plain-text wishlist hint per participant: your own is always visible to you, and the organizer chooses whether the group sees the others.
 - Minimum of three accepted participants; organizer can remove participants before the draw.
 - Atomic and idempotent draw: one-to-one assignments, no self-assignment, single cycle. It cannot run twice.
 - Sealed-envelope reveal: the recipient name and latest hint appear only after “Abrir meu amigo secreto”, respecting `prefers-reduced-motion`.
@@ -121,7 +121,7 @@ Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAuth
 - [Operations and deployment](docs/operations.md)
 - [Deployment guide](docs/deploy/README.md)
 - [Privacy and retention](docs/privacy.md)
-- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md) · [link rotation](docs/adr/0010-invitation-link-rotation.md) · [brand specification](docs/adr/0011-brand-specification-package.md) · [R4 as the default identity](docs/adr/0012-editorial-calm-r4-default.md)
+- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md) · [link rotation](docs/adr/0010-invitation-link-rotation.md) · [brand specification](docs/adr/0011-brand-specification-package.md) · [R4 as the default identity](docs/adr/0012-editorial-calm-r4-default.md) · [opt-in group hints](docs/adr/0014-group-hints-opt-in.md)
 
 ## Known limitations
 

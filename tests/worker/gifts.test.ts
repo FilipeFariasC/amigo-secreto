@@ -125,7 +125,7 @@ describe('event budgets', () => {
 describe('participant wishlists', () => {
   it('stores, updates, and clears only the caller wishlist', async () => {
     const { organizer, first } = await setupClients()
-    const event = await createEvent(organizer)
+    const event = await createEvent(organizer, { showGroupHints: true })
     await joinEvent(organizer, event.id, first)
 
     const saved = await first.put(`/api/events/${event.id}/wishlist`, {
@@ -240,6 +240,75 @@ describe('participant wishlists', () => {
 
     const detail = await getJson<{ event: EventDetail }>(await giver.get(`/api/events/${event.id}`))
     expect(detail.event.myAssignment?.receiverWishlist).toBe('Pista nova')
+  })
+})
+
+describe('group hints opt-in', () => {
+  it('hides other participants hints by default but keeps the viewer own', async () => {
+    const { organizer, first } = await setupClients()
+    const event = await createEvent(organizer)
+    await joinEvent(organizer, event.id, first)
+    expect(
+      (await first.put(`/api/events/${event.id}/wishlist`, { content: 'Pista do primeiro' }))
+        .status,
+    ).toBe(200)
+    expect(
+      (await organizer.put(`/api/events/${event.id}/wishlist`, { content: 'Pista do organizador' }))
+        .status,
+    ).toBe(200)
+
+    const organizerDetail = await getJson<{ event: EventDetail }>(
+      await organizer.get(`/api/events/${event.id}`),
+    )
+    expect(organizerDetail.event.showGroupHints).toBe(false)
+    expect(participantWishlist(organizerDetail.event, first)).toBeNull()
+    expect(participantWishlist(organizerDetail.event, organizer)).toBe('Pista do organizador')
+
+    const firstDetail = await getJson<{ event: EventDetail }>(
+      await first.get(`/api/events/${event.id}`),
+    )
+    expect(participantWishlist(firstDetail.event, organizer)).toBeNull()
+    expect(participantWishlist(firstDetail.event, first)).toBe('Pista do primeiro')
+  })
+
+  it('shares every hint when the organizer opts in', async () => {
+    const { organizer, first, second } = await setupClients()
+    const event = await createEvent(organizer, { showGroupHints: true })
+    await joinEvent(organizer, event.id, first)
+    await joinEvent(organizer, event.id, second)
+    await first.put(`/api/events/${event.id}/wishlist`, { content: 'Pista A' })
+    await second.put(`/api/events/${event.id}/wishlist`, { content: 'Pista B' })
+
+    const detail = await getJson<{ event: EventDetail }>(await first.get(`/api/events/${event.id}`))
+    expect(detail.event.showGroupHints).toBe(true)
+    expect(participantWishlist(detail.event, second)).toBe('Pista B')
+    expect(participantWishlist(detail.event, first)).toBe('Pista A')
+  })
+
+  it('lets the organizer toggle group hints while collecting', async () => {
+    const { organizer, first } = await setupClients()
+    const event = await createEvent(organizer)
+    await joinEvent(organizer, event.id, first)
+    await first.put(`/api/events/${event.id}/wishlist`, { content: 'Pista' })
+
+    const enabled = await organizer.patch(`/api/events/${event.id}/settings`, {
+      showGroupHints: true,
+    })
+    expect(enabled.status).toBe(200)
+    expect(((await enabled.json()) as { event: EventDetail }).event.showGroupHints).toBe(true)
+    const visible = await getJson<{ event: EventDetail }>(
+      await organizer.get(`/api/events/${event.id}`),
+    )
+    expect(participantWishlist(visible.event, first)).toBe('Pista')
+
+    const disabled = await organizer.patch(`/api/events/${event.id}/settings`, {
+      showGroupHints: false,
+    })
+    expect(disabled.status).toBe(200)
+    const hidden = await getJson<{ event: EventDetail }>(
+      await organizer.get(`/api/events/${event.id}`),
+    )
+    expect(participantWishlist(hidden.event, first)).toBeNull()
   })
 })
 

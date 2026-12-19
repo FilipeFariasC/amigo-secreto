@@ -162,9 +162,10 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
   include participant hints.
 - Each accepted participant can set, update, or clear only their own plain-text
   wishlist (up to 2,000 characters). Non-members and removed participants get
-  `404`. Hints are visible to accepted event members, stay editable after the
-  draw until archival, and are rendered strictly as text (Vue interpolation; no
-  HTML or link previews).
+  `404`. The viewer always sees their own hint; other participants' hints are
+  included only when the event's `showGroupHints` setting is on (organizer
+  opt-in, default off). Hints stay editable after the draw until archival and
+  are rendered strictly as text (Vue interpolation; no HTML or link previews).
 - When the draw exists, the event page presents the assignment inside a sealed
   envelope. The recipient name appears only after the user activates “Abrir meu
   amigo secreto”, with reduced-motion users receiving the final state

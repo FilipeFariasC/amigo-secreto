@@ -350,6 +350,21 @@ const changeReveal = async (next: boolean): Promise<void> => {
   }
 }
 
+const changeGroupHints = async (next: boolean): Promise<void> => {
+  if (!event.value) return
+  resetMessages()
+  busy.value = true
+  try {
+    const response = await api.updateSettings(event.value.id, { showGroupHints: next })
+    event.value = response.event
+  } catch (problem) {
+    actionError.value = messageFor(problem)
+    await load()
+  } finally {
+    busy.value = false
+  }
+}
+
 const emailsNeedRetry = computed(() => {
   const summary = event.value?.assignmentEmails
   if (!summary) return false
@@ -765,6 +780,20 @@ const retryAssignmentEmails = async (): Promise<void> => {
               />
               <label for="reveal-toggle" class="reveal-toggle-label"
                 >Mostrar o mapa de atribuições após o sorteio</label
+              >
+            </div>
+
+            <div class="field field-inline">
+              <input
+                id="group-hints-toggle"
+                type="checkbox"
+                class="checkbox"
+                :checked="event.showGroupHints"
+                :disabled="busy || !event.permissions.canChangeSettings"
+                @change="changeGroupHints(($event.target as HTMLInputElement).checked)"
+              />
+              <label for="group-hints-toggle" class="reveal-toggle-label"
+                >Mostrar as pistas do grupo para os participantes</label
               >
             </div>
 

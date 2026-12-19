@@ -11,23 +11,23 @@ Paraíba, Brazil. Privacy contact: `contato@filipefariasc.dev`. Last updated:
 
 ## Data inventory
 
-| Data                                              | Where                            | Purpose                                                      | Retention                                               |
-| ------------------------------------------------- | -------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------- |
-| Login identity (`provider`, `provider_subject`)   | D1 `auth_identities`             | Stable identity, provider-neutral                            | Until erasure request; not recycled                     |
-| Legacy Google subject (`google_sub`)              | D1 `users`                       | Rollback compatibility only                                  | Same as account; removed in a later contract migration  |
-| Name, e-mail, verified-e-mail flag                | D1 `users`                       | Display, organizer communication                             | Same as event/account                                   |
-| Profile photo URL                                 | D1 `users`                       | Show who is who                                              | Same as account; image fetched from Google              |
-| Session token hash                                | D1 `sessions`                    | Authentication                                               | 30 days production; 6 hours staging; revoked on logout  |
-| OAuth state/nonce/PKCE                            | D1 `oauth_states`                | Login integrity                                              | 10 minutes                                              |
-| Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) | Request header only              | Staging edge access control                                  | Processed per request, not stored by the app            |
-| Event title, location, notes, UTC times, timezone | D1 `events`                      | Run the exchange                                             | Live 90 days after event start, archive 90 more         |
-| Gift budget range (BRL, centavos)                 | D1 `event_budgets`               | Spending rule for the group                                  | With event                                              |
-| Wishlist/hint text (max 2,000 chars)              | D1 `participant_wishlists`       | Help the group choose gifts                                  | With event; visible to accepted members only            |
-| Invitation email (optional)                       | D1 `invitations`                 | Organizer record                                             | With event; tokens are hashed                           |
-| Assignment relationships                          | D1 `assignments`                 | Amigo Secreto result                                         | With event                                              |
-| Assignment email outbox metadata                  | D1 `assignment_email_deliveries` | Delivery status, idempotency key, retry counters, error code | With event; no addresses or names stored                |
-| Assignment email content (processed by FMail)     | Outbound to FMail/provider       | Deliver each participant's own recipient name + event link   | Not stored by the app; FMail/provider retention applies |
-| Encrypted event snapshot                          | R2 `events/<id>.json`            | Historical record after hiding                               | 90 days, then deleted                                   |
+| Data                                              | Where                            | Purpose                                                      | Retention                                                    |
+| ------------------------------------------------- | -------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Login identity (`provider`, `provider_subject`)   | D1 `auth_identities`             | Stable identity, provider-neutral                            | Until erasure request; not recycled                          |
+| Legacy Google subject (`google_sub`)              | D1 `users`                       | Rollback compatibility only                                  | Same as account; removed in a later contract migration       |
+| Name, e-mail, verified-e-mail flag                | D1 `users`                       | Display, organizer communication                             | Same as event/account                                        |
+| Profile photo URL                                 | D1 `users`                       | Show who is who                                              | Same as account; image fetched from Google                   |
+| Session token hash                                | D1 `sessions`                    | Authentication                                               | 30 days production; 6 hours staging; revoked on logout       |
+| OAuth state/nonce/PKCE                            | D1 `oauth_states`                | Login integrity                                              | 10 minutes                                                   |
+| Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) | Request header only              | Staging edge access control                                  | Processed per request, not stored by the app                 |
+| Event title, location, notes, UTC times, timezone | D1 `events`                      | Run the exchange                                             | Live 90 days after event start, archive 90 more              |
+| Gift budget range (BRL, centavos)                 | D1 `event_budgets`               | Spending rule for the group                                  | With event                                                   |
+| Wishlist/hint text (max 2,000 chars)              | D1 `participant_wishlists`       | Help choose gifts                                            | With event; own hint always, others only with group hints on |
+| Invitation email (optional)                       | D1 `invitations`                 | Organizer record                                             | With event; tokens are hashed                                |
+| Assignment relationships                          | D1 `assignments`                 | Amigo Secreto result                                         | With event                                                   |
+| Assignment email outbox metadata                  | D1 `assignment_email_deliveries` | Delivery status, idempotency key, retry counters, error code | With event; no addresses or names stored                     |
+| Assignment email content (processed by FMail)     | Outbound to FMail/provider       | Deliver each participant's own recipient name + event link   | Not stored by the app; FMail/provider retention applies      |
+| Encrypted event snapshot                          | R2 `events/<id>.json`            | Historical record after hiding                               | 90 days, then deleted                                        |
 
 No analytics, advertising pixels, tracking cookies, or third-party scripts are
 used. The session cookie is the only cookie.
@@ -43,7 +43,9 @@ provider is enabled. Accounts are not merged by e-mail across providers.
 - **Account and session:** operate the service you asked to use.
 - **Event and assignment data:** produce and deliver the Amigo Secreto result.
 - **Gift budget and hints:** help the group agree on a spending range and gift
-  ideas; hints are visible only to accepted members of the event.
+  ideas. The organizer chooses whether the group list of hints is shown; the
+  default is hidden. Your own hint is always visible to you, and the person who
+  draws you sees it after the draw.
 - **Optional invitation email:** requested by the organizer when they enter an
   address.
 - **Assignment email:** after the draw, send each participant only the name of

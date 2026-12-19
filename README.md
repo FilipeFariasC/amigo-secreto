@@ -14,7 +14,7 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 - Links de convite únicos, com hash no banco e uso único, ou um link aberto reutilizável por várias pessoas até o prazo. É necessário entrar com o Google antes de usar o link; visitas não autenticadas são redirecionadas para o login e voltam à confirmação.
 - Compartilhamento de convites ativos pelo WhatsApp: o organizador abre o WhatsApp com uma mensagem pronta (título e prazo do evento, nome de quem organiza e o link). A ação acontece no navegador, sem envio pelo servidor e sem coletar números de telefone.
 - Prazo de aceitação por evento. Com participantes suficientes, o organizador pode sortear antes do prazo; o sorteio encerra os convites pendentes.
-- Faixa de presente opcional em reais (BRL) definida pelo organizador, bloqueada após o sorteio, e pistas (listas de desejos) por participante visíveis somente aos membros confirmados.
+- Faixa de presente opcional em reais (BRL) definida pelo organizador, bloqueada após o sorteio, e pistas (listas de desejos) por participante: a sua fica sempre visível para você, e o organizador escolhe se o grupo pode ver as dos outros.
 - Mínimo de três participantes; o organizador pode remover participantes antes do sorteio.
 - Sorteio atômico e idempotente: atribuições um a um, sem tirar a si mesmo, com um único ciclo. Não é possível sortear duas vezes.
 - Revelação em envelope selado: o nome do amigo secreto e a pista mais recente só aparecem após abrir o envelope, com respeito a `prefers-reduced-motion`.
@@ -121,7 +121,7 @@ Guias detalhados: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAut
 - [Operações e implantação](docs/operations.md)
 - [Guia de implantação](docs/deploy/README.md)
 - [Privacidade e retenção](docs/privacy.md)
-- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md) · [e-mails do sorteio via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [links abertos e reenvio](docs/adr/0009-open-invites-and-email-resend.md) · [rotação de links](docs/adr/0010-invitation-link-rotation.md) · [especificação de marca](docs/adr/0011-brand-specification-package.md) · [R4 como identidade padrão](docs/adr/0012-editorial-calm-r4-default.md)
+- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md) · [e-mails do sorteio via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [links abertos e reenvio](docs/adr/0009-open-invites-and-email-resend.md) · [rotação de links](docs/adr/0010-invitation-link-rotation.md) · [especificação de marca](docs/adr/0011-brand-specification-package.md) · [R4 como identidade padrão](docs/adr/0012-editorial-calm-r4-default.md) · [pistas do grupo opcionais](docs/adr/0014-group-hints-opt-in.md)
 
 ## Limitações conhecidas
 

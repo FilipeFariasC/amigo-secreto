@@ -37,6 +37,7 @@ export const eventInputSchema = z.object({
   startsAtLocal: z.string().regex(LOCAL_DATE_TIME, 'Choose the event date and time.').max(19),
   deadlineLocal: z.string().regex(LOCAL_DATE_TIME, 'Choose the invitation deadline.').max(19),
   revealToOrganizer: z.boolean().default(false),
+  showGroupHints: z.boolean().default(false),
   budget: eventBudgetInputSchema.nullable().optional(),
 })
 
@@ -45,11 +46,18 @@ export type EventInput = z.infer<typeof eventInputSchema>
 export const eventSettingsSchema = z
   .object({
     revealToOrganizer: z.boolean().optional(),
+    showGroupHints: z.boolean().optional(),
     budget: eventBudgetInputSchema.nullable().optional(),
   })
-  .refine((settings) => settings.revealToOrganizer !== undefined || settings.budget !== undefined, {
-    message: 'Provide at least one setting to update.',
-  })
+  .refine(
+    (settings) =>
+      settings.revealToOrganizer !== undefined ||
+      settings.showGroupHints !== undefined ||
+      settings.budget !== undefined,
+    {
+      message: 'Provide at least one setting to update.',
+    },
+  )
 
 export type EventSettingsInput = z.infer<typeof eventSettingsSchema>
 

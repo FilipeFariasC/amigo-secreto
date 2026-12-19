@@ -121,6 +121,7 @@ export const buildEventDetail = async (options: {
     deadline: event.invitation_deadline,
     status: event.status,
     revealToOrganizer: event.reveal_to_organizer === 1,
+    showGroupHints: event.show_group_hints === 1,
     budget: toEventBudget(budgetRow),
     role: membership.role,
     organizer: {
@@ -128,7 +129,13 @@ export const buildEventDetail = async (options: {
       pictureUrl: organizer?.picture_url ?? null,
     },
     participants: participants.map((participant) =>
-      toEventParticipant(participant, wishlists.get(participant.id) ?? null),
+      toEventParticipant(
+        participant,
+        // Group hints are opt-in: without it only the viewer's own hint is sent.
+        event.show_group_hints === 1 || participant.id === membership.id
+          ? (wishlists.get(participant.id) ?? null)
+          : null,
+      ),
     ),
     invitations: invitations ? invitations.map((row) => toEventInvitation(row, now)) : null,
     draw: draw ? { drawnAt: draw.created_at, participantCount: draw.participant_count } : null,

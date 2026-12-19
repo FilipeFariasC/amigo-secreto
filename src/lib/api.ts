@@ -85,6 +85,7 @@ export const api = {
     eventId: string,
     body: {
       revealToOrganizer?: boolean
+      showGroupHints?: boolean
       budget?: { minMinor: number; maxMinor: number } | null
     },
   ) =>

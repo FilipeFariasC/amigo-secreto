@@ -61,8 +61,14 @@ const save = async (): Promise<void> => {
     <p class="eyebrow">Pistas do grupo</p>
     <h2 id="wishlist-heading">Deixar uma pista</h2>
     <p class="muted">
-      Conte o que combina com você sem estragar a surpresa. As pistas ficam visíveis só para quem
-      participa do evento.
+      Conte o que combina com você sem estragar a surpresa.
+      <template v-if="event.showGroupHints">
+        As pistas ficam visíveis só para quem participa do evento.
+      </template>
+      <template v-else>
+        Neste evento, as pistas não são compartilhadas com o grupo: apenas você e a pessoa que tirar
+        você no sorteio a verão.
+      </template>
     </p>
 
     <form class="form wishlist-form" novalidate @submit.prevent="save">
@@ -93,15 +99,17 @@ const save = async (): Promise<void> => {
       </div>
     </form>
 
-    <div v-if="otherHints.length > 0" class="wishlist-list-wrap">
-      <h3>O que o grupo pediu</h3>
-      <ul class="wishlist-list">
-        <li v-for="participant in otherHints" :key="participant.id">
-          <p class="wishlist-author">{{ participant.name }}</p>
-          <p class="wishlist-text">{{ participant.wishlist }}</p>
-        </li>
-      </ul>
-    </div>
-    <p v-else class="hint">Ninguém mais deixou uma pista ainda.</p>
+    <template v-if="event.showGroupHints">
+      <div v-if="otherHints.length > 0" class="wishlist-list-wrap">
+        <h3>O que o grupo pediu</h3>
+        <ul class="wishlist-list">
+          <li v-for="participant in otherHints" :key="participant.id">
+            <p class="wishlist-author">{{ participant.name }}</p>
+            <p class="wishlist-text">{{ participant.wishlist }}</p>
+          </li>
+        </ul>
+      </div>
+      <p v-else class="hint">Ninguém mais deixou uma pista ainda.</p>
+    </template>
   </section>
 </template>

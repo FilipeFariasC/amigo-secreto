@@ -107,6 +107,7 @@ export const createEventHandler = async (context: RequestContext): Promise<Respo
       startsAt: startsAt.toISOString(),
       deadline: deadline.toISOString(),
       revealToOrganizer: input.revealToOrganizer,
+      showGroupHints: input.showGroupHints,
       budget: input.budget ?? null,
       now: nowIso,
     },
@@ -152,6 +153,7 @@ export const updateEventSettingsHandler = async (context: RequestContext): Promi
       ...(input.revealToOrganizer === undefined
         ? {}
         : { revealToOrganizer: input.revealToOrganizer }),
+      ...(input.showGroupHints === undefined ? {} : { showGroupHints: input.showGroupHints }),
       ...(input.budget === undefined ? {} : { budget: input.budget }),
     },
     now.toISOString(),
