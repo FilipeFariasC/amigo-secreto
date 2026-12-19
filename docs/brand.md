@@ -77,6 +77,12 @@ text and an icon or label.
   full-bleed above the hero copy with a capped height. Provenance and the
   owner's approval are recorded in `brand/assets/manifest.json` and
   `brand/inspiration/index.json`.
+- Hero banner candidates: `brand/assets/hero/banner-candidate-{1..5}.webp`
+  are owner-supplied illustrations kept tracked but unapproved (no
+  `public/` delivery copy, no manifest entry) until the owner picks one;
+  the pick then becomes the home hero with full provenance, and the
+  others are deleted. Their origin is recorded in
+  `brand/inspiration/index.json`.
 
 ## Motion
 
