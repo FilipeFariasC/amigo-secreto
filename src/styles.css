@@ -409,9 +409,27 @@ a:hover {
   gap: 3rem;
 }
 
+.hero-banner {
+  margin: 0;
+}
+
+.home-page-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+}
+
+.hero-banner img {
+  display: block;
+  width: 100%;
+  height: clamp(14rem, 46svh, 29rem);
+  object-fit: cover;
+  object-position: center 38%;
+}
+
 .home-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 2.5rem;
   align-items: center;
   padding-block: 1.5rem 0.5rem;
@@ -441,38 +459,6 @@ a:hover {
 .hero-note {
   color: var(--muted);
   font-size: 0.85rem;
-  margin: 0;
-}
-
-.hero-envelope {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1.6rem;
-  background: var(--canvas);
-  border: 1px solid var(--border-tag);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow);
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
-}
-
-.hero-envelope:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-hover);
-}
-
-.hero-envelope .brand-art {
-  width: min(100%, 340px);
-}
-
-.hero-envelope-note {
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  color: var(--ink);
-  text-align: center;
   margin: 0;
 }
 
@@ -1836,10 +1822,6 @@ fieldset.invite-kind {
     order: 0;
   }
 
-  .home-hero {
-    grid-template-columns: 1fr;
-  }
-
   .home-feature-grid {
     grid-template-columns: 1fr;
   }
@@ -1902,7 +1884,6 @@ fieldset.invite-kind {
     scroll-behavior: auto !important;
   }
 
-  .hero-envelope:hover,
   .event-card:hover,
   .btn:hover,
   .btn:active {

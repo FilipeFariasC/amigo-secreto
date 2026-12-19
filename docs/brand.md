@@ -72,6 +72,11 @@ text and an icon or label.
 - Supporting illustrations: `public/brand/{envelope,box,tag}.svg` - line art
   recolored to ink, canvas, and vermilion. All SVGs have a `viewBox`, no
   scripts, no external references, and decorative `alt=""` usage.
+- Home hero banner: `public/brand/hero-banner-full.webp` (1152px) and
+  `hero-banner-960.webp`, exported from owner-generated art and shown
+  full-bleed above the hero copy with a capped height. Provenance and the
+  owner's approval are recorded in `brand/assets/manifest.json` and
+  `brand/inspiration/index.json`.
 
 ## Motion
 

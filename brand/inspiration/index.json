@@ -30,9 +30,13 @@
       "source": "Google Gemini image generation (owner-supplied file)",
       "author": "Filipe Farias Chagas (generated with Google Gemini)",
       "license": "Google Gemini terms for generated images",
-      "permission": "Owner-generated; brand reference only",
+      "permission": "Owner-generated; approved for product use (home hero banner)",
       "addedAt": "2026-12-18",
-      "inspires": ["style-tiles: gift-exchange ritual", "brand: celebration warmth"]
+      "inspires": [
+        "style-tiles: gift-exchange ritual",
+        "brand: celebration warmth",
+        "home hero banner"
+      ]
     },
     {
       "file": "amigo-secreto-4.jpeg",
