@@ -25,12 +25,13 @@ export const toEventParticipant = (
 })
 
 export const toEventInvitation = (row: InvitationRow, now: Date): EventInvitation => {
+  // Only a delivered email can be resent; a rejected one needs a new link instead.
   const canResend =
     row.kind === 'personal' &&
     Boolean(row.email) &&
     !row.consumed_at &&
     !row.revoked_at &&
-    row.email_status !== 'disabled' &&
+    row.email_status === 'sent' &&
     row.email_last_attempt_at !== null
 
   return {

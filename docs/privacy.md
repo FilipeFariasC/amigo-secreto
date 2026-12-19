@@ -69,6 +69,14 @@ Profile images are loaded by the browser directly from Google with
 `referrerpolicy="no-referrer"`. The image host sees the viewer's IP address and
 the requested image URL.
 
+When the organizer chooses “Compartilhar no WhatsApp”, the browser opens
+`https://wa.me/` in a new tab with a prefilled message containing the event
+title, deadline, organizer name, and invitation URL. This is a user-initiated
+navigation, not a server-side integration: the app collects no phone numbers,
+sends no request to WhatsApp, and stores no share history. The invitation token
+is part of the message and is then processed by WhatsApp/Meta under its own
+terms.
+
 ## Retention and deletion
 
 1. Event is visible for **90 days after it starts**.
@@ -132,5 +140,9 @@ the request and completion.
   FMail and its email provider for delivery; FMail/provider retention and
   suppression rules apply. TLS/protocol security is provided by the Cloudflare
   Service Binding and provider.
+- WhatsApp sharing exposes the invitation bearer token to WhatsApp/Meta and to
+  chat participants; anyone with the link can use it while the invitation is
+  active. The app offers sharing only for active invitations and never logs the
+  shared URL.
 - No DPIA has been produced. For large-scale or special-category use, complete
   one before production.

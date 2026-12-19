@@ -18,6 +18,8 @@ import UserAvatar from '../components/UserAvatar.vue'
 import WishlistCard from '../components/WishlistCard.vue'
 import { api, ApiError } from '../lib/api'
 import { formatDateTimeWithZone, viewerTimeZone } from '../lib/format'
+import { isShareableInvitation, whatsappInviteShareUrl } from '../lib/invitationShare'
+import { canResendInvitationEmail } from '../lib/invitations'
 import { currentUser } from '../lib/session'
 
 const route = useRoute()
@@ -32,7 +34,9 @@ const actionNotice = ref<string | null>(null)
 const busy = ref(false)
 const inviteEmail = ref('')
 const inviteKind = ref<'personal' | 'open'>('personal')
-const lastInvite = ref<CreateInvitationResponse | null>(null)
+/** `rotated` marks a link obtained after creation, so the copy row stays visible. */
+type DisplayedInvite = CreateInvitationResponse & { rotated: boolean }
+const lastInvite = ref<DisplayedInvite | null>(null)
 const copyLabel = ref('Copiar link')
 const confirmDraw = ref(false)
 const clockNow = ref(Date.now())
@@ -103,6 +107,30 @@ const isOrganizer = computed(() => event.value?.role === 'organizer')
 const sameTimezone = computed(() => event.value?.timezone === viewerZone)
 const invitations = computed(() => event.value?.invitations ?? [])
 
+const activeInvite = computed(() => {
+  const created = lastInvite.value
+  if (!created) return null
+
+  const current =
+    invitations.value.find((invitation) => invitation.id === created.invitation.id) ??
+    created.invitation
+  if (!isShareableInvitation(current, clockNow.value)) return null
+
+  return { url: created.url, expiresAt: current.expiresAt }
+})
+
+const inviteShareUrl = computed(() => {
+  const shareable = activeInvite.value
+  if (!shareable || !event.value) return null
+
+  return whatsappInviteShareUrl({
+    eventTitle: event.value.title,
+    deadline: formatDateTimeWithZone(shareable.expiresAt, event.value.timezone),
+    organizerName: event.value.organizer.name,
+    inviteUrl: shareable.url,
+  })
+})
+
 const resetMessages = (): void => {
   actionError.value = null
   actionNotice.value = null
@@ -119,7 +147,7 @@ const createInvitation = async (): Promise<void> => {
       inviteKind.value === 'personal' ? inviteEmail.value.trim() : '',
       inviteKind.value,
     )
-    lastInvite.value = response
+    lastInvite.value = { ...response, rotated: false }
     inviteEmail.value = ''
     copyLabel.value = 'Copiar link'
     await load()
@@ -144,10 +172,40 @@ const copyInvite = async (): Promise<void> => {
 }
 
 const canResendEmail = (invitation: EventInvitation): boolean =>
-  invitation.kind === 'personal' &&
-  Boolean(invitation.email) &&
-  invitation.status === 'pending' &&
-  (invitation.emailDelivery === 'sent' || invitation.emailDelivery === 'failed')
+  canResendInvitationEmail(invitation)
+
+const canRotateLink = (invitation: EventInvitation): boolean =>
+  Boolean(event.value?.permissions.canInvite) && isShareableInvitation(invitation, clockNow.value)
+
+const rotateLink = async (invitation: EventInvitation): Promise<void> => {
+  if (!event.value) return
+  if (
+    invitation.emailDelivery === 'sent' &&
+    !window.confirm('Gerar um novo link? O link enviado por e-mail deixará de funcionar.')
+  ) {
+    return
+  }
+
+  resetMessages()
+  busy.value = true
+  try {
+    const response = await api.rotateInvitationLink(event.value.id, invitation.id)
+    lastInvite.value = {
+      invitation: response.invitation,
+      token: response.token,
+      url: response.url,
+      emailDelivery: response.invitation.emailDelivery,
+      rotated: true,
+    }
+    copyLabel.value = 'Copiar link'
+    actionNotice.value = 'Novo link gerado. O link anterior deixou de funcionar.'
+    await load()
+  } catch (problem) {
+    actionError.value = messageFor(problem)
+  } finally {
+    busy.value = false
+  }
+}
 
 const resendCooldownLabel = (availableAt: string | null): string => {
   if (!availableAt) return ''
@@ -174,7 +232,16 @@ const confirmResend = async (): Promise<void> => {
   resendBusy.value = true
 
   try {
-    await api.resendInvitationEmail(event.value.id, invitationId)
+    const response = await api.resendInvitationEmail(event.value.id, invitationId)
+    if (lastInvite.value?.invitation.id === invitationId) {
+      lastInvite.value = {
+        invitation: response.invitation,
+        token: response.token,
+        url: response.url,
+        emailDelivery: response.invitation.emailDelivery,
+        rotated: false,
+      }
+    }
     resendTarget.value = null
     actionNotice.value = 'E-mail reenviado. O link do convite foi renovado.'
     await load()
@@ -479,7 +546,10 @@ const retryAssignmentEmails = async (): Promise<void> => {
                 {{ lastInvite.invitation.email ?? 'o próximo participante' }} · expira em
                 {{ formatDateTimeWithZone(lastInvite.invitation.expiresAt, viewerZone) }}
               </p>
-              <p v-if="lastInvite.emailDelivery === 'sent'" class="invite-sent">
+              <p
+                v-if="lastInvite.emailDelivery === 'sent' && !lastInvite.rotated"
+                class="invite-sent"
+              >
                 <svg
                   class="invite-sent-check"
                   viewBox="0 0 20 16"
@@ -497,7 +567,7 @@ const retryAssignmentEmails = async (): Promise<void> => {
                 </svg>
                 <span>Enviado por e-mail</span>
               </p>
-              <template v-else>
+              <template v-if="lastInvite.emailDelivery !== 'sent' || lastInvite.rotated">
                 <div class="invite-link-row">
                   <input
                     :value="lastInvite.url"
@@ -509,7 +579,10 @@ const retryAssignmentEmails = async (): Promise<void> => {
                     {{ copyLabel }}
                   </button>
                 </div>
-                <p v-if="lastInvite.emailDelivery === 'disabled'" class="small muted">
+                <p v-if="lastInvite.rotated" class="small muted">
+                  Este link substitui o anterior. O e-mail não foi reenviado.
+                </p>
+                <p v-else-if="lastInvite.emailDelivery === 'disabled'" class="small muted">
                   Só link — o envio de e-mail está desativado neste ambiente. Compartilhe o link
                   diretamente.
                 </p>
@@ -518,6 +591,16 @@ const retryAssignmentEmails = async (): Promise<void> => {
                 </p>
                 <p v-else class="small muted">Compartilhe este link diretamente.</p>
               </template>
+              <div v-if="inviteShareUrl" class="invite-share">
+                <a
+                  :href="inviteShareUrl"
+                  class="btn btn-secondary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Compartilhar no WhatsApp
+                </a>
+              </div>
             </div>
 
             <ul v-if="invitations.length > 0" class="invitation-list">
@@ -557,6 +640,15 @@ const retryAssignmentEmails = async (): Promise<void> => {
                       ? `Reenviar em ${resendCooldownLabel(invitation.emailResendAvailableAt)}`
                       : 'Reenviar e-mail'
                   }}
+                </button>
+                <button
+                  v-if="canRotateLink(invitation)"
+                  type="button"
+                  class="btn btn-ghost btn-small"
+                  :disabled="busy"
+                  @click="rotateLink(invitation)"
+                >
+                  Gerar novo link
                 </button>
                 <button
                   v-if="invitation.status === 'pending'"

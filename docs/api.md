@@ -85,14 +85,15 @@ non-members and removed participants get 404.
 
 ## Invitations
 
-| Method | Path                                                   | Role          | Notes                                                                 |
-| ------ | ------------------------------------------------------ | ------------- | --------------------------------------------------------------------- |
-| POST   | `/api/events/:eventId/invitations`                     | organizer     | `{ email?: string, kind?: "personal"\|"open" }`; raw token + URL once |
-| GET    | `/api/events/:eventId/invitations`                     | organizer     | Statuses: pending/accepted/revoked/expired                            |
-| POST   | `/api/events/:eventId/invitations/:invitationId/email` | organizer     | Resend an invitation email after the cooldown                         |
-| DELETE | `/api/events/:eventId/invitations/:invitationId`       | organizer     | Revoke a pending invitation                                           |
-| GET    | `/api/invitations/:token`                              | authenticated | Preview; never consumes; revokes if already a member                  |
-| POST   | `/api/invitations/:token/accept`                       | authenticated | Consumes atomically; 409 if already used/member                       |
+| Method | Path                                                   | Role          | Notes                                                                     |
+| ------ | ------------------------------------------------------ | ------------- | ------------------------------------------------------------------------- |
+| POST   | `/api/events/:eventId/invitations`                     | organizer     | `{ email?: string, kind?: "personal"\|"open" }`; raw token + URL once     |
+| GET    | `/api/events/:eventId/invitations`                     | organizer     | Statuses: pending/accepted/revoked/expired                                |
+| POST   | `/api/events/:eventId/invitations/:invitationId/email` | organizer     | Resend an invitation email after the cooldown                             |
+| POST   | `/api/events/:eventId/invitations/:invitationId/link`  | organizer     | Rotate the token of an active invitation (no email); raw token + URL once |
+| DELETE | `/api/events/:eventId/invitations/:invitationId`       | organizer     | Revoke a pending invitation                                               |
+| GET    | `/api/invitations/:token`                              | authenticated | Preview; never consumes; revokes if already a member                      |
+| POST   | `/api/invitations/:token/accept`                       | authenticated | Consumes atomically; 409 if already used/member                           |
 
 Preview statuses: `open`, `already_participant`, `removed`, `expired`,
 `revoked`, `consumed`, `closed`. The preview includes the event `budget` (so
@@ -110,12 +111,20 @@ carry an email, is reusable by any signed-in non-member until the invitation
 deadline, and cannot reactivate a removed participant. There is at most one
 active open link per event. Open links never appear in email delivery state.
 
-Resend is allowed for personal invitations with an email, after `sent` or
-`failed`, and only six hours after the last attempt. The response includes the
-new token/URL, the refreshed invitation, and a new `emailResendAvailableAt`.
-Each attempt uses a new idempotency key; the previous link stops working.
-Cooldown violations return `409 email_resend_cooldown` with
-`fields.resendAvailableAt`.
+Resend is allowed only for personal invitations with an email whose delivery
+status is `sent`, and only six hours after the last attempt. The response
+includes the new token/URL, the refreshed invitation, and a new
+`emailResendAvailableAt`. Each attempt uses a new idempotency key; the previous
+link stops working. Cooldown violations return `409 email_resend_cooldown` with
+`fields.resendAvailableAt`. An invitation whose email was `failed` returns
+`409 email_delivery_rejected`: generate a new link and share it instead.
+
+`POST /api/events/:eventId/invitations/:invitationId/link` rotates the token of
+an active invitation (pending, not expired, event collecting) without sending
+email. The response is `{ invitation, token, url }`; the previous link stops
+working. Errors: `403 organizer_only`, `404 invitation_not_found`, `409
+invitation_not_available` (used or revoked), `409 invitations_closed` (event
+closed or deadline passed), `410 invitation_expired`.
 
 In local development only (`APP_ENV=development`),
 `GET /api/dev/email-previews` lists messages captured by `dev/fmail-stub` and
@@ -124,21 +133,23 @@ in every other environment.
 
 Important responses:
 
-| Status | Code                                | Meaning                                     |
-| ------ | ----------------------------------- | ------------------------------------------- |
-| 400    | `email_not_available`               | Resend requested without an eligible email  |
-| 400    | `open_invitation_email_not_allowed` | Open link cannot carry an email             |
-| 409    | `invitation_consumed`               | Token already used by someone else          |
-| 409    | `already_participant`               | Caller is already an accepted member        |
-| 409    | `event_not_collecting`              | Event no longer accepts participants        |
-| 409    | `open_invitation_exists`            | Event already has an active open link       |
-| 409    | `removed_from_event`                | Open link cannot reinstate a removed member |
-| 409    | `email_resend_cooldown`             | Fewer than six hours since the last attempt |
-| 409    | `invitation_not_available`          | Invitation used or revoked                  |
-| 410    | `invitation_expired`                | Deadline passed or token expired            |
-| 410    | `invitation_revoked`                | Organizer revoked it                        |
-| 404    | `invitation_not_found`              | Unknown token                               |
-| 503    | `email_not_configured`              | Email binding/sender missing for resend     |
+| Status | Code                                | Meaning                                                |
+| ------ | ----------------------------------- | ------------------------------------------------------ |
+| 400    | `email_not_available`               | Resend requested without an eligible email             |
+| 400    | `open_invitation_email_not_allowed` | Open link cannot carry an email                        |
+| 409    | `invitation_consumed`               | Token already used by someone else                     |
+| 409    | `already_participant`               | Caller is already an accepted member                   |
+| 409    | `event_not_collecting`              | Event no longer accepts participants                   |
+| 409    | `open_invitation_exists`            | Event already has an active open link                  |
+| 409    | `removed_from_event`                | Open link cannot reinstate a removed member            |
+| 409    | `email_resend_cooldown`             | Fewer than six hours since the last attempt            |
+| 409    | `email_delivery_rejected`           | Previous email attempt failed; rotate the link instead |
+| 409    | `invitations_closed`                | Event closed or deadline passed for rotation           |
+| 409    | `invitation_not_available`          | Invitation used or revoked                             |
+| 410    | `invitation_expired`                | Deadline passed or token expired                       |
+| 410    | `invitation_revoked`                | Organizer revoked it                                   |
+| 404    | `invitation_not_found`              | Unknown token                                          |
+| 503    | `email_not_configured`              | Email binding/sender missing for resend                |
 
 ## Assignments
 

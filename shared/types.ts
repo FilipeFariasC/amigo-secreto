@@ -138,11 +138,14 @@ export interface CreateInvitationResponse {
   emailDelivery: EmailDeliveryStatus
 }
 
-export interface ResendInvitationEmailResponse {
+/** A freshly rotated invitation link; the raw token is returned exactly once. */
+export interface InvitationLinkResponse {
   invitation: EventInvitation
   token: string
   url: string
 }
+
+export type ResendInvitationEmailResponse = InvitationLinkResponse
 
 export interface InvitationsResponse {
   invitations: EventInvitation[]

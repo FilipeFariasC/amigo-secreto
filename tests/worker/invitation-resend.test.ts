@@ -101,7 +101,7 @@ describe('invitation email resend', () => {
     })
   })
 
-  it('allows a failed email to be retried after the cooldown', async () => {
+  it('does not resend an email that was rejected, even after the cooldown', async () => {
     const organizer = await signIn('resend-failed@example.com', 'Resend Failed')
     const event = await createEvent(organizer)
     const binding: FmailWorkerBinding = {
@@ -113,14 +113,12 @@ describe('invitation email resend', () => {
     await withBinding(binding, async () => {
       const invitation = await createInvite(organizer, event.id, 'failed@example.com')
       expect(invitation.emailDelivery).toBe('failed')
+      expect(invitation.invitation.emailResendAvailableAt).toBeNull()
 
       const path = `/api/events/${event.id}/invitations/${invitation.invitation.id}/email`
-      await failure(await organizer.post(path, {}), 409, 'email_resend_cooldown')
+      await failure(await organizer.post(path, {}), 409, 'email_delivery_rejected')
       await backdateAttempt(invitation.invitation.id, 6.1)
-
-      const resent = await getJson<ResendInvitationEmailResponse>(await organizer.post(path, {}))
-      expect(resent.invitation.emailDelivery).toBe('failed')
-      expect(resent.invitation.emailResendAvailableAt).toBeTruthy()
+      await failure(await organizer.post(path, {}), 409, 'email_delivery_rejected')
     })
   })
 

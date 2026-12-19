@@ -302,12 +302,18 @@ Assignment email details:
   (transport missing), `sent`, or `failed` (FMail unreachable or rejected). The
   organizer UI shows a check for `sent`, the link-only message for `disabled`,
   and the link plus failure message for `failed`.
-- Organizers may resend an invitation email after `sent` or `failed`, but only
-  six hours after the last attempt. The endpoint returns
-  `email_resend_cooldown` with `resendAvailableAt` before then, rotates the
-  token (the old link stops working), and allocates a fresh FMail idempotency
-  key. The UI requires a modal confirmation. A missing transport returns
-  `email_not_configured`. Open links have no email and cannot be resent.
+- Organizers may resend an invitation email after `sent` only, and only six
+  hours after the last attempt. The endpoint returns `email_resend_cooldown`
+  with `resendAvailableAt` before then, rotates the token (the old link stops
+  working), and allocates a fresh FMail idempotency key. The UI requires a
+  modal confirmation. A missing transport returns `email_not_configured`. Open
+  links have no email and cannot be resent.
+- A `failed` invitation email cannot be resent (`email_delivery_rejected`).
+  The organizer uses “Gerar novo link” instead: `POST
+/api/events/:eventId/invitations/:invitationId/link` rotates the token of an
+  active invitation without sending email and returns the new URL for copying
+  or WhatsApp sharing. Rotating an already-emailed invitation is confirmed in
+  the UI because it invalidates the emailed link.
 - Local development uses `dev/fmail-stub` (bound only in `env.development`).
   Captured emails are previewed at `/api/dev/email-previews`; the route and stub
   return 404 / are never deployed outside local development. The stub keeps at

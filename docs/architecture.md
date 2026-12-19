@@ -192,7 +192,20 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
   leaves `collecting` (the draw happens only after the deadline).
 - Invitation email resend is organizer-only and gated by six hours from the
   last attempt. Each resend rotates the single-use token and uses a new FMail
-  idempotency key, so the previous link stops working.
+  idempotency key, so the previous link stops working. Only `sent` invitations
+  can be resent; a `failed` one returns `email_delivery_rejected`.
+- Rotation (`POST .../invitations/:id/link`) issues a new token for an active
+  invitation without sending email, so the organizer can copy or share a link
+  that was never stored in plaintext. The UI warns before rotating an
+  invitation whose email was already delivered.
+- While an invitation is active (pending and before the deadline), the
+  organizer's creation result offers a client-side WhatsApp click-to-chat link
+  (`https://wa.me/?text=...`) with a pt-BR message containing the event title,
+  deadline in the event timezone, organizer name, and invite URL. It is built
+  and opened in the browser only (`rel="noopener noreferrer"`), with no app API
+  call, no storage, and no phone number; the action hides when the invitation
+  expires, is revoked, or is consumed. A resend refreshes the in-memory link
+  when it rotates the token.
 - Viewing the link requires an authenticated session. The SPA redirects to
   Google and returns to `/invite/:token` afterwards.
 - Preview never consumes the invitation.

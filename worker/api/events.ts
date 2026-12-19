@@ -11,6 +11,7 @@ import {
 import type {
   CreateInvitationResponse,
   EmailDeliveryStatus,
+  InvitationLinkResponse,
   ResendInvitationEmailResponse,
 } from '../../shared/types'
 import { requireUser, type RequestContext } from '../context'
@@ -52,7 +53,7 @@ import {
   retryEventAssignmentEmails,
 } from '../email/assignment-delivery'
 import { createEmailTransport } from '../email/port'
-import { badRequest, conflict, notFound, serviceUnavailable } from '../http/errors'
+import { badRequest, conflict, gone, notFound, serviceUnavailable } from '../http/errors'
 import { parseBody, readJson } from '../http/request'
 import { empty, json } from '../http/responses'
 import { requireEventAccess, requireOrganizer } from './access'
@@ -347,6 +348,12 @@ export const resendInvitationEmailHandler = async (context: RequestContext): Pro
   if (invitation.consumed_at || invitation.revoked_at) {
     throw conflict('invitation_not_available', 'This invitation has already been used or revoked.')
   }
+  if (invitation.email_status === 'failed') {
+    throw conflict(
+      'email_delivery_rejected',
+      'The last email attempt was rejected. Generate a new link and share it instead.',
+    )
+  }
 
   const now = new Date()
   if (invitation.email_last_attempt_at) {
@@ -393,6 +400,46 @@ export const resendInvitationEmailHandler = async (context: RequestContext): Pro
     invitation: toEventInvitation(updated, now),
     token,
     url,
+  }
+  return json(response)
+}
+
+/**
+ * Issues a new token for an active invitation without sending an email, so the
+ * organizer can copy or share a link whose raw token was never stored.
+ */
+export const rotateInvitationLinkHandler = async (context: RequestContext): Promise<Response> => {
+  const access = await requireEventAccess(context)
+  requireOrganizer(access)
+
+  const invitation = await findInvitationById(context.env.DB, context.params.invitationId ?? '')
+  if (!invitation || invitation.event_id !== access.event.id) {
+    throw notFound('invitation_not_found', 'This invitation link is not valid.')
+  }
+
+  const now = new Date()
+  if (invitation.consumed_at || invitation.revoked_at) {
+    throw conflict('invitation_not_available', 'This invitation has already been used or revoked.')
+  }
+  if (new Date(invitation.expires_at).getTime() <= now.getTime()) {
+    throw gone('invitation_expired', 'This invitation has expired.')
+  }
+  if (access.event.status !== 'collecting') {
+    throw conflict('invitations_closed', 'This event is no longer collecting invitations.')
+  }
+  if (new Date(access.event.invitation_deadline).getTime() <= now.getTime()) {
+    throw conflict('invitations_closed', 'The invitation deadline has passed.')
+  }
+
+  const token = randomToken(32)
+  await rotateInvitationToken(context.env.DB, invitation.id, await sha256Hex(token))
+
+  const updated = await findInvitationById(context.env.DB, invitation.id)
+  if (!updated) throw new Error('Invitation update did not persist')
+  const response: InvitationLinkResponse = {
+    invitation: toEventInvitation(updated, now),
+    token,
+    url: `${context.env.APP_ORIGIN}${inviteReturnTo(token)}`,
   }
   return json(response)
 }

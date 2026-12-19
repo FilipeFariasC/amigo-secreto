@@ -7,6 +7,7 @@ import type {
   EventDetail,
   EventListResponse,
   InvitationKind,
+  InvitationLinkResponse,
   InvitationsResponse,
   InvitationPreview,
   PublicUser,
@@ -106,6 +107,12 @@ export const api = {
     request<ResendInvitationEmailResponse>(
       'POST',
       `/api/events/${encodeURIComponent(eventId)}/invitations/${encodeURIComponent(invitationId)}/email`,
+      {},
+    ),
+  rotateInvitationLink: (eventId: string, invitationId: string) =>
+    request<InvitationLinkResponse>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/invitations/${encodeURIComponent(invitationId)}/link`,
       {},
     ),
   listInvitations: (eventId: string) =>

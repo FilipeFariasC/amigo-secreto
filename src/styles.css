@@ -1293,6 +1293,13 @@ textarea::placeholder {
   flex: none;
 }
 
+.invite-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
 fieldset.invite-kind {
   display: flex;
   flex-wrap: wrap;
