@@ -177,11 +177,34 @@ const canResendEmail = (invitation: EventInvitation): boolean =>
 const canRotateLink = (invitation: EventInvitation): boolean =>
   Boolean(event.value?.permissions.canInvite) && isShareableInvitation(invitation, clockNow.value)
 
-const rotateLink = async (invitation: EventInvitation): Promise<void> => {
+const revealInvitePanel = (): void => {
+  requestAnimationFrame(() => {
+    document.getElementById('invite-link-result')?.scrollIntoView({ block: 'center' })
+  })
+}
+
+const rotateLink = async (
+  invitation: EventInvitation,
+  purpose: 'copy' | 'whatsapp' = 'copy',
+): Promise<void> => {
   if (!event.value) return
+  const current = lastInvite.value
   if (
-    invitation.emailDelivery === 'sent' &&
-    !window.confirm('Gerar um novo link? O link enviado por e-mail deixará de funcionar.')
+    purpose === 'whatsapp' &&
+    current?.invitation.id === invitation.id &&
+    isShareableInvitation(current.invitation, clockNow.value)
+  ) {
+    actionNotice.value = 'Use “Compartilhar no WhatsApp” no cartão do convite.'
+    revealInvitePanel()
+    return
+  }
+  const question =
+    purpose === 'whatsapp'
+      ? 'Gerar um novo link para compartilhar no WhatsApp? O link anterior deixará de funcionar.'
+      : 'Gerar um novo link? O link enviado por e-mail deixará de funcionar.'
+  if (
+    (purpose === 'whatsapp' || invitation.emailDelivery === 'sent') &&
+    !window.confirm(question)
   ) {
     return
   }
@@ -198,7 +221,11 @@ const rotateLink = async (invitation: EventInvitation): Promise<void> => {
       rotated: true,
     }
     copyLabel.value = 'Copiar link'
-    actionNotice.value = 'Novo link gerado. O link anterior deixou de funcionar.'
+    actionNotice.value =
+      purpose === 'whatsapp'
+        ? 'Novo link gerado. Use “Compartilhar no WhatsApp” no cartão do convite.'
+        : 'Novo link gerado. O link anterior deixou de funcionar.'
+    revealInvitePanel()
     await load()
   } catch (problem) {
     actionError.value = messageFor(problem)
@@ -649,6 +676,15 @@ const retryAssignmentEmails = async (): Promise<void> => {
                   @click="rotateLink(invitation)"
                 >
                   Gerar novo link
+                </button>
+                <button
+                  v-if="canRotateLink(invitation)"
+                  type="button"
+                  class="btn btn-ghost btn-small"
+                  :disabled="busy"
+                  @click="rotateLink(invitation, 'whatsapp')"
+                >
+                  WhatsApp
                 </button>
                 <button
                   v-if="invitation.status === 'pending'"
