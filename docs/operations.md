@@ -222,7 +222,7 @@ last-updated date there whenever the legal text changes, and keep
 to these pages.
 
 The brand system is token-driven in `src/styles.css` with self-hosted Fraunces
-(`public/fonts/`), the user-supplied pixel-art logo
+(`public/fonts/`), the owner-supplied circular badge logo
 (`public/brand/amigo-secreto-logo.{png,webp}`), and static SVG art
 (`public/brand/`). No external font or image hosts are used; keep `font-src
 'self'` in CSP. Brand assets are additive and roll back with the frontend

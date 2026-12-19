@@ -19,7 +19,6 @@ const handleLogout = async (): Promise<void> => {
     <div class="container app-header-inner">
       <RouterLink to="/" class="brand" aria-label="Amigo Secreto — início">
         <BrandMark size="small" />
-        <span class="brand-name">Amigo Secreto</span>
       </RouterLink>
 
       <nav v-if="currentUser" class="header-nav" aria-label="Conta">

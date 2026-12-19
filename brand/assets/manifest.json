@@ -16,9 +16,9 @@
       "minimumSize": "Not formally defined; verify legibility at favicon size",
       "darkVariant": "",
       "license": "Project-owned artwork; repository licensed MPL-2.0",
-      "provenance": "Supplied by the project owner for Amigo Secreto",
+      "provenance": "Derived from the owner-supplied compressed badge (logo-badge-source-png): outer background removed, mark centered on a 1:1 transparent canvas, 512px palette PNG",
       "approval": "Filipe Farias Chagas (owner); package review pending",
-      "checksum": "b77b35c4c0893f2dc0a7b9036695777e9cbcb7f2a9f67e05d84544eb865239a2",
+      "checksum": "eec9de3a1964e624b5a6534c368887d97c142cc4bbfbd43519fc59640c3131c3",
       "status": "provisional"
     },
     {
@@ -34,9 +34,9 @@
       "minimumSize": "Not formally defined",
       "darkVariant": "",
       "license": "Project-owned artwork; repository licensed MPL-2.0",
-      "provenance": "Optimized copy of logo-primary-png supplied by the owner",
+      "provenance": "Optimized WebP copy of logo-primary-png",
       "approval": "Filipe Farias Chagas (owner); package review pending",
-      "checksum": "a7af903b21a29d2e948e68fb9e50ab2cb60cceedb2cac638db305b3bb2935582",
+      "checksum": "0acc01ee2a5cfe523b3dd32eeeb541fb7660ab37c21c3fd7760906abaefac3f9",
       "status": "provisional"
     },
     {
@@ -297,6 +297,24 @@
       "provenance": "960px WebP export of hero-banner-full for the home hero srcset",
       "approval": "Filipe Farias Chagas (owner) picked it as the home hero",
       "checksum": "559cfea7744648d02159d48a18e9a09dece42d25763d3585188f20bb398cd8ae",
+      "status": "provisional"
+    },
+    {
+      "id": "logo-badge-source-png",
+      "path": "assets/logos/amigo-secreto-logo-2_compressed.png",
+      "role": "logo",
+      "variant": "source",
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "accessibleName": "",
+      "clearSpace": "N/A (source artwork, not delivered)",
+      "minimumSize": "N/A (source artwork, not delivered)",
+      "darkVariant": "",
+      "license": "Project-owned artwork; repository licensed MPL-2.0",
+      "provenance": "Compressed circular badge artwork supplied by the project owner; source of the primary logo",
+      "approval": "Filipe Farias Chagas (owner); package review pending",
+      "checksum": "7bdc7b35097ce2d03a8cb9f4292e7f318ec79740660ca425e7bf5f5e1086ed29",
       "status": "provisional"
     }
   ]

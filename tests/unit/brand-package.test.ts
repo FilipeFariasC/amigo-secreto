@@ -105,13 +105,15 @@ describe('brand package', () => {
   })
 
   it('records real assets with matching checksums and delivery copies', () => {
-    const manifest = readJson<{ assets: Array<{ id: string; path: string; checksum: string }> }>(
-      'brand/assets/manifest.json',
-    )
+    const manifest = readJson<{
+      assets: Array<{ id: string; path: string; variant?: string; checksum: string }>
+    }>('brand/assets/manifest.json')
     expect(manifest.assets.length).toBeGreaterThan(0)
 
-    const publicPathFor = (assetPath: string): string | null => {
-      const name = assetPath.split('/').pop() ?? ''
+    const publicPathFor = (asset: { path: string; variant?: string }): string | null => {
+      // Source artwork is never delivered, so it has no public copy to mirror.
+      if (asset.variant === 'source') return null
+      const name = asset.path.split('/').pop() ?? ''
       if (name === 'fraunces-latin.woff2') return `public/fonts/${name}`
       if (name === 'atkinson-hyperlegible-next-latin-400.woff2') return `public/fonts/${name}`
       if (name === 'atkinson-hyperlegible-next-latin-700.woff2') return `public/fonts/${name}`
@@ -123,7 +125,7 @@ describe('brand package', () => {
       const bytes = readFileSync(rootFile(`brand/${asset.path}`))
       expect(createHash('sha256').update(bytes).digest('hex'), asset.path).toBe(asset.checksum)
 
-      const publicPath = publicPathFor(asset.path)
+      const publicPath = publicPathFor(asset)
       if (publicPath) {
         expect(
           bytes.equals(readFileSync(rootFile(publicPath))),

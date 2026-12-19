@@ -63,12 +63,14 @@ text and an icon or label.
   badges remain pills.
 - Hairline borders in ink at low opacity. No dashed gift-tag borders, no paper
   grain, no radial glows, and no hover rotation.
-- Main logo: the user-supplied pixel-art **amigo secreto** artwork, used
-  unchanged as the primary logo in the header, login page, footer, and favicon
-  (`public/brand/amigo-secreto-logo.png` and the optimized `.webp`). Do not
-  redraw, recolor, or crop it; the artwork stays centered on a square 1:1
-  canvas. The brand name text beside it provides the accessible name, so the
-  image is decorative (`alt=""`).
+- Main logo: the owner-supplied circular **Amigo Secreto** badge (two friends
+  exchanging a gift), prepared from `amigo-secreto-logo-2_compressed.png`:
+  its white background is removed, it is centered on a square 1:1 transparent
+  canvas, and it is used as the primary logo in the header, login page, footer,
+  and favicon (`public/brand/amigo-secreto-logo.png` and the optimized
+  `.webp`). Do not redraw, recolor, or crop it. The image stays decorative
+  (`alt=""`); the header link's `aria-label` and the surrounding footer/login
+  text provide the accessible name.
 - Supporting illustrations: `public/brand/{envelope,box,tag}.svg` - line art
   recolored to ink, canvas, and vermilion. All SVGs have a `viewBox`, no
   scripts, no external references, and decorative `alt=""` usage.

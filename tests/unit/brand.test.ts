@@ -65,6 +65,19 @@ describe('brand tokens and assets', () => {
     expect(logoWebp.subarray(8, 12).toString('ascii')).toBe('WEBP')
   })
 
+  it('ships a transparent primary logo', () => {
+    const logoPng = readFileSync(rootFile('public/brand/amigo-secreto-logo.png'))
+    // Palette PNG (IHDR color type 3) with a tRNS chunk carries per-entry alpha.
+    expect(logoPng[25]).toBe(3)
+    expect(logoPng.includes(Buffer.from('tRNS'))).toBe(true)
+  })
+
+  it('keeps the header brand link to the mark with an accessible name', () => {
+    const header = readRoot('src/components/AppHeader.vue')
+    expect(header).toContain('aria-label="Amigo Secreto — início"')
+    expect(header).not.toContain('brand-name')
+  })
+
   it('caches the public home briefly while keeping hashed assets immutable', () => {
     const headers = readRoot('public/_headers')
     expect(headers).toContain('/\n  Cache-Control: public, max-age=300, must-revalidate')
