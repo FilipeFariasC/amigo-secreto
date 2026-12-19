@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import AppHeader from './components/AppHeader.vue'
 import BrandMark from './components/BrandMark.vue'
 import { bootstrapError, currentUser } from './lib/session'
+
+const route = useRoute()
 </script>
 
 <template>
   <a class="skip-link" href="#main">Pular para o conteúdo</a>
   <AppHeader />
-  <div v-if="bootstrapError" class="container">
+  <div v-if="bootstrapError && route.name !== 'home'" class="container">
     <p class="alert alert-warning" role="alert">{{ bootstrapError }}</p>
   </div>
   <main id="main" class="app-main">

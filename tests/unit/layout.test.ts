@@ -28,4 +28,16 @@ describe('app layout', () => {
     expect(reduced).toContain('::view-transition-group(*)')
     expect(reduced).toContain('animation: none !important;')
   })
+
+  it('shows the whole hero illustration instead of cropping it', () => {
+    const img = css.slice(css.indexOf('.hero-banner img {'))
+    expect(img.slice(0, img.indexOf('}'))).toContain('object-fit: contain')
+  })
+
+  it('floats the API warning over the hero banner', () => {
+    const banner = css.slice(css.indexOf('.hero-banner {'))
+    expect(banner.slice(0, banner.indexOf('}'))).toContain('position: relative')
+    const alert = css.slice(css.indexOf('.hero-alert {'))
+    expect(alert.slice(0, alert.indexOf('}'))).toContain('position: absolute')
+  })
 })

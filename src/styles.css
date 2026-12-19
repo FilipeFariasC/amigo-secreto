@@ -410,6 +410,7 @@ a:hover {
 }
 
 .hero-banner {
+  position: relative;
   margin: 0;
 }
 
@@ -423,8 +424,19 @@ a:hover {
   display: block;
   width: 100%;
   height: clamp(14rem, 46svh, 29rem);
-  object-fit: cover;
-  object-position: center 38%;
+  /* Never crop the illustration: fit it whole and let the paper canvas fill the rest. */
+  object-fit: contain;
+  background: var(--canvas);
+}
+
+.hero-alert {
+  position: absolute;
+  inset-inline: clamp(1rem, 4vw, 3rem);
+  bottom: 1rem;
+  width: fit-content;
+  max-width: min(45rem, 100% - 2 * clamp(1rem, 4vw, 3rem));
+  margin: 0 auto;
+  box-shadow: var(--shadow);
 }
 
 .home-hero {

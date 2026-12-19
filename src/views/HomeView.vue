@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { currentUser } from '../lib/session'
+import { bootstrapError, currentUser } from '../lib/session'
 
 const primaryTo = computed(() =>
   currentUser.value ? { name: 'dashboard' } : { name: 'login', query: { returnTo: '/events/new' } },
@@ -25,6 +25,9 @@ const primaryLabel = computed(() =>
         alt="Ilustração de amigos trocando presentes embrulhados: dois chegam com caixas, um entrega ajoelhado e uma pessoa sentada aplaude"
         fetchpriority="high"
       />
+      <p v-if="bootstrapError" class="alert alert-warning hero-alert" role="alert">
+        {{ bootstrapError }}
+      </p>
     </figure>
 
     <div class="container home-page-sections">
