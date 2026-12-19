@@ -316,6 +316,42 @@
       "approval": "Filipe Farias Chagas (owner); package review pending",
       "checksum": "7bdc7b35097ce2d03a8cb9f4292e7f318ec79740660ca425e7bf5f5e1086ed29",
       "status": "provisional"
+    },
+    {
+      "id": "logo-badge-photo-source-png",
+      "path": "assets/logos/amigo-secreto-logo-2.png",
+      "role": "logo",
+      "variant": "source",
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "accessibleName": "",
+      "clearSpace": "N/A (source artwork, not delivered)",
+      "minimumSize": "N/A (source artwork, not delivered)",
+      "darkVariant": "",
+      "license": "Project-owned artwork; repository licensed MPL-2.0",
+      "provenance": "Owner-supplied photo-style rendering of the circular badge on a gray background; not used for delivery",
+      "approval": "Filipe Farias Chagas (owner); package review pending",
+      "checksum": "d27ad84b81df20d233b896151f4b2700f6ce05494cd6146f2bc57e7310757292",
+      "status": "provisional"
+    },
+    {
+      "id": "logo-badge-cutout-512-png",
+      "path": "assets/logos/amigo-secreto-logo-2_512x512.png",
+      "role": "logo",
+      "variant": "source",
+      "format": "png",
+      "width": 512,
+      "height": 512,
+      "accessibleName": "",
+      "clearSpace": "N/A (source artwork, not delivered)",
+      "minimumSize": "N/A (source artwork, not delivered)",
+      "darkVariant": "",
+      "license": "Project-owned artwork; repository licensed MPL-2.0",
+      "provenance": "Owner-supplied 512px transparent cutout accompanying the badge source; not used for delivery (the primary logo derives from logo-badge-source-png)",
+      "approval": "Filipe Farias Chagas (owner); package review pending",
+      "checksum": "1271dc826e63d63fe86e679d3df76e95fc01b196269b5e79d279a4b084bcd5e4",
+      "status": "provisional"
     }
   ]
 }
