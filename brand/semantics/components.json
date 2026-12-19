@@ -1,0 +1,47 @@
+{
+  "$schema": "../schemas/semantics.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "note": "Component tokens are exceptions. Prefer semantic roles directly.",
+  "button": {
+    "primary": {
+      "background": { "$type": "color", "$value": "{color.action.primary}" },
+      "foreground": { "$type": "color", "$value": "{color.text.onAccent}" },
+      "border": { "$type": "color", "$value": "{color.action.primary}" },
+      "radius": { "$type": "dimension", "$value": "{radius.control}" }
+    },
+    "secondary": {
+      "background": { "$type": "color", "$value": "{color.surface.strong}" },
+      "foreground": { "$type": "color", "$value": "{color.text.onStrong}" },
+      "border": { "$type": "color", "$value": "{color.surface.strong}" },
+      "radius": { "$type": "dimension", "$value": "{radius.control}" }
+    }
+  },
+  "input": {
+    "default": {
+      "border": { "$type": "color", "$value": "{color.border.strong}" }
+    },
+    "focus": {
+      "border": { "$type": "color", "$value": "{color.focus.ring}" }
+    }
+  },
+  "alert": {
+    "error": {
+      "foreground": { "$type": "color", "$value": "{color.status.danger}" }
+    },
+    "success": {
+      "foreground": { "$type": "color", "$value": "{color.status.success}" }
+    },
+    "warning": {
+      "foreground": { "$type": "color", "$value": "{color.status.warning}" }
+    }
+  },
+  "card": {
+    "default": {
+      "surface": { "$type": "color", "$value": "{color.surface.canvas}" },
+      "border": { "$type": "color", "$value": "{color.border.subtle}" },
+      "radius": { "$type": "dimension", "$value": "{radius.card}" },
+      "shadow": { "$type": "shadow", "$value": "{shadow.default}" }
+    }
+  }
+}

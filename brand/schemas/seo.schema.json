@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/brand/schemas/seo.schema.json",
+  "title": "Brand SEO metadata",
+  "type": "object",
+  "required": ["schemaVersion", "status"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "status": { "enum": ["provisional", "approved", "deprecated"] },
+    "pageTemplates": { "type": "object" },
+    "examples": { "type": "array", "items": { "type": "object" } }
+  }
+}

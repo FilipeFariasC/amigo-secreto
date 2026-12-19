@@ -115,12 +115,13 @@ Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAuth
 
 - [Architecture and invariants](docs/architecture.md)
 - [Brand identity](docs/brand.md)
+- [Structured brand specification](brand/README.md) (provisional; tokens, assets, voice, and inspiration)
 - [Authentication and provider extension](docs/auth.md)
 - [HTTP API](docs/api.md)
 - [Operations and deployment](docs/operations.md)
 - [Deployment guide](docs/deploy/README.md)
 - [Privacy and retention](docs/privacy.md)
-- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md)
+- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md) · [link rotation](docs/adr/0010-invitation-link-rotation.md) · [brand specification](docs/adr/0011-brand-specification-package.md)
 
 ## Known limitations
 

@@ -1,6 +1,11 @@
 # Brand identity — Papel & Surpresa
 
-Owner: `<brand-owner>`
+Owner: Filipe Farias Chagas
+
+The structured brand specification lives in [`brand/`](../brand/README.md)
+(tokens, semantics, assets, voice, SEO, and an inspiration manifest). It is
+provisional until the owner approves it; this document and `src/styles.css`
+remain authoritative for what is implemented.
 
 This is the source of truth for **Amigo Secreto**'s visual and verbal identity. The
 system is provisional in the sense that it was created for this product and has

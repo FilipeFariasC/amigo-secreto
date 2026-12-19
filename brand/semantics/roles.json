@@ -1,0 +1,124 @@
+{
+  "$schema": "../schemas/semantics.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "color": {
+    "text": {
+      "primary": {
+        "$type": "color",
+        "$value": "{color.forest.900}",
+        "$description": "Default body text"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": "{color.ink.muted}",
+        "$description": "Secondary text"
+      },
+      "onForest": {
+        "$type": "color",
+        "$value": "{color.ink.mutedOnForest}",
+        "$description": "Secondary text on forest surfaces"
+      },
+      "onStrong": {
+        "$type": "color",
+        "$value": "{color.paper.50}",
+        "$description": "Text on strong surfaces"
+      },
+      "onAccent": {
+        "$type": "color",
+        "$value": "{color.ink.0}",
+        "$description": "Text on wax actions"
+      }
+    },
+    "surface": {
+      "canvas": {
+        "$type": "color",
+        "$value": "{color.paper.50}",
+        "$description": "Page background"
+      },
+      "soft": {
+        "$type": "color",
+        "$value": "{color.paper.100}",
+        "$description": "Cards and quiet badges"
+      },
+      "strong": {
+        "$type": "color",
+        "$value": "{color.forest.900}",
+        "$description": "Forest panels and secondary buttons"
+      }
+    },
+    "action": {
+      "primary": {
+        "$type": "color",
+        "$value": "{color.wax.600}",
+        "$description": "Primary action"
+      },
+      "hover": {
+        "$type": "color",
+        "$value": "{color.wax.700}",
+        "$description": "Primary action hover"
+      }
+    },
+    "border": {
+      "subtle": { "$type": "color", "$value": "{color.line.subtle}" },
+      "strong": { "$type": "color", "$value": "{color.line.strong}" },
+      "tag": {
+        "$type": "color",
+        "$value": "{color.line.tag}",
+        "$description": "Dashed gift-tag borders"
+      },
+      "onForest": { "$type": "color", "$value": "{color.line.onForest}" }
+    },
+    "status": {
+      "success": {
+        "$type": "color",
+        "$value": "{color.ink.success}",
+        "$description": "Success feedback"
+      },
+      "danger": {
+        "$type": "color",
+        "$value": "{color.ink.danger}",
+        "$description": "Error and destructive feedback"
+      },
+      "warning": {
+        "$type": "color",
+        "$value": "{color.gold.600}",
+        "$description": "Warning feedback"
+      }
+    },
+    "focus": {
+      "ring": {
+        "$type": "color",
+        "$value": "{color.forest.900}",
+        "$description": "Keyboard focus indicator"
+      }
+    }
+  },
+  "radius": {
+    "card": { "$type": "dimension", "$value": "{radius.card}" },
+    "control": { "$type": "dimension", "$value": "{radius.control}" },
+    "pill": { "$type": "dimension", "$value": "{radius.pill}" }
+  },
+  "shadow": {
+    "default": { "$type": "shadow", "$value": "{shadow.default}" },
+    "hover": { "$type": "shadow", "$value": "{shadow.hover}" }
+  },
+  "font": {
+    "family": {
+      "display": { "$type": "fontFamily", "$value": "{font.family.display}" },
+      "body": { "$type": "fontFamily", "$value": "{font.family.body}" },
+      "mono": { "$type": "fontFamily", "$value": "{font.family.mono}" }
+    },
+    "size": {
+      "body": { "$type": "dimension", "$value": "{font.size.base}" }
+    }
+  },
+  "motion": {
+    "feedback": {
+      "short": { "$type": "duration", "$value": "{motion.feedback}" }
+    },
+    "envelope": {
+      "open": { "$type": "duration", "$value": "{motion.envelope}" }
+    }
+  }
+}

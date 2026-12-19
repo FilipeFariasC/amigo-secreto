@@ -1,0 +1,19 @@
+{
+  "$schema": "../schemas/identity.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "brandName": "Amigo Secreto",
+  "slug": "amigo-secreto",
+  "designSystemName": "Papel & Surpresa",
+  "tagline": "O segredo fica entre a gente.",
+  "footerLine": "Amigo Secreto · amizade é tudo · © 2026 Filipe Farias Chagas",
+  "description": "Private Secret Santa organizer for groups, built around kraft paper, gift tags, wax seals, and the moment before opening a sealed envelope.",
+  "owner": "Filipe Farias Chagas",
+  "version": "0.1.0",
+  "lastReviewed": "2026-12-18",
+  "domains": ["https://amigosecreto.filipefariasc.dev"],
+  "stagingDomain": "https://staging.amigosecreto.filipefariasc.dev",
+  "canonicalOrganization": "identity/organization.json",
+  "logoAsset": "assets/logos/amigo-secreto-logo.png",
+  "approvedSources": ["docs/brand.md", "src/styles.css"]
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/brand/schemas/examples.schema.json",
+  "title": "Brand examples index",
+  "type": "object",
+  "required": ["schemaVersion", "status", "examples"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "status": { "enum": ["provisional", "approved", "deprecated"] },
+    "examples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path", "type", "purpose"],
+        "properties": {
+          "id": { "type": "string" },
+          "path": { "type": "string" },
+          "type": { "enum": ["component", "page", "email", "social"] },
+          "purpose": { "type": "string" },
+          "tokens": { "type": "array", "items": { "type": "string" } },
+          "assets": { "type": "array", "items": { "type": "string" } },
+          "voice": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

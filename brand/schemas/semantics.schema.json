@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/brand/schemas/semantics.schema.json",
+  "title": "Brand semantic aliases",
+  "type": "object",
+  "required": ["schemaVersion", "status"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "status": { "enum": ["provisional", "approved", "deprecated"] },
+    "color": { "type": "object" },
+    "space": { "type": "object" },
+    "radius": { "type": "object" },
+    "font": { "type": "object" },
+    "motion": { "type": "object" },
+    "contract": { "type": "object" },
+    "a11y": { "type": "object" },
+    "note": { "type": "string" }
+  }
+}

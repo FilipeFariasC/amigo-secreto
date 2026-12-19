@@ -1,0 +1,268 @@
+{
+  "$schema": "../schemas/inspiration.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "note": "Local reference images only; the image files are git-ignored and only this manifest is tracked. Files were matched to their download URLs by perceptual comparison of the owner-supplied copies. friendship.webp still needs a source link from the owner.",
+  "items": [
+    {
+      "file": "amigo-secreto-1.jpeg",
+      "title": "Amigo Secreto illustration 1",
+      "source": "Google Gemini image generation (owner-supplied file)",
+      "author": "Filipe Farias Chagas (generated with Google Gemini)",
+      "license": "Google Gemini terms for generated images",
+      "permission": "Owner-generated; brand reference only",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: gift-exchange ritual", "brand: celebration warmth"]
+    },
+    {
+      "file": "amigo-secreto-2.jpeg",
+      "title": "Amigo Secreto illustration 2",
+      "source": "Google Gemini image generation (owner-supplied file)",
+      "author": "Filipe Farias Chagas (generated with Google Gemini)",
+      "license": "Google Gemini terms for generated images",
+      "permission": "Owner-generated; brand reference only",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: gift-exchange ritual", "brand: celebration warmth"]
+    },
+    {
+      "file": "amigo-secreto-3.jpeg",
+      "title": "Amigo Secreto illustration 3",
+      "source": "Google Gemini image generation (owner-supplied file)",
+      "author": "Filipe Farias Chagas (generated with Google Gemini)",
+      "license": "Google Gemini terms for generated images",
+      "permission": "Owner-generated; brand reference only",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: gift-exchange ritual", "brand: celebration warmth"]
+    },
+    {
+      "file": "amigo-secreto-4.jpeg",
+      "title": "Amigo Secreto illustration 4",
+      "source": "Google Gemini image generation (owner-supplied file)",
+      "author": "Filipe Farias Chagas (generated with Google Gemini)",
+      "license": "Google Gemini terms for generated images",
+      "permission": "Owner-generated; brand reference only",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: gift-exchange ritual", "brand: celebration warmth"]
+    },
+    {
+      "file": "amigo-secreto-gift-exchange.jpeg",
+      "title": "Amigo Secreto gift exchange illustration",
+      "source": "Google Gemini image generation (owner-supplied file)",
+      "author": "Filipe Farias Chagas (generated with Google Gemini)",
+      "license": "Google Gemini terms for generated images",
+      "permission": "Owner-generated; brand reference only",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: gift-exchange ritual", "brand: celebration warmth"]
+    },
+    {
+      "file": "colorful-happy-friends-2.webp",
+      "title": "Colorful happy friends illustration 2",
+      "source": "https://cdn.dribbble.com/userupload/3002662/file/original-0b64591b367faf6b5edd38758459b3bf.jpg?resize=1600x1200&vertical=center",
+      "author": "Dribbble uploader 3002662",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "colorful-happy-friends-3.webp",
+      "title": "Colorful happy friends illustration 3",
+      "source": "https://cdn.dribbble.com/userupload/3002664/file/original-910cce36233422187c895328b6026d3d.jpg?resize=1600x1200&vertical=center",
+      "author": "Dribbble uploader 3002664",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "colorful-happy-friends-4.webp",
+      "title": "Colorful happy friends illustration 4",
+      "source": "https://cdn.dribbble.com/userupload/3002663/file/original-cd45b0f055446ed1a0b4f9921fa89d53.jpg?resize=1600x1200&vertical=center",
+      "author": "Dribbble uploader 3002663",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "colorful-happy-friends-5.webp",
+      "title": "Colorful happy friends illustration 5",
+      "source": "https://cdn.dribbble.com/userupload/37370866/file/original-cccfac80fa94a7821ba9584134b2dace.png?resize=752x564&vertical=center",
+      "author": "Dribbble uploader 37370866",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "colorful-happy-friends.webp",
+      "title": "Colorful happy friends illustration",
+      "source": "https://cdn.dribbble.com/userupload/3002661/file/original-4a6a9494076b695a5aa752153c3cec75.jpg?resize=1600x1200&vertical=center",
+      "author": "Dribbble uploader 3002661",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "cozy-website.webp",
+      "title": "Cozy website layout",
+      "source": "https://cdn.dribbble.com/userupload/45048802/file/3174b1ddeabf99d3fb332a4dd965750f.jpg?resize=1024x825&vertical=center",
+      "author": "Dribbble uploader 45048802",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "friends-camping.webp",
+      "title": "Friends camping illustration",
+      "source": "https://cdn.dribbble.com/userupload/42701165/file/original-8344ef0636d9af927c60c4e449b61d7e.webp?resize=1024x768&vertical=center",
+      "author": "Dribbble uploader 42701165",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "friends-celebration.webp",
+      "title": "Friends celebration illustration",
+      "source": "https://cdn.dribbble.com/userupload/18385602/file/original-bb2dbf88f16f55b917d97880d1f6f95f.jpg?resize=1024x768&vertical=center",
+      "author": "Dribbble uploader 18385602",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "friends-cooking.webp",
+      "title": "Friends cooking illustration",
+      "source": "https://cdn.dribbble.com/userupload/18385604/file/original-e9d8b01c7300d066d75d84749047fb4c.jpg?resize=1024x768&vertical=center",
+      "author": "Dribbble uploader 18385604",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "friends-hug.webp",
+      "title": "Friends hug illustration",
+      "source": "https://cdn.dribbble.com/userupload/48086749/file/9a5ec7868f875921216afade12369a6f.png?resize=1000x1000&vertical=center",
+      "author": "Dribbble uploader 48086749",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "friends-painting.webp",
+      "title": "Friends painting illustration",
+      "source": "https://cdn.dribbble.com/userupload/15979542/file/original-235d821a894683096bdffed65e681645.png?resize=1600x1440&vertical=center",
+      "author": "Dribbble uploader 15979542",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "friendship.webp",
+      "title": "Friendship illustration",
+      "source": "Unknown; no link supplied by the owner",
+      "author": "Unknown",
+      "license": "All rights reserved; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color"]
+    },
+    {
+      "file": "girls-friends-2.webp",
+      "title": "Girls friends illustration 2",
+      "source": "https://cdn.dribbble.com/userupload/43584790/file/original-3f97e461c2a4f5b6f32a8e5374cc0818.jpg?resize=1024x683&vertical=center",
+      "author": "Dribbble uploader 43584790",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "girls-friends.webp",
+      "title": "Girls friends illustration",
+      "source": "https://cdn.dribbble.com/userupload/40005075/file/original-d9b8d995ea6c4421017d1456ae46bb2b.jpg?resize=1024x794&vertical=center",
+      "author": "Dribbble uploader 40005075",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "guys-friends-1.webp",
+      "title": "Guys friends illustration 1",
+      "source": "https://cdn.dribbble.com/userupload/4918415/file/original-71d35fbe9a838a14a1a03b05c66b6223.jpg?resize=1024x1448&vertical=center",
+      "author": "Dribbble uploader 4918415",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "happy-hour.webp",
+      "title": "Happy hour illustration",
+      "source": "https://cdn.dribbble.com/userupload/43630061/file/original-d25789a3e5aa3fdc4a5ccce1681e46bc.png?resize=1024x768&vertical=center",
+      "author": "Dribbble uploader 43630061",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "joe-pilkington.avif",
+      "title": "Joe Pilkington website screenshot (via Siteinspire)",
+      "source": "https://r2.siteinspire.com/cdn-cgi/image/width=960,height=600,quality=75,format=auto,metadata=none,gravity=top,fit=crop,compress=true/fNsXQXZls1yj.jpg",
+      "author": "Unknown (Siteinspire gallery screenshot)",
+      "license": "All rights reserved by the original site; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: layout and typography", "brand: editorial composition"]
+    },
+    {
+      "file": "multicolored-friendship-2.webp",
+      "title": "Multicolored friendship illustration 2",
+      "source": "https://cdn.dribbble.com/userupload/7844537/file/original-942339292229236f160323f439cd95aa.jpg?resize=1024x768&vertical=center",
+      "author": "Dribbble uploader 7844537",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "multicolored-friendship.webp",
+      "title": "Multicolored friendship illustration",
+      "source": "https://cdn.dribbble.com/userupload/7844535/file/original-0e113e9a294f453abc08e1c4fd80c355.jpg?resize=1024x768&vertical=center",
+      "author": "Dribbble uploader 7844535",
+      "license": "All rights reserved by the Dribbble artist; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: illustration and color", "brand: warm friendship imagery"]
+    },
+    {
+      "file": "sidopia.avif",
+      "title": "Sydopia website screenshot (via Siteinspire)",
+      "source": "https://r2.siteinspire.com/cdn-cgi/image/width=960,height=600,quality=75,format=auto,metadata=none,gravity=top,fit=crop,compress=true/CTCXBF4EcE2O.jpg",
+      "author": "Unknown (Siteinspire gallery screenshot)",
+      "license": "All rights reserved by the original site; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: layout and typography", "brand: editorial composition"]
+    },
+    {
+      "file": "town.avif",
+      "title": "Town website screenshot (via Siteinspire)",
+      "source": "https://r2.siteinspire.com/cdn-cgi/image/width=960,height=600,quality=75,format=auto,metadata=none,gravity=top,fit=crop,compress=true/75sz-MzkAixQ.jpg",
+      "author": "Unknown (Siteinspire gallery screenshot)",
+      "license": "All rights reserved by the original site; reference only",
+      "permission": "Local reference only; not redistributable",
+      "addedAt": "2026-12-18",
+      "inspires": ["style-tiles: layout and typography", "brand: editorial composition"]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "../schemas/tokens.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "font": {
+    "family": {
+      "display": {
+        "$type": "fontFamily",
+        "$value": ["Fraunces", "Iowan Old Style", "Georgia", "Times New Roman", "serif"],
+        "$description": "Headings and display copy; Fraunces is self-hosted"
+      },
+      "body": {
+        "$type": "fontFamily",
+        "$value": [
+          "ui-sans-serif",
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "Roboto",
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "$description": "Body and controls; native stack, no download"
+      },
+      "mono": {
+        "$type": "fontFamily",
+        "$value": [
+          "ui-monospace",
+          "SFMono-Regular",
+          "Menlo",
+          "Consolas",
+          "Liberation Mono",
+          "monospace"
+        ],
+        "$description": "Gift-tag labels, invitation tokens, revealed names"
+      }
+    },
+    "weight": {
+      "regular": { "$type": "fontWeight", "$value": 400 },
+      "medium": { "$type": "fontWeight", "$value": 500 },
+      "semibold": { "$type": "fontWeight", "$value": 600 },
+      "bold": { "$type": "fontWeight", "$value": 700 }
+    },
+    "size": {
+      "base": {
+        "$type": "dimension",
+        "$value": "1rem",
+        "$description": "Document base; the rest of the scale is ad hoc in CSS"
+      }
+    },
+    "loading": {
+      "fontDisplay": "swap",
+      "preloadCritical": true,
+      "subset": true
+    }
+  },
+  "notes": [
+    "Fraunces is used as a variable font at weights 600-700 for display and headings.",
+    "Only the latin subset is self-hosted at public/fonts/fraunces-latin.woff2 (SIL OFL 1.1).",
+    "No runtime request goes to Google Fonts; the CSP keeps font-src 'self'."
+  ]
+}

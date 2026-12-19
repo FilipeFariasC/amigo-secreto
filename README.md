@@ -115,12 +115,13 @@ Guias detalhados: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAut
 
 - [Arquitetura e invariantes](docs/architecture.md)
 - [Identidade visual](docs/brand.md)
+- [Especificação de marca estruturada](brand/README.md) (provisória; tokens, ativos, voz e inspiração)
 - [Autenticação e extensão de provedores](docs/auth.md)
 - [API HTTP](docs/api.md)
 - [Operações e implantação](docs/operations.md)
 - [Guia de implantação](docs/deploy/README.md)
 - [Privacidade e retenção](docs/privacy.md)
-- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md) · [e-mails do sorteio via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [links abertos e reenvio](docs/adr/0009-open-invites-and-email-resend.md)
+- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md) · [e-mails do sorteio via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [links abertos e reenvio](docs/adr/0009-open-invites-and-email-resend.md) · [rotação de links](docs/adr/0010-invitation-link-rotation.md) · [especificação de marca](docs/adr/0011-brand-specification-package.md)
 
 ## Limitações conhecidas
 

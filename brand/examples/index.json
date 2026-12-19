@@ -1,0 +1,53 @@
+{
+  "$schema": "../schemas/examples.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "examples": [
+    {
+      "id": "button-primary",
+      "path": "examples/components/button.md",
+      "type": "component",
+      "purpose": "Primary wax action with all interaction states",
+      "tokens": [
+        "color.action.primary",
+        "color.text.onAccent",
+        "color.focus.ring",
+        "radius.control"
+      ],
+      "assets": [],
+      "voice": ["tone-matrix.md", "microcopy.md"]
+    },
+    {
+      "id": "landing-page",
+      "path": "examples/pages/landing-page.md",
+      "type": "page",
+      "purpose": "Public home page composition and metadata",
+      "tokens": [
+        "color.text.primary",
+        "color.surface.canvas",
+        "color.border.tag",
+        "font.family.display"
+      ],
+      "assets": ["assets/logos/amigo-secreto-logo.webp"],
+      "voice": ["voice.md", "terminology.md"]
+    },
+    {
+      "id": "email-invitation",
+      "path": "examples/emails/welcome.md",
+      "type": "email",
+      "purpose": "Transactional invitation email structure",
+      "tokens": ["color.surface.canvas", "color.text.primary", "color.action.primary"],
+      "assets": [],
+      "voice": ["tone-matrix.md", "microcopy.md"]
+    },
+    {
+      "id": "social-open-graph",
+      "path": "examples/social/open-graph.md",
+      "type": "social",
+      "purpose": "Planned Open Graph card and metadata",
+      "tokens": ["font.family.display", "color.surface.canvas"],
+      "assets": [],
+      "voice": ["terminology.md"]
+    }
+  ]
+}

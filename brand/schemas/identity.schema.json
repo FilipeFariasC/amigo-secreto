@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/brand/schemas/identity.schema.json",
+  "title": "Brand identity metadata",
+  "type": "object",
+  "required": ["schemaVersion", "status"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "status": { "enum": ["provisional", "approved", "deprecated"] },
+    "brandName": { "type": "string" },
+    "slug": { "type": "string" },
+    "name": { "type": "string" },
+    "url": { "type": "string" },
+    "sameAs": { "type": "array", "items": { "type": "string" } },
+    "owner": { "type": "string" },
+    "version": { "type": "string" },
+    "lastReviewed": { "type": "string" }
+  }
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" width="320" height="220">
+  <title>Envelope selado com cera</title>
+  <g stroke="#1B3B2B" stroke-linecap="round" stroke-linejoin="round">
+    <path
+      d="M226 22l58 6-5 34-58-6Z"
+      fill="#D9C3A5"
+      stroke-width="2.5"
+      transform="rotate(7 255 42)"
+    />
+    <path d="M238 34l34 4M236 42l20 2" fill="none" stroke-width="1.8" opacity=".65" />
+    <circle cx="279" cy="57" r="3.5" fill="#FAF6F0" stroke-width="2" />
+    <rect x="34" y="46" width="252" height="148" rx="12" fill="#FAF6F0" stroke-width="3" />
+    <path d="M34 56l126 82 126-82" fill="#F3ECE1" stroke-width="3" />
+    <path d="M38 188l92-64M282 188l-92-64" fill="none" stroke-width="2.5" opacity=".85" />
+    <path d="M150 182l10 8M160 174l-10 8" fill="none" stroke-width="2" opacity=".55" />
+    <circle cx="160" cy="132" r="25" fill="#C83E37" stroke="#A62F2A" stroke-width="2" />
+    <circle cx="160" cy="132" r="17" fill="none" stroke="#FAF6F0" stroke-opacity=".7" stroke-width="1.6" />
+    <g fill="none" stroke="#FAF6F0" stroke-width="2.2">
+      <path d="M160 121v22M149 132h22" />
+      <path d="M151 132c4-5 9-4 9 0-5 0-8 3-9 0Zm18 0c-4-5-9-4-9 0 5 0 8 3 9 0Z" />
+    </g>
+  </g>
+</svg>

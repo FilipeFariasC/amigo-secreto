@@ -1,0 +1,49 @@
+{
+  "$schema": "../schemas/semantics.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "contract": {
+    "focusVisible": {
+      "role": "color.focus.ring",
+      "requires": "visible focus indicator; never remove outline without a replacement"
+    },
+    "hover": {
+      "role": "color.action.hover",
+      "requires": "must also work for keyboard and touch equivalents"
+    },
+    "active": {
+      "role": "color.action.primary",
+      "requires": "short feedback; no color-only meaning"
+    },
+    "disabled": {
+      "role": "color.text.muted",
+      "requires": "perceivable and explained; do not hide critical information"
+    },
+    "error": {
+      "role": "color.status.danger",
+      "requires": "paired with text and programmatic association"
+    },
+    "success": {
+      "role": "color.status.success",
+      "requires": "paired with text"
+    },
+    "warning": {
+      "role": "color.status.warning",
+      "requires": "paired with text and a next step"
+    },
+    "loading": {
+      "role": "motion.feedback.short",
+      "requires": "progress must be announced and cancellable where practical"
+    }
+  },
+  "a11y": {
+    "minTextContrast": "4.5:1",
+    "minLargeTextContrast": "3:1",
+    "minNonTextContrast": "3:1",
+    "targetSize": "44x44 CSS px for primary controls (WCAG 2.2 AA minimum is 24x24)",
+    "reducedMotion": "respect prefers-reduced-motion",
+    "reflow": "usable at 320 CSS px width",
+    "zoom": "usable at 200% text zoom",
+    "colorOnlyMeaning": "never"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/brand/schemas/inspiration.schema.json",
+  "title": "Brand inspiration index",
+  "type": "object",
+  "required": ["schemaVersion", "items"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "status": { "enum": ["provisional", "approved", "deprecated"] },
+    "note": { "type": "string" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "title",
+          "source",
+          "author",
+          "license",
+          "permission",
+          "addedAt",
+          "inspires"
+        ],
+        "properties": {
+          "file": { "type": "string" },
+          "title": { "type": "string" },
+          "source": { "type": "string" },
+          "author": { "type": "string" },
+          "license": { "type": "string" },
+          "permission": { "type": "string" },
+          "addedAt": { "type": "string" },
+          "inspires": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

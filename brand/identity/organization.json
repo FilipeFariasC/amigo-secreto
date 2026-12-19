@@ -1,0 +1,27 @@
+{
+  "$schema": "../schemas/identity.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "Amigo Secreto",
+  "legalName": "Filipe Farias Chagas",
+  "alternateName": ["Papel & Surpresa"],
+  "url": "https://amigosecreto.filipefariasc.dev",
+  "logo": "https://amigosecreto.filipefariasc.dev/brand/amigo-secreto-logo.png",
+  "description": "Amigo Secreto is a private gift-exchange organizer for groups, operated by Filipe Farias Chagas as an individual creator in João Pessoa, Paraíba, Brazil.",
+  "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "João Pessoa",
+    "addressRegion": "PB",
+    "addressCountry": "BR"
+  },
+  "contactPoint": [
+    {
+      "@type": "ContactPoint",
+      "contactType": "privacy and support",
+      "email": "contato@filipefariasc.dev",
+      "availableLanguage": ["pt-BR", "en"]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "../schemas/style-tiles.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "stage": "exploration",
+  "tiles": [
+    {
+      "id": "papel-surpresa",
+      "path": "style-tiles/tiles/papel-surpresa.md",
+      "hypothesis": "Warm paper-and-wax craft identity for a private gift exchange, already implemented and awaiting formal review",
+      "reviewOutcome": "pending",
+      "assets": ["assets/logos/amigo-secreto-logo.webp", "assets/icons/envelope.svg"],
+      "tokens": [
+        "color.action.primary",
+        "color.surface.canvas",
+        "color.border.tag",
+        "font.family.display"
+      ],
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "festa-colorida",
+      "path": "style-tiles/tiles/festa-colorida.md",
+      "hypothesis": "A saturated illustrated celebration direction that makes the exchange feel like a party invite rather than a form",
+      "reviewOutcome": "pending",
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "editorial-calmo",
+      "path": "style-tiles/tiles/editorial-calmo.md",
+      "hypothesis": "A sparse editorial direction led by one large statement, generous whitespace, and a single highlighter accent",
+      "reviewOutcome": "pending",
+      "tokens": ["font.family.body"],
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "noite-de-encontro",
+      "path": "style-tiles/tiles/noite-de-encontro.md",
+      "hypothesis": "A cozy evening direction with a plum night canvas, warm lantern accents, and soft layered surfaces",
+      "reviewOutcome": "pending",
+      "tokens": ["font.family.display", "font.family.mono"],
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "traco-de-amizade",
+      "path": "style-tiles/tiles/traco-de-amizade.md",
+      "hypothesis": "A hand-drawn line direction with single-weight ink lines, a white canvas, and two spot colors",
+      "reviewOutcome": "pending",
+      "tokens": ["font.family.mono"],
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    },
+    {
+      "id": "carimbo-postal",
+      "path": "style-tiles/tiles/carimbo-postal.md",
+      "hypothesis": "A postal direction where every card is a piece of mail, making invitations, envelopes, and sealed assignments the brand itself",
+      "reviewOutcome": "pending",
+      "assets": ["assets/icons/envelope.svg", "assets/icons/tag.svg"],
+      "requiredReviews": ["accessibility", "content", "engineering", "brand-owner"]
+    }
+  ],
+  "notes": [
+    "Six directions are in review: the implemented Papel & Surpresa identity and five exploration tiles derived from the inspiration set.",
+    "The five exploration tiles are hypotheses only; none of their values are promoted into tokens or the product.",
+    "Template tiles 01-03 were removed on 2026-12-18 at the owner's request; the decision record records it.",
+    "The static preview lives at style-tiles/preview/index.html."
+  ]
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240">
+  <title>Presente embrulhado com selo de cera</title>
+  <g stroke="#1B3B2B" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M236 112l42 8-8 56-42-8Z" fill="#D9C3A5" stroke-width="2.5" transform="rotate(-8 257 144)" />
+    <path d="M243 130l28 6M241 141l17 4" fill="none" stroke-width="1.8" opacity=".65" />
+    <circle cx="274" cy="121" r="3.5" fill="#FAF6F0" stroke-width="2" />
+    <rect x="68" y="104" width="164" height="104" rx="7" fill="#FAF6F0" stroke-width="3" />
+    <path d="M58 80h184v30H58Z" fill="#F3ECE1" stroke-width="3" />
+    <path d="M139 80v128M58 95h184" fill="none" stroke="#C83E37" stroke-width="10" opacity=".9" />
+    <g fill="none" stroke="#1B3B2B" stroke-width="2.2" opacity=".8">
+      <path d="M76 116v74M88 122v62M214 116v70M228 122v58" stroke-dasharray="2 9" />
+    </g>
+    <g fill="#C83E37" stroke="#A62F2A" stroke-width="2">
+      <path d="M134 80c-22-28-52-10-35 8 11 12 37-4 35-8Z" />
+      <path d="M144 80c22-28 52-10 35 8-11 12-37-4-35-8Z" />
+      <circle cx="139" cy="80" r="8" />
+    </g>
+    <path d="M80 208h140" fill="none" stroke-width="2.5" opacity=".45" />
+    <path d="M226 190c14 3 24 1 32-5" fill="none" stroke-width="2" opacity=".5" />
+  </g>
+</svg>

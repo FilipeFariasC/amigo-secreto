@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/brand/schemas/assets.schema.json",
+  "title": "Brand asset manifest",
+  "type": "object",
+  "required": ["schemaVersion", "status", "assets"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "status": { "enum": ["provisional", "approved", "deprecated"] },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "path",
+          "role",
+          "variant",
+          "format",
+          "license",
+          "provenance",
+          "approval",
+          "status"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "path": { "type": "string" },
+          "role": { "type": "string" },
+          "variant": { "type": "string" },
+          "format": { "type": "string" },
+          "width": { "type": "number" },
+          "height": { "type": "number" },
+          "accessibleName": { "type": "string" },
+          "clearSpace": { "type": "string" },
+          "minimumSize": { "type": "string" },
+          "darkVariant": { "type": "string" },
+          "license": { "type": "string" },
+          "provenance": { "type": "string" },
+          "approval": { "type": "string" },
+          "checksum": { "type": "string" },
+          "status": { "enum": ["provisional", "approved", "deprecated"] }
+        }
+      }
+    }
+  }
+}

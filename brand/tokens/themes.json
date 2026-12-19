@@ -1,0 +1,22 @@
+{
+  "$schema": "../schemas/tokens.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "themes": {
+    "light": {
+      "color.text.primary": "{color.text.primary}",
+      "color.text.muted": "{color.text.muted}",
+      "color.surface.canvas": "{color.surface.canvas}",
+      "color.surface.soft": "{color.surface.soft}",
+      "color.action.primary": "{color.action.primary}",
+      "color.status.success": "{color.status.success}",
+      "color.status.danger": "{color.status.danger}",
+      "color.status.warning": "{color.status.warning}",
+      "color.focus.ring": "{color.focus.ring}"
+    }
+  },
+  "notes": [
+    "Only a light theme is implemented. No dark or high-contrast theme exists yet.",
+    "Add another theme only with an owner decision and contrast evidence for every state."
+  ]
+}

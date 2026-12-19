@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/brand/schemas/style-tiles.schema.json",
+  "title": "Brand style tiles",
+  "type": "object",
+  "required": ["schemaVersion", "status"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "status": { "enum": ["provisional", "approved", "deprecated"] },
+    "stage": { "enum": ["exploration", "decided"] },
+    "decision": { "enum": ["pending", "selected", "rejected", "needs-iteration"] },
+    "ratings": { "type": "array", "items": { "type": "string" } },
+    "criteria": { "type": "array", "items": { "type": "string" } },
+    "tiles": { "type": "array", "items": { "type": "object" } },
+    "evaluations": { "type": "array", "items": { "type": "object" } }
+  }
+}

@@ -1,0 +1,10 @@
+# Inspiration images stay local by default: third-party material may not be
+# redistributable. Only the manifest and README are tracked.
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.avif
+*.svg
+*.pdf

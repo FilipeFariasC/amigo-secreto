@@ -1,0 +1,21 @@
+{
+  "generated": true,
+  "generatedFrom": ["identity/organization.json", "identity/brand.json"],
+  "notice": "Generated file. Edit the source files and regenerate; do not hand-edit.",
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "name": "Amigo Secreto",
+      "legalName": "Filipe Farias Chagas",
+      "url": "https://amigosecreto.filipefariasc.dev",
+      "logo": "https://amigosecreto.filipefariasc.dev/brand/amigo-secreto-logo.png"
+    },
+    {
+      "@type": "Brand",
+      "name": "Amigo Secreto",
+      "slogan": "O segredo fica entre a gente.",
+      "url": "https://amigosecreto.filipefariasc.dev"
+    }
+  ]
+}

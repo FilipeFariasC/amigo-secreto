@@ -1,0 +1,34 @@
+{
+  "$schema": "../schemas/seo.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "examples": [
+    {
+      "id": "seo-home",
+      "pageType": "home",
+      "template": "pageTemplates.home",
+      "title": "Amigo Secreto — Sorteio privado de presentes",
+      "canonical": "https://amigosecreto.filipefariasc.dev/",
+      "locale": "pt-BR",
+      "jsonLd": ["identity/schema-org.jsonld"]
+    },
+    {
+      "id": "seo-dashboard",
+      "pageType": "privateApp",
+      "template": "pageTemplates.privateApp",
+      "title": "Seus eventos — Amigo Secreto",
+      "canonical": "https://amigosecreto.filipefariasc.dev/dashboard",
+      "locale": "pt-BR",
+      "jsonLd": []
+    },
+    {
+      "id": "seo-privacy",
+      "pageType": "legal",
+      "template": "pageTemplates.legal",
+      "title": "Política de Privacidade — Amigo Secreto",
+      "canonical": "https://amigosecreto.filipefariasc.dev/privacy",
+      "locale": "pt-BR",
+      "jsonLd": []
+    }
+  ]
+}

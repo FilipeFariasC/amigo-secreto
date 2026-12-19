@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/brand/schemas/manifest.schema.json",
+  "title": "Brand manifest",
+  "type": "object",
+  "required": ["schemaVersion", "status", "owner", "topics", "generated"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "specVersion": { "type": "string" },
+    "status": { "enum": ["provisional", "approved", "deprecated"] },
+    "owner": { "type": "string", "minLength": 1 },
+    "lastReviewed": { "type": "string" },
+    "canonical": { "type": "boolean" },
+    "sourceOfTruth": { "type": "array", "items": { "type": "object" } },
+    "topics": { "type": "object" },
+    "generated": { "type": "array", "items": { "type": "object" } },
+    "validation": { "type": "object" }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "$schema": "../schemas/seo.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "notes": [
+    "The deployed app sends X-Robots-Tag: noindex and robots.txt disallows crawling, so every template records noindex,nofollow.",
+    "No Open Graph image exists yet; image fields are omitted until an approved asset is added to assets/manifest.json.",
+    "Only pt-BR is served; there are no locale alternates."
+  ],
+  "pageTemplates": {
+    "home": {
+      "title": "Amigo Secreto — Sorteio privado de presentes",
+      "description": "Organize o amigo secreto do seu grupo: convites, prazo e um sorteio em segredo.",
+      "canonical": "https://amigosecreto.filipefariasc.dev/",
+      "robots": "noindex,nofollow",
+      "locale": "pt-BR",
+      "alternates": [],
+      "openGraph": {
+        "type": "website",
+        "title": "Amigo Secreto — Sorteio privado de presentes",
+        "description": "Organize o amigo secreto do seu grupo: convites, prazo e um sorteio em segredo.",
+        "url": "https://amigosecreto.filipefariasc.dev/"
+      },
+      "twitter": {
+        "card": "summary"
+      },
+      "includeOrganizationJsonLd": true,
+      "includeBrandJsonLd": true
+    },
+    "privateApp": {
+      "title": "Seus eventos — Amigo Secreto",
+      "description": "Área privada: painel de eventos, convites e sorteio. Requer login com Google.",
+      "canonical": "https://amigosecreto.filipefariasc.dev/dashboard",
+      "robots": "noindex,nofollow",
+      "locale": "pt-BR",
+      "alternates": [],
+      "openGraph": {
+        "type": "website",
+        "title": "Seus eventos — Amigo Secreto",
+        "description": "Área privada: painel de eventos, convites e sorteio. Requer login com Google.",
+        "url": "https://amigosecreto.filipefariasc.dev/dashboard"
+      },
+      "twitter": {
+        "card": "summary"
+      },
+      "includeOrganizationJsonLd": false,
+      "includeBrandJsonLd": false
+    },
+    "legal": {
+      "title": "Política de Privacidade — Amigo Secreto",
+      "description": "Como o Amigo Secreto trata seus dados: o que é guardado, por quanto tempo e como pedir exclusão.",
+      "canonical": "https://amigosecreto.filipefariasc.dev/privacy",
+      "robots": "noindex,nofollow",
+      "locale": "pt-BR",
+      "alternates": [],
+      "openGraph": {
+        "type": "website",
+        "title": "Política de Privacidade — Amigo Secreto",
+        "description": "Como o Amigo Secreto trata seus dados: o que é guardado, por quanto tempo e como pedir exclusão.",
+        "url": "https://amigosecreto.filipefariasc.dev/privacy"
+      },
+      "twitter": {
+        "card": "summary"
+      },
+      "includeOrganizationJsonLd": false,
+      "includeBrandJsonLd": false
+    }
+  }
+}

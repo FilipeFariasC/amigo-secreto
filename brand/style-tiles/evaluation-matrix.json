@@ -1,0 +1,170 @@
+{
+  "$schema": "../schemas/style-tiles.schema.json",
+  "schemaVersion": "1.0.0",
+  "status": "provisional",
+  "decision": "pending",
+  "ratings": ["unverified", "fail", "pass", "strong"],
+  "criteria": [
+    "audience-task-fit",
+    "visual-rationale",
+    "accessibility",
+    "content-and-voice",
+    "localization-and-rtl",
+    "performance-and-resilience",
+    "token-feasibility",
+    "channel-adaptability",
+    "asset-feasibility",
+    "evidence-and-review"
+  ],
+  "evaluations": [
+    {
+      "tileId": "papel-surpresa",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "pass",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "pass",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": ["docs/brand.md", "src/styles.css", "tests/unit/brand.test.ts"],
+      "openQuestions": [
+        "Owner review and approval",
+        "Forced-colors and full keyboard audit",
+        "Dark or high-contrast theme need",
+        "RTL and non-latin coverage",
+        "Social card asset"
+      ]
+    },
+    {
+      "tileId": "festa-colorida",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "pass",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "unverified",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": [
+        "brand/style-tiles/tiles/festa-colorida.md",
+        "brand/inspiration/colorful-happy-friends.webp",
+        "brand/inspiration/amigo-secreto-gift-exchange.jpeg"
+      ],
+      "openQuestions": [
+        "Illustration set size and cost",
+        "Confetti under reduced motion and forced colors",
+        "Action hierarchy with five accent colors"
+      ]
+    },
+    {
+      "tileId": "editorial-calmo",
+      "ratings": {
+        "audience-task-fit": "unverified",
+        "visual-rationale": "pass",
+        "accessibility": "unverified",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "pass",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": [
+        "brand/style-tiles/tiles/editorial-calmo.md",
+        "brand/inspiration/sidopia.avif",
+        "brand/inspiration/joe-pilkington.avif",
+        "brand/inspiration/town.avif"
+      ],
+      "openQuestions": [
+        "Does the sparse layout survive dense management screens?",
+        "Hover-revealed content on touch and keyboard",
+        "Open substitute fonts (Archivo, Inter or Public Sans)"
+      ]
+    },
+    {
+      "tileId": "noite-de-encontro",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "pass",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "pass",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": [
+        "brand/style-tiles/tiles/noite-de-encontro.md",
+        "brand/inspiration/amigo-secreto-1.jpeg",
+        "brand/inspiration/friends-celebration.webp"
+      ],
+      "openQuestions": [
+        "Default dark canvas or optional mode?",
+        "Email dark-mode inversion",
+        "Audit of every tinted surface once implemented"
+      ]
+    },
+    {
+      "tileId": "traco-de-amizade",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "pass",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "pass",
+        "token-feasibility": "pass",
+        "channel-adaptability": "pass",
+        "asset-feasibility": "unverified",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": [
+        "brand/style-tiles/tiles/traco-de-amizade.md",
+        "brand/inspiration/friends-painting.webp",
+        "brand/inspiration/friendship.webp"
+      ],
+      "openQuestions": [
+        "Illustrator cost for a coherent doodle set",
+        "Line-art consistency across empty and error states",
+        "Decorative script font choice (Caveat or similar)"
+      ]
+    },
+    {
+      "tileId": "carimbo-postal",
+      "ratings": {
+        "audience-task-fit": "pass",
+        "visual-rationale": "pass",
+        "accessibility": "pass",
+        "content-and-voice": "pass",
+        "localization-and-rtl": "unverified",
+        "performance-and-resilience": "unverified",
+        "token-feasibility": "pass",
+        "channel-adaptability": "strong",
+        "asset-feasibility": "pass",
+        "evidence-and-review": "unverified"
+      },
+      "evidence": [
+        "brand/style-tiles/tiles/carimbo-postal.md",
+        "brand/assets/icons/envelope.svg",
+        "brand/assets/icons/tag.svg"
+      ],
+      "openQuestions": [
+        "Perforation mask cost on low-end phones",
+        "Metaphor clarity: email vs physical mail",
+        "Decorative stamps must never look like real postage"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amigo Secreto style tile preview</title>
+    <style>
+      @font-face {
+        font-family: 'Fraunces';
+        src: url('../../assets/fonts/fraunces-latin.woff2') format('woff2');
+        font-display: swap;
+        font-weight: 100 900;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #ece7de;
+        color: #24222a;
+        font:
+          16px/1.5 ui-sans-serif,
+          system-ui,
+          sans-serif;
+      }
+      .page-head {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 40px 24px 8px;
+      }
+      .page-head h1 {
+        font-size: clamp(1.6rem, 3vw, 2.4rem);
+        margin: 0 0 8px;
+      }
+      .page-head p {
+        max-width: 70ch;
+        margin: 0 0 8px;
+      }
+      .page-head .fine {
+        color: #5a5560;
+        font-size: 0.9rem;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        padding: 16px 0 8px;
+      }
+      nav a {
+        color: #24222a;
+        text-underline-offset: 3px;
+      }
+      main {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 16px 24px 64px;
+        display: grid;
+        gap: 32px;
+      }
+      .tile {
+        background: var(--bg);
+        color: var(--ink);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: clamp(20px, 4vw, 40px);
+        display: grid;
+        gap: 28px;
+      }
+      .tile-head {
+        display: grid;
+        gap: 6px;
+      }
+      .tile-head h2 {
+        margin: 0;
+        font-family: var(--display);
+        font-size: clamp(1.8rem, 4vw, 3rem);
+        line-height: 1.05;
+      }
+      .eyebrow {
+        margin: 0;
+        font-size: 0.75rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .hypothesis {
+        margin: 0;
+        max-width: 68ch;
+      }
+      .swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      .swatch {
+        margin: 0;
+        width: 130px;
+        font-size: 0.8rem;
+        line-height: 1.35;
+      }
+      .chip {
+        display: block;
+        height: 64px;
+        border-radius: 10px;
+        border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+        margin-bottom: 6px;
+      }
+      .swatch code {
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      .type {
+        display: grid;
+        gap: 10px;
+      }
+      .display {
+        margin: 0;
+        font-family: var(--display);
+        font-size: clamp(1.4rem, 3vw, 2.2rem);
+        line-height: 1.15;
+      }
+      .body {
+        margin: 0;
+        font-family: var(--body);
+        max-width: 60ch;
+      }
+      .mono {
+        margin: 0;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 0.85rem;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      .specimens {
+        display: grid;
+        gap: 20px;
+        max-width: 640px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 20px;
+      }
+      .btn {
+        font: inherit;
+        font-weight: 600;
+        color: var(--primary-text);
+        background: var(--primary);
+        border: 0;
+        border-radius: var(--radius);
+        padding: 12px 20px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      .link {
+        color: var(--link);
+        font-weight: 600;
+        text-underline-offset: 3px;
+      }
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+      .field label {
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+      .field input {
+        font: inherit;
+        padding: 10px 12px;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--ink);
+        max-width: 360px;
+      }
+      .field input[aria-invalid='true'] {
+        border-color: var(--primary);
+      }
+      .error {
+        margin: 0;
+        color: var(--primary);
+        font-size: 0.9rem;
+      }
+      .alert {
+        margin: 0;
+        padding: 12px 16px;
+        border-radius: var(--radius);
+        background: var(--alert-bg);
+        color: var(--alert-ink);
+        border: 1px solid var(--border);
+      }
+      .card {
+        background: var(--surface);
+        color: var(--ink);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        display: grid;
+        gap: 10px;
+        justify-items: start;
+        max-width: 360px;
+      }
+      .card h3 {
+        margin: 0;
+        font-family: var(--display);
+        font-size: 1.3rem;
+      }
+      .card p {
+        margin: 0;
+      }
+      .tag {
+        font-size: 0.7rem;
+        letter-spacing: 0.14em;
+        border: 1px dashed var(--border);
+        border-radius: 999px;
+        padding: 2px 10px;
+      }
+      .voice {
+        margin: 0;
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 6px 16px;
+        font-size: 0.9rem;
+        max-width: 68ch;
+      }
+      .voice dt {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .voice dd {
+        margin: 0;
+      }
+      .note {
+        margin: 0;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      footer {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 24px 48px;
+        font-size: 0.85rem;
+        color: #5a5560;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .btn {
+          transition: transform 120ms ease;
+        }
+        .btn:hover {
+          transform: translateY(-1px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="page-head">
+      <h1>Amigo Secreto style tile preview</h1>
+      <p>
+        Six provisional directions: the implemented Papel &amp; Surpresa identity and five
+        exploration tiles built from the inspiration set. No direction is approved.
+      </p>
+      <p class="fine">
+        Generated 2026-12-18. Only Fraunces is bundled; other proposed fonts are licensed
+        open-source families that render from local stacks when installed. Contrast values were
+        computed with the WCAG 2.x formula.
+      </p>
+      <nav>
+        <a href="#papel-surpresa">papel &amp; surpresa</a
+        ><a href="#festa-colorida">festa colorida</a><a href="#editorial-calmo">editorial calmo</a
+        ><a href="#noite-de-encontro">noite de encontro</a
+        ><a href="#traco-de-amizade">traço de amizade</a
+        ><a href="#carimbo-postal">carimbo postal</a>
+      </nav>
+    </header>
+    <main>
+      <section
+        class="tile"
+        id="papel-surpresa"
+        style="
+          --bg: #faf6f0;
+          --ink: #1b3b2b;
+          --muted: #4e6457;
+          --surface: #ffffff;
+          --border: rgba(27, 59, 43, 0.28);
+          --primary: #c83e37;
+          --primary-text: #ffffff;
+          --link: #1b3b2b;
+          --accent: #d9c3a5;
+          --alert-bg: #fbf0d9;
+          --alert-ink: #1b3b2b;
+          --display: Fraunces, 'Iowan Old Style', Georgia, serif;
+          --body: ui-sans-serif, system-ui, sans-serif;
+          --radius: 12px;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">implemented · in review</p>
+          <h2>papel &amp; surpresa</h2>
+          <p class="hypothesis">
+            Warm paper-and-wax craft identity for a private gift exchange, already implemented and
+            awaiting formal review.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #faf6f0"></span>
+            <figcaption>paper 50 · canvas<br /><code>#FAF6F0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #1b3b2b"></span>
+            <figcaption>forest 900 · text<br /><code>#1B3B2B</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #c83e37"></span>
+            <figcaption>wax 600 · action<br /><code>#C83E37</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #d9c3a5"></span>
+            <figcaption>kraft 200 · accent<br /><code>#D9C3A5</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #8a5a12"></span>
+            <figcaption>gold 600 · warning<br /><code>#8A5A12</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Quem vai presentear quem?</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Criar convite</button>
+            <a class="link" href="#papel-surpresa">Ver todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="papel-surpresa-email">E-mail do participante</label>
+            <input
+              id="papel-surpresa-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="papel-surpresa-err"
+            />
+            <p class="error" id="papel-surpresa-err">Informe um e-mail válido.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> O sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Festa da firma</h3>
+            <p>Sorteio em 24 de dezembro · 18 participantes</p>
+            <button class="btn" type="button">Ver convite</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Quem vai presentear quem?</dd>
+          <dt>cta</dt>
+          <dd>Começar um Amigo Secreto</dd>
+          <dt>empty</dt>
+          <dd>Nenhum evento ainda</dd>
+          <dt>error</dt>
+          <dd>O e-mail não foi enviado. Compartilhe este link diretamente.</dd>
+          <dt>success</dt>
+          <dd>Pista guardada.</dd>
+        </dl>
+        <p class="note">
+          Contrast verified in docs/brand.md: forest on paper 11.43:1, white on wax 5.00:1.
+        </p>
+      </section>
+      <section
+        class="tile"
+        id="festa-colorida"
+        style="
+          --bg: #fff6ec;
+          --ink: #2b2440;
+          --muted: #5a5470;
+          --surface: #ffffff;
+          --border: #2b2440;
+          --primary: #c93a25;
+          --primary-text: #ffffff;
+          --link: #2b2440;
+          --accent: #f2b705;
+          --alert-bg: #f2b705;
+          --alert-ink: #2b2440;
+          --display: 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif;
+          --body: ui-sans-serif, system-ui, sans-serif;
+          --radius: 16px;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">exploration</p>
+          <h2>festa colorida</h2>
+          <p class="hypothesis">
+            Saturated illustrated celebration: the exchange feels like a party invite, not a form.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #fff6ec"></span>
+            <figcaption>canvas<br /><code>#FFF6EC</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #2b2440"></span>
+            <figcaption>ink<br /><code>#2B2440</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #c93a25"></span>
+            <figcaption>coral · action<br /><code>#C93A25</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #f2b705"></span>
+            <figcaption>marigold<br /><code>#F2B705</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #1f6f5c"></span>
+            <figcaption>teal<br /><code>#1F6F5C</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #e86a92"></span>
+            <figcaption>pink<br /><code>#E86A92</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Vai ter troca de presentes?</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Sortear agora</button>
+            <a class="link" href="#festa-colorida">Ver todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="festa-colorida-email">Nome do participante</label>
+            <input
+              id="festa-colorida-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="festa-colorida-err"
+            />
+            <p class="error" id="festa-colorida-err">Escreva o nome de quem vai entrar.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> O sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Amigo secreto da família</h3>
+            <p>Sorteio em 20 de dezembro · 9 participantes</p>
+            <button class="btn" type="button">Ver convite</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Vai ter troca de presentes?</dd>
+          <dt>cta</dt>
+          <dd>Começar a brincadeira</dd>
+          <dt>empty</dt>
+          <dd>Ninguém entrou ainda. Convide a turma.</dd>
+          <dt>error</dt>
+          <dd>Não conseguimos enviar o convite. Copie o link e mande no grupo.</dd>
+          <dt>success</dt>
+          <dd>Presente sorteado! Guarde o seu envelope.</dd>
+        </dl>
+        <p class="note">
+          Contrast: ink on cream 13.75:1, white on coral 5.10:1, ink on marigold 8.08:1.
+        </p>
+      </section>
+      <section
+        class="tile"
+        id="editorial-calmo"
+        style="
+          --bg: #f7f5f0;
+          --ink: #242429;
+          --muted: #66666b;
+          --surface: #f7f5f0;
+          --border: #242429;
+          --primary: #c03b2e;
+          --primary-text: #ffffff;
+          --link: #242429;
+          --accent: #f3eda0;
+          --alert-bg: #f3eda0;
+          --alert-ink: #242429;
+          --display: 'Archivo', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+          --body: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+          --radius: 0;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">exploration</p>
+          <h2>editorial calmo</h2>
+          <p class="hypothesis">
+            Sparse editorial: one large statement, generous whitespace, one highlighter accent.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #f7f5f0"></span>
+            <figcaption>canvas<br /><code>#F7F5F0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #242429"></span>
+            <figcaption>ink<br /><code>#242429</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #f3eda0"></span>
+            <figcaption>highlight<br /><code>#F3EDA0</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #c03b2e"></span>
+            <figcaption>brick · action<br /><code>#C03B2E</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #66666b"></span>
+            <figcaption>muted<br /><code>#66666B</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Trocas de presente sem complicação.</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Criar evento</button>
+            <a class="link" href="#editorial-calmo">explorar todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="editorial-calmo-email">seu e-mail</label>
+            <input
+              id="editorial-calmo-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="editorial-calmo-err"
+            />
+            <p class="error" id="editorial-calmo-err">informe um e-mail válido.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> o sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Festa da firma</h3>
+            <p>24 de dezembro · 18 participantes</p>
+            <button class="btn" type="button">abrir evento →</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Trocas de presente sem complicação.</dd>
+          <dt>cta</dt>
+          <dd>Ver todos os eventos →</dd>
+          <dt>empty</dt>
+          <dd>nada por aqui ainda</dd>
+          <dt>error</dt>
+          <dd>não foi possível enviar. tente de novo.</dd>
+          <dt>success</dt>
+          <dd>tudo certo. convite a caminho.</dd>
+        </dl>
+        <p class="note">
+          Contrast: ink on canvas 14.18:1, ink on highlight 12.82:1, white on brick 5.38:1.
+        </p>
+      </section>
+      <section
+        class="tile"
+        id="noite-de-encontro"
+        style="
+          --bg: #221b33;
+          --ink: #f6efe6;
+          --muted: #b8a9d9;
+          --surface: #2e2545;
+          --border: rgba(246, 239, 230, 0.22);
+          --primary: #f2a65a;
+          --primary-text: #221b33;
+          --link: #b8a9d9;
+          --accent: #e86a5e;
+          --alert-bg: #2e2545;
+          --alert-ink: #f6efe6;
+          --display: Fraunces, Georgia, serif;
+          --body: ui-sans-serif, system-ui, sans-serif;
+          --radius: 20px;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">exploration</p>
+          <h2>noite de encontro</h2>
+          <p class="hypothesis">
+            Cozy evening gathering: plum night canvas, lantern accents, soft layered surfaces.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #221b33"></span>
+            <figcaption>night canvas<br /><code>#221B33</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #2e2545"></span>
+            <figcaption>surface<br /><code>#2E2545</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #f6efe6"></span>
+            <figcaption>text<br /><code>#F6EFE6</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #f2a65a"></span>
+            <figcaption>lantern amber<br /><code>#F2A65A</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #e86a5e"></span>
+            <figcaption>toasted rose<br /><code>#E86A5E</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #b8a9d9"></span>
+            <figcaption>soft lilac<br /><code>#B8A9D9</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Uma noite de surpresas.</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Criar evento</button>
+            <a class="link" href="#noite-de-encontro">Ver todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="noite-de-encontro-email">E-mail do participante</label>
+            <input
+              id="noite-de-encontro-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="noite-de-encontro-err"
+            />
+            <p class="error" id="noite-de-encontro-err">Informe um e-mail válido.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> O sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Festa da firma</h3>
+            <p>24 de dezembro · 18 participantes</p>
+            <button class="btn" type="button">Ver convite</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Uma noite de surpresas.</dd>
+          <dt>cta</dt>
+          <dd>Começar o amigo secreto</dd>
+          <dt>empty</dt>
+          <dd>A roda ainda está vazia.</dd>
+          <dt>error</dt>
+          <dd>O convite não saiu. Compartilhe o link.</dd>
+          <dt>success</dt>
+          <dd>Sorteado. Seu envelope está pronto.</dd>
+        </dl>
+        <p class="note">
+          Contrast: ivory on night 14.46:1, night on amber 8.15:1, night on rose 5.23:1.
+        </p>
+      </section>
+      <section
+        class="tile"
+        id="traco-de-amizade"
+        style="
+          --bg: #ffffff;
+          --ink: #1f2328;
+          --muted: #4a4f55;
+          --surface: #fafaf7;
+          --border: #1f2328;
+          --primary: #c0431f;
+          --primary-text: #ffffff;
+          --link: #1f2328;
+          --accent: #2f6b8f;
+          --alert-bg: #fafaf7;
+          --alert-ink: #1f2328;
+          --display: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+          --body: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+          --radius: 12px;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">exploration</p>
+          <h2>traço de amizade</h2>
+          <p class="hypothesis">
+            Hand-drawn line direction: single-weight ink lines, white canvas, two spot colors.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #ffffff"></span>
+            <figcaption>canvas<br /><code>#FFFFFF</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #1f2328"></span>
+            <figcaption>ink<br /><code>#1F2328</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #c0431f"></span>
+            <figcaption>spot red<br /><code>#C0431F</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #2f6b8f"></span>
+            <figcaption>spot blue<br /><code>#2F6B8F</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #fafaf7"></span>
+            <figcaption>paper<br /><code>#FAFAF7</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Vamos trocar presentes?</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Entrar no evento</button>
+            <a class="link" href="#traco-de-amizade">Ver todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="traco-de-amizade-email">Seu nome</label>
+            <input
+              id="traco-de-amizade-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="traco-de-amizade-err"
+            />
+            <p class="error" id="traco-de-amizade-err">Escreva como você quer aparecer.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> O sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Amigo secreto dos amigos</h3>
+            <p>Sorteio em 22 de dezembro · 7 participantes</p>
+            <button class="btn" type="button">Ver convite</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Vamos trocar presentes?</dd>
+          <dt>cta</dt>
+          <dd>Entrar na roda</dd>
+          <dt>empty</dt>
+          <dd>Nada por aqui. Que tal começar?</dd>
+          <dt>error</dt>
+          <dd>Ops, não deu. Tente outra vez.</dd>
+          <dt>success</dt>
+          <dd>Pronto! Seu par está guardado.</dd>
+        </dl>
+        <p class="note">
+          Contrast: ink on white 15.80:1, white on red 5.17:1, white on blue 5.80:1.
+        </p>
+      </section>
+      <section
+        class="tile"
+        id="carimbo-postal"
+        style="
+          --bg: #f5efe2;
+          --ink: #22303c;
+          --muted: #4c5a66;
+          --surface: #ffffff;
+          --border: #22303c;
+          --primary: #c8402f;
+          --primary-text: #ffffff;
+          --link: #22303c;
+          --accent: #2e6e62;
+          --alert-bg: #f5efe2;
+          --alert-ink: #22303c;
+          --display: 'Space Grotesk', 'Segoe UI', sans-serif;
+          --body: ui-sans-serif, system-ui, sans-serif;
+          --radius: 8px;
+        "
+      >
+        <header class="tile-head">
+          <p class="eyebrow">exploration</p>
+          <h2>carimbo postal</h2>
+          <p class="hypothesis">
+            Postal direction: every card is a piece of mail; invitations, envelopes, and sealed
+            assignments become the brand.
+          </p>
+        </header>
+        <div class="swatches">
+          <figure class="swatch">
+            <span class="chip" style="background: #f5efe2"></span>
+            <figcaption>aged paper<br /><code>#F5EFE2</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #22303c"></span>
+            <figcaption>ink<br /><code>#22303C</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #c8402f"></span>
+            <figcaption>stamp red<br /><code>#C8402F</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #2e6e62"></span>
+            <figcaption>postal teal<br /><code>#2E6E62</code></figcaption>
+          </figure>
+          <figure class="swatch">
+            <span class="chip" style="background: #d9b98c"></span>
+            <figcaption>kraft<br /><code>#D9B98C</code></figcaption>
+          </figure>
+        </div>
+        <div class="type">
+          <p class="display">Aa &mdash; Sua surpresa vai pelo correio.</p>
+          <p class="body">
+            Corpo de texto: convites, prazos e nomes. Body copy: invites, deadlines, and names.
+          </p>
+          <p class="mono">AMG-2026-0042</p>
+        </div>
+        <div class="specimens">
+          <div class="row">
+            <button class="btn" type="button">Enviar convite</button>
+            <a class="link" href="#carimbo-postal">Ver todos os eventos →</a>
+          </div>
+          <div class="field">
+            <label for="carimbo-postal-email">E-mail do participante</label>
+            <input
+              id="carimbo-postal-email"
+              type="email"
+              value="ana@exemplo"
+              aria-invalid="true"
+              aria-describedby="carimbo-postal-err"
+            />
+            <p class="error" id="carimbo-postal-err">Informe um e-mail válido.</p>
+          </div>
+          <p class="alert" role="status">
+            <strong>Atenção:</strong> O sorteio ainda não pode acontecer.
+          </p>
+          <article class="card">
+            <p class="tag">EVENTO</p>
+            <h3>Festa da firma</h3>
+            <p>24 de dezembro · 18 participantes</p>
+            <button class="btn" type="button">Ver convite</button>
+          </article>
+        </div>
+        <dl class="voice">
+          <dt>hero</dt>
+          <dd>Sua surpresa vai pelo correio.</dd>
+          <dt>cta</dt>
+          <dd>Selar o convite</dd>
+          <dt>empty</dt>
+          <dd>Caixa de entrada vazia.</dd>
+          <dt>error</dt>
+          <dd>Carta devolvida: o e-mail não saiu.</dd>
+          <dt>success</dt>
+          <dd>Sorteio lacrado.</dd>
+        </dl>
+        <p class="note">
+          Contrast: ink on paper 11.78:1, white on stamp 4.96:1, white on teal 5.96:1.
+        </p>
+      </section>
+    </main>
+    <footer>
+      <p>
+        Sources of truth: <code>docs/brand.md</code> and <code>src/styles.css</code> for the
+        implemented identity. Exploration values are hypotheses, not tokens.
+      </p>
+    </footer>
+  </body>
+</html>
