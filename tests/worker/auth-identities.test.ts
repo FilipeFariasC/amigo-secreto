@@ -138,9 +138,9 @@ describe('provider-neutral identities', () => {
   })
 })
 
-describe('OAuth state provider binding', () => {
+describe('OAuth state provider and browser binding', () => {
   it('binds state to its provider and consumes it once', async () => {
-    const state = await createOAuthState(testEnv.DB, {
+    const { state, browserBinding } = await createOAuthState(testEnv.DB, {
       provider: 'google',
       nonce: 'nonce-1',
       codeVerifier: 'verifier-1',
@@ -152,30 +152,87 @@ describe('OAuth state provider binding', () => {
       .first<{ provider: string }>()
     expect(row?.provider).toBe('google')
 
-    const consumed = await consumeOAuthState(testEnv.DB, { provider: 'google', state })
+    const consumed = await consumeOAuthState(testEnv.DB, {
+      provider: 'google',
+      state,
+      browserBinding,
+    })
     expect(consumed).toEqual({
       nonce: 'nonce-1',
       codeVerifier: 'verifier-1',
       returnTo: '/events/1',
     })
 
-    await expectInvalidState(consumeOAuthState(testEnv.DB, { provider: 'google', state }))
+    await expectInvalidState(
+      consumeOAuthState(testEnv.DB, { provider: 'google', state, browserBinding }),
+    )
   })
 
   it('rejects and invalidates a state consumed by a different provider', async () => {
-    const state = await createOAuthState(testEnv.DB, {
+    const { state, browserBinding } = await createOAuthState(testEnv.DB, {
       provider: 'google',
       nonce: 'nonce-2',
       codeVerifier: 'verifier-2',
       returnTo: '/',
     })
 
-    await expectInvalidState(consumeOAuthState(testEnv.DB, { provider: 'dev', state }))
-    await expectInvalidState(consumeOAuthState(testEnv.DB, { provider: 'google', state }))
+    await expectInvalidState(
+      consumeOAuthState(testEnv.DB, { provider: 'dev', state, browserBinding }),
+    )
+    await expectInvalidState(
+      consumeOAuthState(testEnv.DB, { provider: 'google', state, browserBinding }),
+    )
+  })
+
+  it('rejects a callback from a browser that did not start the flow without burning the state', async () => {
+    const { state, browserBinding } = await createOAuthState(testEnv.DB, {
+      provider: 'google',
+      nonce: 'nonce-4',
+      codeVerifier: 'verifier-4',
+      returnTo: '/dashboard',
+    })
+
+    await expectInvalidState(
+      consumeOAuthState(testEnv.DB, {
+        provider: 'google',
+        state,
+        browserBinding: 'forged-binding',
+      }),
+    )
+
+    const consumed = await consumeOAuthState(testEnv.DB, {
+      provider: 'google',
+      state,
+      browserBinding,
+    })
+    expect(consumed.returnTo).toBe('/dashboard')
+  })
+
+  it('rejects a legacy state row that has no browser binding', async () => {
+    const state = 'legacy-state'
+    await testEnv.DB.prepare(
+      `INSERT INTO oauth_states
+         (state_hash, provider, nonce, code_verifier, return_to, created_at, expires_at)
+       VALUES (?, 'google', 'nonce', 'verifier', '/', ?, ?)`,
+    )
+      .bind(
+        await sha256Hex(state),
+        new Date().toISOString(),
+        new Date(Date.now() + 60_000).toISOString(),
+      )
+      .run()
+
+    await expectInvalidState(
+      consumeOAuthState(testEnv.DB, {
+        provider: 'google',
+        state,
+        browserBinding: 'anything',
+      }),
+    )
   })
 
   it('rejects an expired state', async () => {
-    const state = await createOAuthState(testEnv.DB, {
+    const { state, browserBinding } = await createOAuthState(testEnv.DB, {
       provider: 'google',
       nonce: 'nonce-3',
       codeVerifier: 'verifier-3',
@@ -184,7 +241,7 @@ describe('OAuth state provider binding', () => {
 
     const later = new Date(Date.now() + 11 * 60 * 1000)
     await expect(
-      consumeOAuthState(testEnv.DB, { provider: 'google', state, now: later }),
+      consumeOAuthState(testEnv.DB, { provider: 'google', state, browserBinding, now: later }),
     ).rejects.toMatchObject({ code: 'expired_state' })
   })
 })

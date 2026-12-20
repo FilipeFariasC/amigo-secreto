@@ -54,6 +54,7 @@ import {
 } from '../email/assignment-delivery'
 import { createEmailTransport } from '../email/port'
 import { badRequest, conflict, gone, notFound, serviceUnavailable } from '../http/errors'
+import { enforceUserRateLimit, RATE_LIMITS } from '../http/rate-limit'
 import { parseBody, readJson } from '../http/request'
 import { empty, json } from '../http/responses'
 import { requireEventAccess, requireOrganizer } from './access'
@@ -77,6 +78,8 @@ export const listEvents = async (context: RequestContext): Promise<Response> => 
 
 export const createEventHandler = async (context: RequestContext): Promise<Response> => {
   const user = requireUser(context)
+  await enforceUserRateLimit(context, RATE_LIMITS.createEvent, user.id)
+
   const input = parseBody(eventInputSchema, await readJson(context.request))
   const now = new Date()
 
@@ -243,6 +246,7 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
   const { env } = context
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.createInvitation, access.user.id)
 
   const input = parseBody(invitationInputSchema, await readJson(context.request))
   const kind = input.kind ?? 'personal'
@@ -303,7 +307,6 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
     }
     throw error
   }
-
   let delivery: EmailDeliveryStatus = 'not_requested'
   if (email) {
     delivery = await deliverInvitationEmail({
@@ -336,6 +339,7 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
 export const resendInvitationEmailHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.resendInvitationEmail, access.user.id)
 
   const invitation = await findInvitationById(context.env.DB, context.params.invitationId ?? '')
   if (!invitation || invitation.event_id !== access.event.id) {
@@ -513,6 +517,7 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
   const { env } = context
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.draw, access.user.id)
 
   const now = new Date()
   const nowIso = now.toISOString()
@@ -608,6 +613,7 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
 export const retryAssignmentEmailsHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.retryAssignmentEmails, access.user.id)
 
   if (access.event.status !== 'drawn') {
     throw conflict('draw_not_completed', 'Names have not been drawn yet.')

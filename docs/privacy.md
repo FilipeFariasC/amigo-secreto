@@ -19,6 +19,7 @@ Paraíba, Brazil. Privacy contact: `contato@filipefariasc.dev`. Last updated:
 | Profile photo URL                                 | D1 `users`                       | Show who is who                                              | Same as account; image fetched from Google                   |
 | Session token hash                                | D1 `sessions`                    | Authentication                                               | 30 days production; 6 hours staging; revoked on logout       |
 | OAuth state/nonce/PKCE                            | D1 `oauth_states`                | Login integrity                                              | 10 minutes                                                   |
+| Rate-limit counters                               | D1 `rate_limit_buckets`          | Abuse prevention                                             | 24 hours; keys are SHA-256 digests, never raw IPs or e-mails |
 | Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) | Request header only              | Staging edge access control                                  | Processed per request, not stored by the app                 |
 | Event title, location, notes, UTC times, timezone | D1 `events`                      | Run the exchange                                             | Live 90 days after event start, archive 90 more              |
 | Gift budget range (BRL, centavos)                 | D1 `event_budgets`               | Spending rule for the group                                  | With event                                                   |
@@ -30,7 +31,8 @@ Paraíba, Brazil. Privacy contact: `contato@filipefariasc.dev`. Last updated:
 | Encrypted event snapshot                          | R2 `events/<id>.json`            | Historical record after hiding                               | 90 days, then deleted                                        |
 
 No analytics, advertising pixels, tracking cookies, or third-party scripts are
-used. The session cookie is the only cookie.
+used. The session cookie and the short-lived OAuth browser-binding cookie are
+the only cookies; both are first-party and HttpOnly.
 
 Only Google login and local development login are implemented today. The
 provider-neutral structure (`auth_identities`) prepares for future providers

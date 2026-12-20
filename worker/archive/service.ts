@@ -3,6 +3,7 @@ import { eventsReadyToArchive, eventsReadyToPurge, markArchived, purgeEvent } fr
 import { addDays } from '../domain/time'
 import { deliverDueAssignmentEmails } from '../email/assignment-delivery'
 import type { Env } from '../env'
+import { pruneRateLimitBuckets } from '../http/rate-limit'
 import { buildEventSnapshot } from './snapshot'
 
 /** Live visibility ends 90 days after the event starts. */
@@ -70,6 +71,7 @@ const purgeDueEvents = async (env: Env, now: Date): Promise<number> => {
 
 export const runRetention = async (env: Env, now: Date): Promise<RetentionReport> => {
   await pruneExpiredAuthState(env, now)
+  await pruneRateLimitBuckets(env.DB, now)
 
   try {
     const report = await deliverDueAssignmentEmails(env, { now, limit: 25 })

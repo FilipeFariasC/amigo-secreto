@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ApiProblem, AppConfig, PublicUser } from '../../shared/types'
 import { createSession } from '../../worker/auth/sessions'
 import type { Env } from '../../worker/env'
+import { applySecurityHeaders } from '../../worker/http/security'
 import { anonymous, failure, fetchApp, ORIGIN, signIn } from './helpers'
 import { testEnv } from './setup'
 
@@ -92,6 +93,11 @@ describe('session and authentication boundary', () => {
     const response = await anonymous.get('/api/auth/google/start?returnTo=/')
     await failure(response, 503, 'google_not_configured')
   })
+
+  it('rejects a Google callback that is not bound to this browser', async () => {
+    const response = await anonymous.get('/api/auth/google/callback?code=code-1&state=state-1')
+    await failure(response, 400, 'invalid_state')
+  })
 })
 
 describe('security headers', () => {
@@ -101,6 +107,18 @@ describe('security headers', () => {
     expect(response.headers.get('content-security-policy')).toContain("default-src 'self'")
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
+  it('keeps every Set-Cookie header when wrapping a response', () => {
+    const headers = new Headers()
+    headers.append('set-cookie', 'first=1; Path=/')
+    headers.append('set-cookie', 'second=2; Path=/')
+
+    const wrapped = applySecurityHeaders(new Response(null, { status: 302, headers }), {
+      APP_ORIGIN: ORIGIN,
+    } as Env)
+
+    expect(wrapped.headers.getSetCookie()).toEqual(['first=1; Path=/', 'second=2; Path=/'])
   })
 })
 

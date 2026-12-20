@@ -54,7 +54,8 @@ tested without the Workers runtime.
 
 `users` (profile + legacy `google_sub`), `auth_identities` (provider +
 provider subject → user), `sessions` (hashed opaque token), `oauth_states`
-(hashed state + provider + nonce + PKCE verifier), `events`, `participants`,
+(hashed state + provider + nonce + PKCE verifier + browser-binding hash),
+`rate_limit_buckets` (hashed fixed-window counters), `events`, `participants`,
 `invitations`, `draws`, `assignments`, `event_budgets` (optional BRL range in
 integer centavos), `participant_wishlists` (one plain-text hint per
 participant), `assignment_email_deliveries` (per-assignment outbox metadata).

@@ -337,6 +337,68 @@ describe('migration 0006_open_invites_and_email_resend', () => {
   })
 })
 
+describe('migration 0009_oauth_state_browser_binding', () => {
+  it('adds a nullable browser hash without breaking existing state rows', () => {
+    const db = oldSchema()
+    db.prepare(
+      `INSERT INTO oauth_states
+         (state_hash, nonce, code_verifier, return_to, created_at, expires_at)
+       VALUES ('hash-legacy', 'nonce', 'verifier', '/', '2026-01-01T00:00:00.000Z',
+               '2026-01-01T00:10:00.000Z')`,
+    ).run()
+
+    db.exec(migrationSql('0009_oauth_state_browser_binding.sql'))
+
+    expect(
+      db.prepare("SELECT browser_hash FROM oauth_states WHERE state_hash = 'hash-legacy'").get(),
+    ).toEqual({ browser_hash: null })
+
+    db.prepare(
+      `INSERT INTO oauth_states
+         (state_hash, nonce, code_verifier, return_to, created_at, expires_at, browser_hash)
+       VALUES ('hash-bound', 'nonce', 'verifier', '/', '2026-01-01T00:00:00.000Z',
+               '2026-01-01T00:10:00.000Z', 'browser-digest')`,
+    ).run()
+
+    expect(
+      db.prepare("SELECT browser_hash FROM oauth_states WHERE state_hash = 'hash-bound'").get(),
+    ).toEqual({ browser_hash: 'browser-digest' })
+    db.close()
+  })
+})
+
+describe('migration 0010_rate_limit_buckets', () => {
+  it('keeps one counter per bucket and window and rejects negative counts', () => {
+    const db = oldSchema()
+    db.exec(migrationSql('0010_rate_limit_buckets.sql'))
+
+    const upsert = db.prepare(
+      `INSERT INTO rate_limit_buckets (bucket_key, window_start, count)
+       VALUES (?, ?, 1)
+       ON CONFLICT (bucket_key, window_start) DO UPDATE SET count = count + 1`,
+    )
+    upsert.run('auth_start:ip:abcd', 1000)
+    upsert.run('auth_start:ip:abcd', 1000)
+    upsert.run('auth_start:ip:abcd', 2000)
+
+    expect(
+      db.prepare('SELECT window_start, count FROM rate_limit_buckets ORDER BY window_start').all(),
+    ).toEqual([
+      { window_start: 1000, count: 2 },
+      { window_start: 2000, count: 1 },
+    ])
+
+    expect(() =>
+      db
+        .prepare(
+          'INSERT INTO rate_limit_buckets (bucket_key, window_start, count) VALUES (?, ?, ?)',
+        )
+        .run('other', 1000, -1),
+    ).toThrow()
+    db.close()
+  })
+})
+
 describe('migration 0004_assignment_email_deliveries', () => {
   it('enforces delivery status, unique keys, and assignment/event references', () => {
     const db = schemaWithAssignment()

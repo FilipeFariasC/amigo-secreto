@@ -158,6 +158,17 @@ statements, backfills attempted emails, and adds a partial unique index for one
 active open link per event. Apply it before deploying the Worker that creates
 open links or resends invitations; older Workers keep working after it.
 
+Migration `0009_oauth_state_browser_binding.sql` adds the nullable
+`oauth_states.browser_hash` column. Rows created before the deploy have no
+binding and are rejected by the new callback path, so restart any in-flight
+Google login after applying it; older Workers keep working (they ignore the
+column).
+
+Migration `0010_rate_limit_buckets.sql` creates the fixed-window counter table
+used by per-IP and per-user rate limits. It is additive; apply it before
+deploying the Worker that enforces limits. Without the table, limited endpoints
+would fail, so migrate first.
+
 ## 5. Deploy
 
 ```bash
@@ -333,7 +344,7 @@ Production cron: `17 3 * * *` (03:17 UTC):
 - Archive events whose `starts_at` is ≥90 days in the past.
 - Purge events archived ≥90 days ago (R2 object + D1 rows, including email
   delivery rows).
-- Prune expired sessions and OAuth state.
+- Prune expired sessions, OAuth state, and stale rate-limit windows.
 
 Failure behavior: if `ARCHIVE_SSEC_KEY` is missing/invalid or the R2 write
 fails, the event is **not** hidden. Check logs for
@@ -349,9 +360,18 @@ fails, the event is **not** hidden. Check logs for
   `assignment_email_retry_failed`, and spikes of staging `access_denied`
   warnings (the warning logs only stable reason codes/status, never the token,
   address, or receiver name).
-- Add Cloudflare Rate Limiting rules for `/api/auth/*` and
-  `/api/invitations/*` (for example 20 requests/minute per IP) and consider
-  Turnstile on the dev login only if it is ever exposed outside local dev.
+- Built-in abuse controls: fixed-window rate limits are enforced in the Worker
+  and stored in D1 `rate_limit_buckets` (see `worker/http/rate-limit.ts`).
+  Anonymous endpoints (`/api/auth/*`, invitation preview/accept) are limited per
+  IP; signed-in actions (event creation, invitation creation/resend, draw,
+  assignment-email retry) are limited per user. Exceeding a limit returns `429`
+  `rate_limited` with a `Retry-After` header. Raw IP addresses are never stored,
+  only a SHA-256 digest, and buckets are pruned after 24 hours. The IP limits
+  require `CF-Connecting-IP`, which Cloudflare sets in deployed environments but
+  not under `wrangler dev`/tests, so local runs are not limited.
+- Consider adding Cloudflare edge rate limiting or Turnstile if `/api/auth/*`
+  ever draws sustained scripted traffic; the Worker limits are per-request D1
+  counters, not a substitute for edge bot management.
 - Logs exclude tokens, emails, and assignments. Invitation tokens are part of
   the URL path, so restrict log retention/export for this Worker; tokens are
   single-use and expire at the deadline.
