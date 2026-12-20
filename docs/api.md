@@ -24,6 +24,10 @@ Errors use `application/problem+json`:
 
 All API responses are `Cache-Control: no-store`.
 
+Abuse limits return `429` with `code: "rate_limited"` and a `Retry-After`
+header in seconds. Limits are per IP for anonymous endpoints and per user for
+signed-in actions.
+
 ## Auth and session
 
 | Method | Path                                    | Notes                                                          |
@@ -32,8 +36,8 @@ All API responses are `Cache-Control: no-store`.
 | GET    | `/api/health`                           | Liveness + server time                                         |
 | GET    | `/api/me`                               | Current user; 401 when anonymous                               |
 | POST   | `/api/auth/dev`                         | Dev-only login (`email`, `name`); disabled in production       |
-| GET    | `/api/auth/google/start?returnTo=/path` | 302 to Google; safe same-site return path only                 |
-| GET    | `/api/auth/google/callback`             | OAuth callback; sets session, redirects                        |
+| GET    | `/api/auth/google/start?returnTo=/path` | 302 to Google; sets a short-lived HttpOnly binding cookie      |
+| GET    | `/api/auth/google/callback`             | Requires that binding cookie; sets session, redirects          |
 | POST   | `/api/auth/logout`                      | Revokes the session, clears cookie                             |
 
 ## Events

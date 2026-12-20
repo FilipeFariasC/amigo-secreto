@@ -15,6 +15,7 @@ import { effectiveEventStatus } from '../domain/eventLifecycle'
 import { invitationState } from '../domain/rules'
 import { newId, sha256Hex } from '../domain/tokens'
 import { conflict, gone, notFound } from '../http/errors'
+import { enforceIpRateLimit, RATE_LIMITS } from '../http/rate-limit'
 import { json } from '../http/responses'
 
 interface LoadedInvitation {
@@ -49,6 +50,8 @@ const organizerNameFor = async (context: RequestContext, eventId: string): Promi
 }
 
 export const previewInvitationHandler = async (context: RequestContext): Promise<Response> => {
+  await enforceIpRateLimit(context, RATE_LIMITS.invitationPreview)
+
   const user = requireUser(context)
   const { invitation, event } = await loadInvitation(context)
   const now = new Date()
@@ -123,6 +126,8 @@ const insertParticipantForInvitation = async (
 }
 
 export const acceptInvitationHandler = async (context: RequestContext): Promise<Response> => {
+  await enforceIpRateLimit(context, RATE_LIMITS.invitationAccept)
+
   const user = requireUser(context)
   const { invitation, event } = await loadInvitation(context)
   const now = new Date()
