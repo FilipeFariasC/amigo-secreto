@@ -173,6 +173,15 @@ used by per-IP and per-user rate limits. It is additive; apply it before
 deploying the Worker that enforces limits. Without the table, limited endpoints
 would fail, so migrate first.
 
+Migration `0012_removal_redraw_notifications.sql` adds
+`participants.removal_reason`, `draws.revision`/`strategy`/`updated_at`/
+`last_transition_id`, and the `draw_revisions` and
+`notification_email_deliveries` tables. It is additive: older Workers ignore
+the new columns and tables. Apply it before deploying the Worker that supports
+post-draw removal and lifecycle notifications. Existing draws default to
+revision 1 / strategy `initial`; existing events keep working unchanged. See
+[ADR 0016](adr/0016-participant-exit-redraw-notifications.md).
+
 ## 5. Deploy
 
 Standard path: the GitLab pipeline ([GitLab CI/CD](deploy/gitlab-ci.md)).
@@ -266,6 +275,12 @@ npx wrangler rollback <deployment-id> --env production
   `events.cancelled_at`. Rolling back while cancelled events exist would let
   them accept mutations again; prefer rolling forward. Invitation rows revoked
   by cancellation stay revoked under any Worker version.
+- Post-draw removal (migration 0012) is additive. An older Worker ignores the
+  revision metadata and notification outbox: it sees the current assignment
+  rows (already rewritten) and the removed memberships, so the event stays
+  consistent. It will not send lifecycle notices queued by the newer Worker;
+  the cron of the rolled-forward version does. Rolling back does not restore
+  superseded assignment pairs (they are intentionally deleted).
 - Worker rollback is safe for additive or data-preserving schema changes.
   Rolling back to the pre-0002 Worker keeps working because `auth_identities`
   is additive, `oauth_states.provider` has a default, and the new Worker
@@ -354,19 +369,40 @@ Assignment email details:
 - Prerequisites: the app Worker must be allowlisted as an FMail RPC consumer,
   and `EMAIL_FROM` must match `ALLOWED_SENDERS`.
 
+Lifecycle notification details (`notification_email_deliveries`):
+
+- Kinds: `participant_left` (to the organizer), `participant_removed` (to the
+  removed participant), `event_cancelled` (one per active non-organizer
+  participant at cancellation time).
+- Keys are stable and deterministic per subject:
+  `notification:participant-left:<participant-id>:<removed-at>`,
+  `notification:participant-removed:<participant-id>:<removed-at>`, and
+  `notification:event-cancelled:<event-id>:<participant-id>`. A repeated
+  cancellation or replayed batch inserts nothing.
+- Messages contain the event title/date and only the recipient's own context;
+  exit notices also name the participant who left. No assignment, wishlist, or
+  other participant's secret is ever included.
+- Status handling matches assignment emails (`sent`, `pending` with backoff,
+  `failed`, `unknown`). The action that queued the row is already committed, so
+  delivery failures never roll it back; pending rows are retried by the daily
+  cron. Missing `EMAIL`/`EMAIL_FROM` leaves rows pending.
+- Rows are deleted with the event at purge.
+
 ## 8. Retention job
 
 Production cron: `17 3 * * *` (03:17 UTC):
 
 - Retry due pending assignment email deliveries with their existing idempotency
   keys (bounded batch).
+- Retry due pending lifecycle notification emails the same way
+  (`notification_email_retry_run` / `notification_email_retry_failed`).
 - Revoke invitations left active on cancelled events (idempotent reconciliation;
   the cancellation request already revokes immediately). Logs
   `cancelled_event_invitations_revoked` with a count only; failures log
   `cancelled_event_revocation_retry_failed`.
 - Archive events whose `starts_at` is ≥90 days in the past.
 - Purge events archived ≥90 days ago (R2 object + D1 rows, including email
-  delivery rows).
+  delivery rows, draw revisions, and notification outbox rows).
 - Prune expired sessions, OAuth state, and stale rate-limit windows.
 
 Failure behavior: if `ARCHIVE_SSEC_KEY` is missing/invalid or the R2 write
@@ -381,18 +417,21 @@ fails, the event is **not** hidden. Check logs for
   repeated `invitation_email_unreachable`, `cancelled_event_revocation_retry_failed`,
   `assignment_email_not_sent`,
   `assignment_email_unreachable`, `assignment_email_delivery_error`,
-  `assignment_email_retry_failed`, and spikes of staging `access_denied`
+  `assignment_email_retry_failed`, `notification_email_not_sent`,
+  `notification_email_unreachable`, `notification_email_retry_failed`,
+  `post_action_email_delivery_error`, and spikes of staging `access_denied`
   warnings (the warning logs only stable reason codes/status, never the token,
   address, or receiver name).
 - Built-in abuse controls: fixed-window rate limits are enforced in the Worker
   and stored in D1 `rate_limit_buckets` (see `worker/http/rate-limit.ts`).
   Anonymous endpoints (`/api/auth/*`, invitation preview/accept) are limited per
   IP; signed-in actions (event creation, invitation creation/resend, draw,
-  assignment-email retry) are limited per user. Exceeding a limit returns `429`
-  `rate_limited` with a `Retry-After` header. Raw IP addresses are never stored,
-  only a SHA-256 digest, and buckets are pruned after 24 hours. The IP limits
-  require `CF-Connecting-IP`, which Cloudflare sets in deployed environments but
-  not under `wrangler dev`/tests, so local runs are not limited.
+  participant exit/removal, assignment-email retry) are limited per user.
+  Exceeding a limit returns `429` `rate_limited` with a `Retry-After` header.
+  Raw IP addresses are never stored, only a SHA-256 digest, and buckets are
+  pruned after 24 hours. The IP limits require `CF-Connecting-IP`, which
+  Cloudflare sets in deployed environments but not under `wrangler dev`/tests,
+  so local runs are not limited.
 - Consider adding Cloudflare edge rate limiting or Turnstile if `/api/auth/*`
   ever draws sustained scripted traffic; the Worker limits are per-request D1
   counters, not a substitute for edge bot management.

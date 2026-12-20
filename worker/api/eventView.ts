@@ -142,17 +142,25 @@ export const buildEventDetail = async (options: {
       ),
     ),
     invitations: invitations ? invitations.map((row) => toEventInvitation(row, now)) : null,
-    draw: draw ? { drawnAt: draw.created_at, participantCount: draw.participant_count } : null,
+    draw: draw
+      ? {
+          drawnAt: draw.created_at,
+          participantCount: draw.participant_count,
+          revision: draw.revision,
+          strategy: draw.strategy,
+        }
+      : null,
     assignmentEmails,
     myAssignment,
     assignments,
     permissions: {
       canInvite: isOrganizer && status === 'collecting' && !deadlinePassed,
       canDraw: isOrganizer && blocker === null,
-      canRemoveParticipants: isOrganizer && status === 'collecting',
+      canRemoveParticipants: isOrganizer && (status === 'collecting' || status === 'drawn'),
       canChangeSettings: isOrganizer && status === 'collecting',
       canRevealAssignments: isOrganizer && isDrawn && event.reveal_to_organizer === 1,
       canCancel: isOrganizer && event.cancelled_at === null,
+      canLeave: !isOrganizer && status === 'collecting',
     },
     drawReadiness: {
       acceptedCount: participants.length,

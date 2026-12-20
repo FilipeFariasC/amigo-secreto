@@ -21,6 +21,8 @@ import {
   listEvents,
   listInvitationsHandler,
   removeParticipantHandler,
+  removeParticipantsHandler,
+  leaveEventHandler,
   resendInvitationEmailHandler,
   revokeInvitationHandler,
   rotateInvitationLinkHandler,
@@ -87,6 +89,12 @@ const routes: Route[] = [
     pattern: '/api/events/:eventId/participants/:participantId',
     handler: removeParticipantHandler,
   },
+  {
+    method: 'POST',
+    pattern: '/api/events/:eventId/participants/remove',
+    handler: removeParticipantsHandler,
+  },
+  { method: 'POST', pattern: '/api/events/:eventId/leave', handler: leaveEventHandler },
   { method: 'POST', pattern: '/api/events/:eventId/draw', handler: drawNamesHandler },
   {
     method: 'POST',

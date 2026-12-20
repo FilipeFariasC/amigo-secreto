@@ -2,6 +2,7 @@ import { pruneExpiredAuthState } from '../auth/sessions'
 import { eventsReadyToArchive, eventsReadyToPurge, markArchived, purgeEvent } from '../data/events'
 import { addDays } from '../domain/time'
 import { deliverDueAssignmentEmails } from '../email/assignment-delivery'
+import { deliverDueNotificationEmails } from '../email/notification-delivery'
 import type { Env } from '../env'
 import { pruneRateLimitBuckets } from '../http/rate-limit'
 import { buildEventSnapshot } from './snapshot'
@@ -85,6 +86,23 @@ export const runRetention = async (env: Env, now: Date): Promise<RetentionReport
       JSON.stringify({
         level: 'error',
         event: 'assignment_email_retry_failed',
+        name: error instanceof Error ? error.name : 'unknown',
+      }),
+    )
+  }
+
+  try {
+    const report = await deliverDueNotificationEmails(env, { now, limit: 25 })
+    if (report.attempted > 0 || report.failed > 0 || report.unknown > 0) {
+      console.info(
+        JSON.stringify({ level: 'info', event: 'notification_email_retry_run', ...report }),
+      )
+    }
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'notification_email_retry_failed',
         name: error instanceof Error ? error.name : 'unknown',
       }),
     )

@@ -12,11 +12,10 @@ import {
 } from '../data/assignmentEmails'
 import type { Env } from '../env'
 import { createEmailTransport } from './port'
+import { emailRetryDelayMs } from './retry'
 
 export const MAX_ASSIGNMENT_EMAIL_ATTEMPTS = 5
 export const ASSIGNMENT_EMAIL_LEASE_MS = 5 * 60 * 1000
-const BASE_RETRY_DELAY_MS = 60 * 1000
-const MAX_RETRY_DELAY_MS = 60 * 60 * 1000
 
 export interface AssignmentEmailDeliveryReport {
   attempted: number
@@ -26,8 +25,7 @@ export interface AssignmentEmailDeliveryReport {
   unknown: number
 }
 
-export const assignmentEmailRetryDelayMs = (attempts: number): number =>
-  Math.min(BASE_RETRY_DELAY_MS * 2 ** Math.max(0, attempts - 1), MAX_RETRY_DELAY_MS)
+export const assignmentEmailRetryDelayMs = (attempts: number): number => emailRetryDelayMs(attempts)
 
 const emptyReport = (): AssignmentEmailDeliveryReport => ({
   attempted: 0,

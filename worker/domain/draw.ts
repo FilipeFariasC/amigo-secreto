@@ -81,3 +81,78 @@ export const drawAssignments = <T>(
     receiver: items[positions[(position + 1) % positions.length] as number] as T,
   }))
 }
+
+/**
+ * Rejects a mapping that is not a single cycle over exactly `items`: every
+ * participant gives once, receives once, and nobody gives to themselves.
+ */
+export const assertSingleCycle = <T>(pairs: readonly DrawnPair<T>[], items: readonly T[]): void => {
+  if (items.length < 2) throw new Error('A cycle needs at least two participants.')
+  if (pairs.length !== items.length) throw new Error('Every participant must give exactly once.')
+
+  const known = new Set(items)
+  if (known.size !== items.length) throw new Error('Participants must be unique.')
+
+  const receiverByGiver = new Map<T, T>()
+  const giversSeen = new Set<T>()
+  for (const pair of pairs) {
+    if (!known.has(pair.giver) || !known.has(pair.receiver)) {
+      throw new Error('An assignment references an unknown participant.')
+    }
+    if (pair.giver === pair.receiver) throw new Error('Nobody may draw themselves.')
+    if (giversSeen.has(pair.giver)) throw new Error('A participant gives more than once.')
+    giversSeen.add(pair.giver)
+    receiverByGiver.set(pair.giver, pair.receiver)
+  }
+  if (new Set(receiverByGiver.values()).size !== items.length) {
+    throw new Error('A participant receives more than once.')
+  }
+
+  // Walking from the first participant must visit every participant exactly
+  // once before returning to the start, which proves one cycle rather than
+  // several sub-groups (a shorter sub-cycle would repeat too early).
+  const start = items[0] as T
+  const visited = new Set<T>()
+  let current = start
+  for (let step = 0; step < items.length; step += 1) {
+    if (visited.has(current)) throw new Error('Assignments must form one single cycle.')
+    visited.add(current)
+    current = receiverByGiver.get(current) as T
+  }
+  if (current !== start) throw new Error('Assignments must form one single cycle.')
+}
+
+/**
+ * Repairs an existing single-cycle exchange after participants left: each
+ * survivor gives to the next survivor in the original cycle, skipping every
+ * removed participant. The result stays one cycle over all survivors.
+ *
+ * Example: 1→2→3→4→5→6→7→1 removing 2 and 5 gives 1→3→4→6→7→1.
+ */
+export const repairCycle = <T>(
+  pairs: readonly DrawnPair<T>[],
+  removed: readonly T[],
+): Array<DrawnPair<T>> => {
+  const participants = pairs.map((pair) => pair.giver)
+  assertSingleCycle(pairs, participants)
+
+  const removedSet = new Set(removed)
+  for (const participant of removedSet) {
+    if (!participants.includes(participant)) {
+      throw new Error('A removed participant is not part of the draw.')
+    }
+  }
+
+  const survivors = participants.filter((participant) => !removedSet.has(participant))
+  if (survivors.length < 2) throw new Error('A cycle needs at least two survivors.')
+
+  const receiverByGiver = new Map(pairs.map((pair) => [pair.giver, pair.receiver]))
+  const repaired = survivors.map((giver) => {
+    let receiver = receiverByGiver.get(giver) as T
+    while (removedSet.has(receiver)) receiver = receiverByGiver.get(receiver) as T
+    return { giver, receiver }
+  })
+
+  assertSingleCycle(repaired, survivors)
+  return repaired
+}

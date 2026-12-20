@@ -5,6 +5,9 @@ export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired'
 export type InvitationKind = 'personal' | 'open'
 export type EmailDeliveryStatus = 'not_requested' | 'sent' | 'failed' | 'disabled'
 
+/** Kinds of lifecycle notifications queued in the notification outbox. */
+export type NotificationEmailKind = 'participant_left' | 'participant_removed' | 'event_cancelled'
+
 export interface PublicUser {
   id: string
   name: string
@@ -60,6 +63,9 @@ export interface EventInvitation {
 export interface DrawSummary {
   drawnAt: string
   participantCount: number
+  /** 1 for the first draw, incremented by each post-draw redraw or repair. */
+  revision: number
+  strategy: 'initial' | 'redraw' | 'repair'
 }
 
 export interface AssignmentEmailSummary {
@@ -119,6 +125,8 @@ export interface EventDetail {
     canChangeSettings: boolean
     canRevealAssignments: boolean
     canCancel: boolean
+    /** A non-organizer may leave while the event is collecting. */
+    canLeave: boolean
   }
   drawReadiness: DrawReadiness
   now: string

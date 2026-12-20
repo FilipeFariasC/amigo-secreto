@@ -1,5 +1,6 @@
-export const EMAIL_FROM_DISPLAY_NAME = 'Amigo Secreto'
+import type { NotificationEmailKind } from '../../shared/types'
 
+export const EMAIL_FROM_DISPLAY_NAME = 'Amigo Secreto'
 const MAX_SUBJECT_LENGTH = 255
 
 const COLORS = {
@@ -200,5 +201,112 @@ export const buildAssignmentEmailMessage = (input: {
         'O segredo fica entre a gente. Os outros participantes veem apenas o próprio amigo secreto.',
     }),
     contentType: 'text/html',
+  }
+}
+
+export interface NotificationEmailMessage {
+  subject: string
+  content: string
+  contentType: 'text/html'
+}
+
+/**
+ * Lifecycle notices (exit, removal, cancellation). They never mention anyone's
+ * drawn recipient, and every dynamic value is escaped like the other emails.
+ */
+export const buildNotificationEmailMessage = (input: {
+  kind: NotificationEmailKind
+  recipientName: string
+  subjectName: string | null
+  eventTitle: string
+  actionUrl: string
+  startsAt: string
+  timezone: string
+}): NotificationEmailMessage => {
+  const recipient = escapeHtml(input.recipientName)
+  const title = escapeHtml(input.eventTitle)
+  const subjectName = escapeHtml(input.subjectName ?? 'Um participante')
+  const when = escapeHtml(formatDateTime(input.startsAt, input.timezone))
+  const timezone = escapeHtml(input.timezone)
+
+  const greeting = paragraph(`Olá, <strong>${recipient}</strong>!`)
+  const dateLine = paragraph(`Data do evento: <strong>${when}</strong> (${timezone}).`)
+
+  const build = (
+    heading: string,
+    subject: string,
+    preheader: string,
+    bodyHtml: string,
+    actionLabel: string,
+    footerNote: string,
+  ): NotificationEmailMessage => ({
+    subject: safeSubject(subject),
+    content: renderEmailShell({
+      title: subject,
+      preheader,
+      heading,
+      bodyHtml,
+      actionUrl: input.actionUrl,
+      actionLabel,
+      footerNote,
+    }),
+    contentType: 'text/html',
+  })
+
+  switch (input.kind) {
+    case 'participant_left':
+      return build(
+        'Um participante saiu',
+        `Um participante saiu do Amigo Secreto "${input.eventTitle}"`,
+        `Uma pessoa saiu do evento ${input.eventTitle}`,
+        [
+          greeting,
+          paragraph(
+            `<strong>${subjectName}</strong> saiu do evento <strong>&ldquo;${title}&rdquo;</strong>.`,
+          ),
+          paragraph(
+            'O sorteio ainda não foi feito. Você pode convidar outra pessoa ou sortear com quem ficou.',
+          ),
+          dateLine,
+        ].join(''),
+        'Ver evento',
+        'O segredo fica entre a gente.',
+      )
+
+    case 'participant_removed':
+      return build(
+        'Sua participação foi encerrada',
+        `Você foi removido do Amigo Secreto "${input.eventTitle}"`,
+        `Sua participação no evento ${input.eventTitle} foi encerrada`,
+        [
+          greeting,
+          paragraph(
+            `O organizador removeu você do evento <strong>&ldquo;${title}&rdquo;</strong>.`,
+          ),
+          paragraph(
+            'Você não tem mais acesso a este evento. Se isso foi um engano, fale com o organizador.',
+          ),
+          dateLine,
+        ].join(''),
+        'Ir para meus eventos',
+        'O segredo fica entre a gente.',
+      )
+
+    case 'event_cancelled':
+      return build(
+        'O evento foi cancelado',
+        `O Amigo Secreto "${input.eventTitle}" foi cancelado`,
+        `O evento ${input.eventTitle} foi cancelado pelo organizador`,
+        [
+          greeting,
+          paragraph(`O organizador cancelou o evento <strong>&ldquo;${title}&rdquo;</strong>.`),
+          paragraph(
+            'Os convites ativos deixaram de funcionar e o evento ficou disponível somente para consulta. Não haverá troca de presentes.',
+          ),
+          dateLine,
+        ].join(''),
+        'Ver evento',
+        'O segredo fica entre a gente.',
+      )
   }
 }

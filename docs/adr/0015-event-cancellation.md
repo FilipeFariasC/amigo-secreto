@@ -47,7 +47,10 @@ retention already owns final deletion.
   lifecycle. The archive snapshot (`schemaVersion: 3`) records `cancelledAt`.
   Cancellation messaging is guaranteed while the event row exists; after purge
   the token is unknown again.
-- **No notifications.** No cancellation email or in-app notice is sent.
+- **Notifications.** Cancellation queues one email per active non-organizer
+  participant through the notification outbox; see
+  [ADR 0016](0016-participant-exit-redraw-notifications.md). No in-app notice
+  is sent.
 
 ## Consequences
 
@@ -58,3 +61,12 @@ retention already owns final deletion.
   filter uses the existing `EventSummary.role`.
 - A draw racing a cancellation can still commit assignments; the cancellation
   remains authoritative for every later request.
+
+## Amendment (2026-12-20)
+
+The “no notifications” part is superseded by
+[ADR 0016](0016-participant-exit-redraw-notifications.md): cancellation now
+queues a durable email notice for every active non-organizer participant.
+Repeated cancellation stays idempotent and queues nothing new. Everything else
+in this ADR (timestamp overlay, read-only afterwards, invitation revocation,
+retention) remains in force.
