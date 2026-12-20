@@ -1,13 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import type {
-  CreateInvitationResponse,
-  EventDetail,
-  EventInvitation,
-  EventParticipant,
-} from '@shared/types'
+import type { CreateInvitationResponse, EventDetail, EventInvitation } from '@shared/types'
 
 import AssignmentReveal from '../components/AssignmentReveal.vue'
 import BrandArt from '../components/BrandArt.vue'
@@ -23,6 +18,7 @@ import { canResendInvitationEmail } from '../lib/invitations'
 import { currentUser } from '../lib/session'
 
 const route = useRoute()
+const router = useRouter()
 const eventId = computed(() => String(route.params.eventId ?? ''))
 const viewerZone = viewerTimeZone()
 
@@ -41,6 +37,10 @@ const copyLabel = ref('Copiar link')
 const confirmDraw = ref(false)
 const confirmCancel = ref(false)
 const cancelBusy = ref(false)
+const confirmRemoval = ref(false)
+const removalBusy = ref(false)
+const removalStrategy = ref<'redraw' | 'repair'>('repair')
+const selectedParticipantIds = ref<string[]>([])
 const clockNow = ref(Date.now())
 const resendTarget = ref<EventInvitation | null>(null)
 const resendBusy = ref(false)
@@ -108,6 +108,28 @@ onBeforeUnmount(() => {
 const isOrganizer = computed(() => event.value?.role === 'organizer')
 const sameTimezone = computed(() => event.value?.timezone === viewerZone)
 const invitations = computed(() => event.value?.invitations ?? [])
+
+const removableParticipants = computed(
+  () => event.value?.participants.filter((participant) => participant.role !== 'organizer') ?? [],
+)
+const remainingAfterRemoval = computed(
+  () => (event.value?.participants.length ?? 0) - selectedParticipantIds.value.length,
+)
+const removalWouldBreakMinimum = computed(
+  () =>
+    event.value?.status === 'drawn' &&
+    remainingAfterRemoval.value < (event.value?.drawReadiness.minParticipants ?? 3),
+)
+const removalConfirmationMessage = computed(() => {
+  const count = selectedParticipantIds.value.length
+  const people = count === 1 ? '1 participante' : `${count} participantes`
+  if (event.value?.status !== 'drawn') {
+    return `${people} perderão o acesso ao evento e receberão um aviso por e-mail.`
+  }
+  return removalStrategy.value === 'redraw'
+    ? `${people} perderão o acesso. Os nomes serão sorteados novamente entre quem ficar, e todos os participantes restantes receberão o novo resultado por e-mail.`
+    : `${people} perderão o acesso. A corrente atual será reparada pulando quem for removido, e todos os participantes restantes receberão o novo resultado por e-mail.`
+})
 
 const activeInvite = computed(() => {
   const created = lastInvite.value
@@ -300,15 +322,46 @@ const revokeInvitation = async (invitation: EventInvitation): Promise<void> => {
   }
 }
 
-const removeParticipant = async (participant: EventParticipant): Promise<void> => {
+const openRemovalDialog = (): void => {
+  if (selectedParticipantIds.value.length === 0 || removalWouldBreakMinimum.value) return
+  resetMessages()
+  confirmRemoval.value = true
+}
+
+const confirmParticipantRemoval = async (): Promise<void> => {
   if (!event.value) return
-  if (!window.confirm(`Remover ${participant.name} deste evento?`)) return
+  removalBusy.value = true
+  try {
+    const response = await api.removeParticipants(
+      event.value.id,
+      selectedParticipantIds.value,
+      event.value.status === 'drawn' ? removalStrategy.value : undefined,
+    )
+    event.value = response.event
+    selectedParticipantIds.value = []
+    confirmRemoval.value = false
+    actionNotice.value =
+      event.value.status === 'drawn'
+        ? 'Participantes removidos e sorteio atualizado. Os novos e-mails serão enviados.'
+        : 'Participantes removidos. Eles receberão um aviso por e-mail.'
+  } catch (problem) {
+    actionError.value = messageFor(problem)
+  } finally {
+    removalBusy.value = false
+  }
+}
+
+const leaveEvent = async (): Promise<void> => {
+  if (!event.value) return
+  if (!window.confirm('Sair deste evento? Você perderá o acesso e o organizador será avisado.')) {
+    return
+  }
 
   resetMessages()
   busy.value = true
   try {
-    await api.removeParticipant(event.value.id, participant.id)
-    await load()
+    await api.leaveEvent(event.value.id)
+    await router.replace('/dashboard')
   } catch (problem) {
     actionError.value = messageFor(problem)
   } finally {
@@ -518,6 +571,19 @@ const retryAssignmentEmails = async (): Promise<void> => {
 
             <ul class="participant-list">
               <li v-for="participant in event.participants" :key="participant.id">
+                <input
+                  v-if="
+                    isOrganizer &&
+                    event.permissions.canRemoveParticipants &&
+                    participant.role !== 'organizer'
+                  "
+                  v-model="selectedParticipantIds"
+                  type="checkbox"
+                  class="checkbox"
+                  :value="participant.id"
+                  :disabled="busy || removalBusy"
+                  :aria-label="`Selecionar ${participant.name}`"
+                />
                 <UserAvatar :name="participant.name" :picture-url="participant.pictureUrl" />
                 <span class="participant-name">
                   {{ participant.name }}
@@ -525,21 +591,65 @@ const retryAssignmentEmails = async (): Promise<void> => {
                     >Organizador</span
                   >
                 </span>
-                <button
-                  v-if="
-                    event.permissions.canRemoveParticipants &&
-                    participant.role !== 'organizer' &&
-                    isOrganizer
-                  "
-                  type="button"
-                  class="btn btn-ghost btn-small"
-                  :disabled="busy"
-                  @click="removeParticipant(participant)"
-                >
-                  Remover
-                </button>
               </li>
             </ul>
+
+            <div
+              v-if="
+                isOrganizer &&
+                event.permissions.canRemoveParticipants &&
+                removableParticipants.length > 0
+              "
+              class="removal-panel"
+            >
+              <div
+                v-if="event.status === 'drawn' && selectedParticipantIds.length > 0"
+                class="removal-strategy"
+                role="group"
+                aria-label="Estratégia do sorteio"
+              >
+                <p class="small"><strong>Depois de remover, o que fazer com o sorteio?</strong></p>
+                <label>
+                  <input
+                    v-model="removalStrategy"
+                    type="radio"
+                    name="removal-strategy"
+                    value="repair"
+                    :disabled="removalBusy"
+                  />
+                  Reparar a corrente atual
+                </label>
+                <label>
+                  <input
+                    v-model="removalStrategy"
+                    type="radio"
+                    name="removal-strategy"
+                    value="redraw"
+                    :disabled="removalBusy"
+                  />
+                  Sortear novamente todos os nomes
+                </label>
+              </div>
+
+              <p v-if="removalWouldBreakMinimum" class="alert alert-warning small" role="alert">
+                Restariam menos de {{ event.drawReadiness.minParticipants }} participantes. Cancele
+                o evento ou remova menos pessoas.
+              </p>
+
+              <button
+                type="button"
+                class="btn btn-ghost btn-small"
+                :disabled="
+                  busy ||
+                  removalBusy ||
+                  selectedParticipantIds.length === 0 ||
+                  removalWouldBreakMinimum
+                "
+                @click="openRemovalDialog"
+              >
+                Remover selecionados ({{ selectedParticipantIds.length }})
+              </button>
+            </div>
             <p v-if="event.participants.length === 1" class="muted">
               Convide pelo menos mais duas pessoas para realizar o sorteio.
             </p>
@@ -784,7 +894,7 @@ const retryAssignmentEmails = async (): Promise<void> => {
               :disabled="busy"
               @click="confirmCancel = true"
             >
-              Deletar evento
+              Cancelar evento
             </button>
           </section>
         </div>
@@ -864,6 +974,10 @@ const retryAssignmentEmails = async (): Promise<void> => {
 
           <section v-if="isOrganizer && event.status === 'drawn'" class="card">
             <h2>Sorteio concluído</h2>
+            <p v-if="event.draw && event.draw.revision > 1" class="muted small">
+              Sorteio atualizado após remoção de participantes (revisão
+              {{ event.draw.revision }}).
+            </p>
             <p class="muted">
               {{ event.draw?.participantCount }} participantes sortearam nomes. As atribuições são
               privadas; cada pessoa vê apenas o próprio amigo secreto.
@@ -923,6 +1037,15 @@ const retryAssignmentEmails = async (): Promise<void> => {
             <p class="muted small">
               Prazo: {{ formatDateTimeWithZone(event.deadline, viewerZone) }}
             </p>
+            <button
+              v-if="event.permissions.canLeave"
+              type="button"
+              class="btn btn-ghost btn-small"
+              :disabled="busy"
+              @click="leaveEvent"
+            >
+              Sair do evento
+            </button>
           </section>
         </aside>
       </div>
@@ -939,10 +1062,20 @@ const retryAssignmentEmails = async (): Promise<void> => {
     />
 
     <ConfirmDialog
+      :open="confirmRemoval"
+      title="Remover participantes?"
+      :message="removalConfirmationMessage"
+      confirm-label="Remover"
+      :busy="removalBusy"
+      @confirm="confirmParticipantRemoval"
+      @cancel="confirmRemoval = false"
+    />
+
+    <ConfirmDialog
       :open="confirmCancel"
-      title="Deletar evento?"
-      message="O evento será cancelado para todos os participantes e os convites ativos deixarão de funcionar. O histórico fica disponível para leitura até ser arquivado. Esta ação não pode ser desfeita."
-      confirm-label="Deletar evento"
+      title="Cancelar evento?"
+      message="O evento será cancelado para todos os participantes, os convites ativos deixarão de funcionar e um aviso será enviado por e-mail. O histórico fica disponível para leitura até ser arquivado. Esta ação não pode ser desfeita."
+      confirm-label="Cancelar evento"
       :busy="cancelBusy"
       @confirm="cancelEvent"
       @cancel="confirmCancel = false"

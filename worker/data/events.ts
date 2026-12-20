@@ -1,4 +1,5 @@
 import type { EventStatus } from '../../shared/types'
+import { enqueueCancellationNotificationsStatement } from './notificationEmails'
 
 export interface EventRow {
   id: string
@@ -236,17 +237,23 @@ export const markEventCancelled = async (
   eventId: string,
   now: string,
 ): Promise<number> => {
-  // COALESCE keeps the first cancellation time, so repeating the request is
-  // idempotent and never moves the timestamp.
-  const result = await db
-    .prepare(
-      `UPDATE events
-       SET cancelled_at = COALESCE(cancelled_at, ?), updated_at = ?
-       WHERE id = ? AND status <> 'archived'`,
-    )
-    .bind(now, now, eventId)
-    .run()
-  return result.meta?.changes ?? 0
+  // Only the first request transitions the event; repeating it is a no-op, so
+  // cancellation notifications are queued exactly once.
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE events
+         SET cancelled_at = ?, updated_at = ?
+         WHERE id = ? AND cancelled_at IS NULL AND status <> 'archived'`,
+      )
+      .bind(now, now, eventId),
+    enqueueCancellationNotificationsStatement(db, {
+      eventId,
+      cancelledAt: now,
+      now,
+    }),
+  ])
+  return results[0]?.meta?.changes ?? 0
 }
 
 export const eventsReadyToArchive = async (
@@ -301,8 +308,10 @@ export const markArchived = async (
 
 export const purgeEvent = async (db: D1Database, eventId: string): Promise<void> => {
   await db.batch([
+    db.prepare('DELETE FROM notification_email_deliveries WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM assignment_email_deliveries WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM assignments WHERE event_id = ?').bind(eventId),
+    db.prepare('DELETE FROM draw_revisions WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM draws WHERE event_id = ?').bind(eventId),
     db.prepare('DELETE FROM invitations WHERE event_id = ?').bind(eventId),
     db

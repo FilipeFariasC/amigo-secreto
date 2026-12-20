@@ -6,6 +6,7 @@ import {
   inviteReturnTo,
   MAX_PARTICIPANTS,
   MAX_PENDING_INVITATIONS,
+  participantRemovalSchema,
   wishlistInputSchema,
 } from '../../shared/contracts'
 import type {
@@ -25,7 +26,7 @@ import {
   releaseDrawClaim,
   updateEventSettings,
 } from '../data/events'
-import { commitDraw, findDrawByEvent } from '../data/draws'
+import { commitDraw, findDrawByEvent, listAssignmentPairs, supersedeDraw } from '../data/draws'
 import { saveParticipantWishlist } from '../data/gifts'
 import {
   countPendingInvitations,
@@ -42,10 +43,13 @@ import {
 import {
   findMembership,
   findParticipant,
+  leaveEvent,
   listAcceptedParticipants,
+  listEventParticipants,
   removeParticipant,
+  removeParticipantsBeforeDraw,
 } from '../data/participants'
-import { createCryptoRandom, drawAssignments } from '../domain/draw'
+import { assertSingleCycle, createCryptoRandom, drawAssignments, repairCycle } from '../domain/draw'
 import { CANCELLATION_REVOKE_REASON, effectiveEventStatus } from '../domain/eventLifecycle'
 import { drawBlocker } from '../domain/rules'
 import { MIN_DRAW_PARTICIPANTS } from '../domain/rules'
@@ -55,6 +59,7 @@ import {
   deliverDueAssignmentEmails,
   retryEventAssignmentEmails,
 } from '../email/assignment-delivery'
+import { deliverEventNotificationEmails } from '../email/notification-delivery'
 import { createEmailTransport } from '../email/port'
 import { badRequest, conflict, gone, notFound, serviceUnavailable } from '../http/errors'
 import { enforceUserRateLimit, RATE_LIMITS } from '../http/rate-limit'
@@ -160,7 +165,12 @@ export const cancelEventHandler = async (context: RequestContext): Promise<Respo
 
   const changed = await markEventCancelled(context.env.DB, access.event.id, nowIso)
   if (changed === 0) {
-    throw gone('event_archived', 'This event is no longer visible.')
+    // Already cancelled: keep the request idempotent without queueing a second
+    // round of cancellation emails. Archived events stay gone.
+    const latest = await findEvent(context.env.DB, access.event.id)
+    if (!latest || latest.status === 'archived') {
+      throw gone('event_archived', 'This event is no longer visible.')
+    }
   }
 
   try {
@@ -181,6 +191,8 @@ export const cancelEventHandler = async (context: RequestContext): Promise<Respo
       }),
     )
   }
+
+  if (changed > 0) queueEmailDeliveries(context, access.event.id, now, { assignment: false })
 
   const event = await findEvent(context.env.DB, access.event.id)
   if (!event) throw notFound('event_not_found', 'Event not found.')
@@ -564,17 +576,158 @@ export const removeParticipantHandler = async (context: RequestContext): Promise
     throw badRequest('cannot_remove_organizer', 'The organizer cannot be removed.')
   }
 
+  const now = new Date()
   const changed = await removeParticipant(
     context.env.DB,
     access.event.id,
     participant.id,
-    new Date().toISOString(),
+    now.toISOString(),
   )
   if (changed === 0) {
     throw conflict('participant_not_active', 'This participant is no longer active.')
   }
 
+  queueEmailDeliveries(context, access.event.id, now, { assignment: false })
   return empty(204)
+}
+
+/**
+ * A non-organizer leaves while the event is collecting. Organizers cannot
+ * leave: they must cancel the event instead.
+ */
+export const leaveEventHandler = async (context: RequestContext): Promise<Response> => {
+  const access = await requireEventAccess(context)
+  requireActiveEvent(access)
+
+  if (access.membership.role === 'organizer') {
+    throw badRequest('cannot_leave_organizer', 'The organizer cannot leave the event.')
+  }
+  if (access.event.status !== 'collecting') {
+    throw conflict('leave_closed', 'You can only leave before names are drawn.')
+  }
+  await enforceUserRateLimit(context, RATE_LIMITS.participantLeave, access.user.id)
+
+  const now = new Date()
+  const changed = await leaveEvent(context.env.DB, {
+    eventId: access.event.id,
+    participantId: access.membership.id,
+    now: now.toISOString(),
+  })
+  if (changed === 0) {
+    throw conflict('participant_not_active', 'This membership is no longer active.')
+  }
+
+  queueEmailDeliveries(context, access.event.id, now, { assignment: false })
+  return empty(204)
+}
+
+/**
+ * Batch organizer removal. Before the draw it only removes memberships. After
+ * the draw it also supersedes the current assignments, either with a fresh
+ * draw or by repairing the existing cycle around the removed participants.
+ */
+export const removeParticipantsHandler = async (context: RequestContext): Promise<Response> => {
+  const access = await requireEventAccess(context)
+  requireOrganizer(access)
+  requireActiveEvent(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.removeParticipants, access.user.id)
+
+  const input = parseBody(participantRemovalSchema, await readJson(context.request))
+  if (new Set(input.participantIds).size !== input.participantIds.length) {
+    throw badRequest('duplicate_participants', 'Each participant can be selected only once.')
+  }
+
+  const now = new Date()
+  const nowIso = now.toISOString()
+  const event = access.event
+
+  if (event.status === 'drawing') {
+    throw conflict('removal_closed', 'Wait for the running draw to finish.')
+  }
+
+  if (event.status === 'collecting') {
+    if (input.strategy !== undefined) {
+      throw badRequest('strategy_not_applicable', 'A removal strategy only applies after the draw.')
+    }
+    await validateRemovableParticipants(context.env.DB, event.id, input.participantIds)
+
+    const changed = await removeParticipantsBeforeDraw(context.env.DB, {
+      eventId: event.id,
+      participantIds: input.participantIds,
+      now: nowIso,
+    })
+    if (changed === 0) {
+      throw conflict('participant_not_active', 'One of these participants is no longer active.')
+    }
+
+    queueEmailDeliveries(context, event.id, now, { assignment: false })
+    return respondWithEventDetail(context, now)
+  }
+
+  if (event.status !== 'drawn') {
+    throw conflict('removal_closed', 'Participants cannot be removed in this event state.')
+  }
+  if (input.strategy === undefined) {
+    throw badRequest(
+      'strategy_required',
+      'Choose whether to redraw all names or repair the existing exchange.',
+    )
+  }
+
+  const draw = await findDrawByEvent(context.env.DB, event.id)
+  if (!draw) throw conflict('draw_not_completed', 'Names have not been drawn yet.')
+
+  const participants = await listAcceptedParticipants(context.env.DB, event.id)
+  await validateRemovableParticipants(context.env.DB, event.id, input.participantIds)
+
+  if (participants.length - input.participantIds.length < MIN_DRAW_PARTICIPANTS) {
+    throw conflict(
+      'not_enough_participants',
+      'At least three participants must remain after removal. Cancel the event instead.',
+    )
+  }
+
+  const removed = new Set(input.participantIds)
+  const survivors = participants.filter((participant) => !removed.has(participant.id))
+  const survivorIds = survivors.map((participant) => participant.id)
+
+  const pairs =
+    input.strategy === 'redraw'
+      ? drawAssignments(survivorIds, createCryptoRandom())
+      : repairCycle(
+          (await listAssignmentPairs(context.env.DB, event.id)).map((pair) => ({
+            giver: pair.giver,
+            receiver: pair.receiver,
+          })),
+          input.participantIds,
+        )
+  assertSingleCycle(pairs, survivorIds)
+
+  const superseded = await supersedeDraw(context.env.DB, {
+    eventId: event.id,
+    expectedRevision: draw.revision,
+    expectedAcceptedCount: participants.length,
+    previousStrategy: draw.strategy,
+    previousParticipantCount: draw.participant_count,
+    createdBy: access.user.id,
+    now: nowIso,
+    strategy: input.strategy,
+    algorithm: input.strategy === 'redraw' ? 'sattolo-single-cycle' : 'cycle-repair',
+    removedParticipantIds: input.participantIds,
+    pairs: pairs.map((pair) => ({
+      giverParticipantId: pair.giver,
+      receiverParticipantId: pair.receiver,
+    })),
+  })
+  if (!superseded) {
+    throw conflict(
+      'draw_changed',
+      'The event changed while you were removing participants. Reload and try again.',
+    )
+  }
+
+  queueEmailDeliveries(context, event.id, now, { assignment: true })
+  return respondWithEventDetail(context, now)
 }
 
 export const drawNamesHandler = async (context: RequestContext): Promise<Response> => {
@@ -696,6 +849,70 @@ export const retryAssignmentEmailsHandler = async (context: RequestContext): Pro
 
   const summary = await retryEventAssignmentEmails(context.env, access.event.id, new Date())
   return json({ assignmentEmails: summary })
+}
+
+/**
+ * Validates the whole batch before any write: unknown ids, the organizer, and
+ * inactive memberships each fail the request as a unit.
+ */
+const validateRemovableParticipants = async (
+  db: D1Database,
+  eventId: string,
+  participantIds: string[],
+): Promise<void> => {
+  const byId = new Map((await listEventParticipants(db, eventId)).map((row) => [row.id, row]))
+
+  for (const id of participantIds) {
+    const participant = byId.get(id)
+    if (!participant) throw notFound('participant_not_found', 'Participant not found.')
+    if (participant.role === 'organizer') {
+      throw badRequest('cannot_remove_organizer', 'The organizer cannot be removed.')
+    }
+    if (participant.status !== 'accepted') {
+      throw conflict('participant_not_active', 'This participant is no longer active.')
+    }
+  }
+}
+
+const respondWithEventDetail = async (context: RequestContext, now: Date): Promise<Response> => {
+  const access = await requireEventAccess(context)
+  return json({
+    event: await buildEventDetail({
+      env: context.env,
+      event: access.event,
+      membership: access.membership,
+      now,
+    }),
+  })
+}
+
+/**
+ * Email is a side effect: the membership or assignment change is already
+ * committed, so failures are logged and the outbox rows stay pending for the
+ * daily cron retry.
+ */
+const queueEmailDeliveries = (
+  context: RequestContext,
+  eventId: string,
+  now: Date,
+  options: { assignment: boolean },
+): void => {
+  const jobs: Array<Promise<unknown>> = [deliverEventNotificationEmails(context.env, eventId, now)]
+  if (options.assignment) {
+    jobs.push(deliverDueAssignmentEmails(context.env, { now, eventId, limit: MAX_PARTICIPANTS }))
+  }
+
+  context.executionCtx.waitUntil(
+    Promise.all(jobs).catch((error: unknown) => {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          event: 'post_action_email_delivery_error',
+          name: error instanceof Error ? error.name : 'unknown',
+        }),
+      )
+    }),
+  )
 }
 
 const drawBlockerMessage = (blocker: NonNullable<ReturnType<typeof drawBlocker>>): string => {

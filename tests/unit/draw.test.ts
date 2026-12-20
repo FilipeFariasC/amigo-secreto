@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  assertSingleCycle,
   createCryptoRandom,
   createSeededRandom,
   drawAssignments,
   InsufficientParticipantsError,
+  repairCycle,
 } from '../../worker/domain/draw'
+
+/** Builds the cyclic pairs n→n+1 for an ordered list, closing the last to the first. */
+const cycleOf = <T>(items: readonly T[]): Array<{ giver: T; receiver: T }> =>
+  items.map((giver, index) => ({
+    giver,
+    receiver: items[(index + 1) % items.length] as T,
+  }))
 
 describe('drawAssignments', () => {
   it('requires at least three participants', () => {
@@ -86,5 +95,115 @@ describe('drawAssignments', () => {
     const random = createSeededRandom(1)
     expect(() => random.nextInt(0)).toThrow(RangeError)
     expect(() => random.nextInt(1.5)).toThrow(RangeError)
+  })
+})
+
+describe('repairCycle', () => {
+  it('skips removed participants and keeps every survivor in the original order', () => {
+    const people = ['1', '2', '3', '4', '5', '6', '7']
+    const repaired = repairCycle(cycleOf(people), ['2', '5'])
+
+    expect(repaired).toEqual([
+      { giver: '1', receiver: '3' },
+      { giver: '3', receiver: '4' },
+      { giver: '4', receiver: '6' },
+      { giver: '6', receiver: '7' },
+      { giver: '7', receiver: '1' },
+    ])
+  })
+
+  it('handles adjacent removals and wraparound removals', () => {
+    const people = ['a', 'b', 'c', 'd', 'e', 'f']
+    expect(repairCycle(cycleOf(people), ['b', 'c'])).toEqual([
+      { giver: 'a', receiver: 'd' },
+      { giver: 'd', receiver: 'e' },
+      { giver: 'e', receiver: 'f' },
+      { giver: 'f', receiver: 'a' },
+    ])
+
+    // Removing the last and first nodes closes over the boundary.
+    expect(repairCycle(cycleOf(people), ['f', 'a'])).toEqual([
+      { giver: 'b', receiver: 'c' },
+      { giver: 'c', receiver: 'd' },
+      { giver: 'd', receiver: 'e' },
+      { giver: 'e', receiver: 'b' },
+    ])
+  })
+
+  it('stays a single cycle for every removal subset of a seven-person draw', () => {
+    const people = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']
+    const pairs = cycleOf(people)
+
+    for (let mask = 1; mask < 1 << people.length; mask += 1) {
+      const removed = people.filter((_, index) => (mask & (1 << index)) !== 0)
+      const survivors = people.filter((person) => !removed.includes(person))
+      if (survivors.length < 2) continue
+
+      const repaired = repairCycle(pairs, removed)
+      expect(() => assertSingleCycle(repaired, survivors)).not.toThrow()
+      expect(repaired).toHaveLength(survivors.length)
+    }
+  })
+
+  it('rejects an unknown removed participant and a non-cycle input', () => {
+    expect(() => repairCycle(cycleOf(['a', 'b', 'c']), ['missing'])).toThrow(/not part/i)
+
+    const twoGroups = [
+      { giver: 'a', receiver: 'b' },
+      { giver: 'b', receiver: 'a' },
+      { giver: 'c', receiver: 'd' },
+      { giver: 'd', receiver: 'c' },
+    ]
+    expect(() => repairCycle(twoGroups, ['a'])).toThrow()
+  })
+})
+
+describe('assertSingleCycle', () => {
+  it('rejects self-assignment, duplicate givers, duplicate receivers, and sub-groups', () => {
+    const people = ['a', 'b', 'c']
+    expect(() =>
+      assertSingleCycle(
+        [
+          { giver: 'a', receiver: 'a' },
+          { giver: 'b', receiver: 'c' },
+          { giver: 'c', receiver: 'b' },
+        ],
+        people,
+      ),
+    ).toThrow(/themselves/i)
+
+    expect(() =>
+      assertSingleCycle(
+        [
+          { giver: 'a', receiver: 'b' },
+          { giver: 'a', receiver: 'c' },
+          { giver: 'b', receiver: 'a' },
+        ],
+        people,
+      ),
+    ).toThrow(/more than once/i)
+
+    expect(() =>
+      assertSingleCycle(
+        [
+          { giver: 'a', receiver: 'b' },
+          { giver: 'b', receiver: 'a' },
+          { giver: 'c', receiver: 'c' },
+        ],
+        people,
+      ),
+    ).toThrow()
+
+    expect(() =>
+      assertSingleCycle(
+        [
+          { giver: 'a', receiver: 'b' },
+          { giver: 'b', receiver: 'a' },
+          { giver: 'c', receiver: 'd' },
+          { giver: 'd', receiver: 'c' },
+        ],
+        ['a', 'b', 'c', 'd'],
+      ),
+    ).toThrow(/single cycle/i)
   })
 })

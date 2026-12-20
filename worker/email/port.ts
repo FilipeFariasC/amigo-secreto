@@ -1,8 +1,10 @@
 import type { Env } from '../env'
+import type { NotificationEmailKind } from '../../shared/types'
 import type { SendEmailRequest, SendEmailResult } from './fmail-contract'
 import {
   buildAssignmentEmailMessage,
   buildInvitationEmailMessage,
+  buildNotificationEmailMessage,
   EMAIL_FROM_DISPLAY_NAME,
 } from './messages'
 
@@ -34,9 +36,23 @@ export interface AssignmentEmailSendResult {
   errorCode?: string
 }
 
+/** A lifecycle notice delivered through the same FMail RPC surface. */
+export interface NotificationEmail {
+  idempotencyKey: string
+  to: string
+  kind: NotificationEmailKind
+  recipientName: string
+  subjectName: string | null
+  eventTitle: string
+  actionUrl: string
+  startsAt: string
+  timezone: string
+}
+
 export interface EmailTransport {
   sendInvitation(email: InvitationEmail): Promise<'sent' | 'failed'>
   sendAssignment(email: AssignmentEmail): Promise<AssignmentEmailSendResult>
+  sendNotification(email: NotificationEmail): Promise<AssignmentEmailSendResult>
 }
 
 const logEmailOutcome = (event: string, result: SendEmailResult): void => {
@@ -167,6 +183,35 @@ export const createEmailTransport = (env: Env): EmailTransport | null => {
         // A transport-level rejection is an unknown outcome in FMail terms:
         // retry with the same idempotency key and payload.
         console.warn(JSON.stringify({ level: 'warn', event: 'assignment_email_unreachable' }))
+        return { outcome: 'pending', errorCode: 'TRANSPORT_ERROR' }
+      }
+    },
+
+    async sendNotification(email: NotificationEmail): Promise<AssignmentEmailSendResult> {
+      const message = buildNotificationEmailMessage({
+        kind: email.kind,
+        recipientName: email.recipientName,
+        subjectName: email.subjectName,
+        eventTitle: email.eventTitle,
+        actionUrl: email.actionUrl,
+        startsAt: email.startsAt,
+        timezone: email.timezone,
+      })
+      const request = buildRequest(configuredEnv, {
+        idempotencyKey: email.idempotencyKey,
+        to: email.to,
+        message,
+      })
+
+      try {
+        const result = await binding.sendEmail(request)
+        const classified = classifyAssignmentResult(result)
+        if (classified.outcome !== 'sent') {
+          logEmailOutcome('notification_email_not_sent', result)
+        }
+        return classified
+      } catch {
+        console.warn(JSON.stringify({ level: 'warn', event: 'notification_email_unreachable' }))
         return { outcome: 'pending', errorCode: 'TRANSPORT_ERROR' }
       }
     },

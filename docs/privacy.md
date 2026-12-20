@@ -7,28 +7,32 @@ engineers and operators.
 
 Controller/operator: Filipe Farias Chagas, individual creator in João Pessoa,
 Paraíba, Brazil. Privacy contact: `contato@filipefariasc.dev`. Last updated:
-2026-12-15.
+2026-12-20.
 
 ## Data inventory
 
-| Data                                              | Where                            | Purpose                                                      | Retention                                                    |
-| ------------------------------------------------- | -------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| Login identity (`provider`, `provider_subject`)   | D1 `auth_identities`             | Stable identity, provider-neutral                            | Until erasure request; not recycled                          |
-| Legacy Google subject (`google_sub`)              | D1 `users`                       | Rollback compatibility only                                  | Same as account; removed in a later contract migration       |
-| Name, e-mail, verified-e-mail flag                | D1 `users`                       | Display, organizer communication                             | Same as event/account                                        |
-| Profile photo URL                                 | D1 `users`                       | Show who is who                                              | Same as account; image fetched from Google                   |
-| Session token hash                                | D1 `sessions`                    | Authentication                                               | 30 days production; 6 hours staging; revoked on logout       |
-| OAuth state/nonce/PKCE                            | D1 `oauth_states`                | Login integrity                                              | 10 minutes                                                   |
-| Rate-limit counters                               | D1 `rate_limit_buckets`          | Abuse prevention                                             | 24 hours; keys are SHA-256 digests, never raw IPs or e-mails |
-| Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) | Request header only              | Staging edge access control                                  | Processed per request, not stored by the app                 |
-| Event title, location, notes, UTC times, timezone | D1 `events`                      | Run the exchange                                             | Live 90 days after event start, archive 90 more              |
-| Gift budget range (BRL, centavos)                 | D1 `event_budgets`               | Spending rule for the group                                  | With event                                                   |
-| Wishlist/hint text (max 2,000 chars)              | D1 `participant_wishlists`       | Help choose gifts                                            | With event; own hint always, others only with group hints on |
-| Invitation email (optional)                       | D1 `invitations`                 | Organizer record                                             | With event; tokens are hashed                                |
-| Assignment relationships                          | D1 `assignments`                 | Amigo Secreto result                                         | With event                                                   |
-| Assignment email outbox metadata                  | D1 `assignment_email_deliveries` | Delivery status, idempotency key, retry counters, error code | With event; no addresses or names stored                     |
-| Assignment email content (processed by FMail)     | Outbound to FMail/provider       | Deliver each participant's own recipient name + event link   | Not stored by the app; FMail/provider retention applies      |
-| Encrypted event snapshot                          | R2 `events/<id>.json`            | Historical record after hiding                               | 90 days, then deleted                                        |
+| Data                                              | Where                              | Purpose                                                       | Retention                                                    |
+| ------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
+| Login identity (`provider`, `provider_subject`)   | D1 `auth_identities`               | Stable identity, provider-neutral                             | Until erasure request; not recycled                          |
+| Legacy Google subject (`google_sub`)              | D1 `users`                         | Rollback compatibility only                                   | Same as account; removed in a later contract migration       |
+| Name, e-mail, verified-e-mail flag                | D1 `users`                         | Display, organizer communication                              | Same as event/account                                        |
+| Profile photo URL                                 | D1 `users`                         | Show who is who                                               | Same as account; image fetched from Google                   |
+| Session token hash                                | D1 `sessions`                      | Authentication                                                | 30 days production; 6 hours staging; revoked on logout       |
+| OAuth state/nonce/PKCE                            | D1 `oauth_states`                  | Login integrity                                               | 10 minutes                                                   |
+| Rate-limit counters                               | D1 `rate_limit_buckets`            | Abuse prevention                                              | 24 hours; keys are SHA-256 digests, never raw IPs or e-mails |
+| Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) | Request header only                | Staging edge access control                                   | Processed per request, not stored by the app                 |
+| Event title, location, notes, UTC times, timezone | D1 `events`                        | Run the exchange                                              | Live 90 days after event start, archive 90 more              |
+| Gift budget range (BRL, centavos)                 | D1 `event_budgets`                 | Spending rule for the group                                   | With event                                                   |
+| Wishlist/hint text (max 2,000 chars)              | D1 `participant_wishlists`         | Help choose gifts                                             | With event; own hint always, others only with group hints on |
+| Invitation email (optional)                       | D1 `invitations`                   | Organizer record                                              | With event; tokens are hashed                                |
+| Assignment relationships                          | D1 `assignments`                   | Amigo Secreto result                                          | With event; only the current revision is kept                |
+| Assignment email outbox metadata                  | D1 `assignment_email_deliveries`   | Delivery status, idempotency key, retry counters, error code  | With event; no addresses or names stored                     |
+| Assignment email content (processed by FMail)     | Outbound to FMail/provider         | Deliver each participant's own recipient name + event link    | Not stored by the app; FMail/provider retention applies      |
+| Draw revision metadata                            | D1 `draw_revisions`                | Audit of post-draw redraw/repair (who, when, strategy, count) | With event; superseded assignment pairs are not retained     |
+| Participant removal reason                        | D1 `participants`                  | Distinguish voluntary exit from organizer removal             | With event                                                   |
+| Notification email outbox metadata                | D1 `notification_email_deliveries` | Delivery status, idempotency key, retry counters, error code  | With event; no addresses or names stored                     |
+| Notification email content (processed by FMail)   | Outbound to FMail/provider         | Exit, removal, and cancellation notices                       | Not stored by the app; FMail/provider retention applies      |
+| Encrypted event snapshot                          | R2 `events/<id>.json`              | Historical record after hiding                                | 90 days, then deleted                                        |
 
 No analytics, advertising pixels, tracking cookies, or third-party scripts are
 used. The session cookie and the short-lived OAuth browser-binding cookie are
@@ -54,6 +58,12 @@ provider is enabled. Accounts are not merged by e-mail across providers.
   the person they will gift, the event link, and event date/time through the
   environment FMail Worker. Wishlists and the full assignment map are never
   included.
+- **Lifecycle notifications:** tell the organizer when someone leaves, tell a
+  participant when the organizer removes them, and tell active participants
+  (except the organizer) when the event is cancelled. These messages carry the
+  event title/date and the recipient's own context only; they never reveal
+  assignments. Removal, exit, and cancellation remain effective even if the
+  email cannot be delivered.
 
 The organizer decides who is invited and what event details are entered; that
 content must be lawful and minimal. Do not enter special-category data,
@@ -63,11 +73,11 @@ event views; their rows remain until event purge.
 
 ## Processors and transfers
 
-| Processor                    | Role                                  | Notes                                                                                                                                                |
-| ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Google                       | Identity provider                     | OIDC claims; browser also loads the profile photo from `*.googleusercontent.com`                                                                     |
-| Cloudflare                   | Hosting, D1, R2, logs, staging Access | Data is processed in Cloudflare's network; check account jurisdiction requirements. Access identity/audit logs are retained per Zero Trust settings. |
-| Transactional email provider | Email delivery                        | Reached by the environment FMail Worker via the app's RPC Service Binding for invitations and draw-result emails; FMail/provider retention applies   |
+| Processor                    | Role                                  | Notes                                                                                                                                                          |
+| ---------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google                       | Identity provider                     | OIDC claims; browser also loads the profile photo from `*.googleusercontent.com`                                                                               |
+| Cloudflare                   | Hosting, D1, R2, logs, staging Access | Data is processed in Cloudflare's network; check account jurisdiction requirements. Access identity/audit logs are retained per Zero Trust settings.           |
+| Transactional email provider | Email delivery                        | Reached by the environment FMail Worker via the app's RPC Service Binding for invitations, draw-result, and lifecycle emails; FMail/provider retention applies |
 
 Profile images are loaded by the browser directly from Google with
 `referrerpolicy="no-referrer"`. The image host sees the viewer's IP address and
@@ -90,8 +100,10 @@ terms.
    budget, accepted participants' hints, and the cancellation timestamp) to R2
    encrypted with SSE-C (AES-256) and hides the event from the app.
 3. After **another 90 days**, the snapshot object and the event's D1 rows
-   (including `event_budgets`, `participant_wishlists`, and
-   `assignment_email_deliveries` operational metadata) are deleted. User
+   (including `event_budgets`, `participant_wishlists`,
+   `assignment_email_deliveries`, `notification_email_deliveries`, and
+   `draw_revisions` operational metadata) are deleted. Superseded assignment
+   pairs are deleted as soon as a redraw/repair commits, not at purge. User
    accounts and sessions are not deleted by event retention.
 4. If archiving fails, the event stays visible (fail-safe: never hide data that
    was not archived).
@@ -116,7 +128,8 @@ the request and completion.
 - Invitation and assignment emails are branded HTML sent through FMail RPC with
   stable idempotency keys, escaped dynamic values, and no external images or
   tracking pixels; the receiver name stays out of the subject, and only the
-  giver's own assignment is sent.
+  giver's own assignment is sent. Lifecycle notices use the same transport and
+  escaping and never include an assignment.
 - Wishlist text is rendered with Vue text interpolation only (no HTML or link
   previews), and the database enforces trimmed length limits.
 - Archive objects are private, SSE-C encrypted, and never served by the app.
@@ -146,6 +159,9 @@ the request and completion.
   FMail and its email provider for delivery; FMail/provider retention and
   suppression rules apply. TLS/protocol security is provided by the Cloudflare
   Service Binding and provider.
+- Lifecycle emails share the recipient's email/name, the event title/date, and
+  (for exit notices) the name of the participant who left with FMail and its
+  provider; the same retention and suppression rules apply.
 - WhatsApp sharing exposes the invitation bearer token to WhatsApp/Meta and to
   chat participants; anyone with the link can use it while the invitation is
   active. The app offers sharing only for active invitations and never logs the
