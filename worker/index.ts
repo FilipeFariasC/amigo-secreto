@@ -1,6 +1,7 @@
 import { handleRequest } from './app'
 import { runRetention } from './archive/service'
 import type { Env } from './env'
+import { reconcileCancelledEventInvitations } from './events/cancellation'
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -12,8 +13,20 @@ export default {
     env: Env,
     ctx: ExecutionContext,
   ): Promise<void> {
+    const now = new Date()
     ctx.waitUntil(
-      runRetention(env, new Date()).then((report) => {
+      reconcileCancelledEventInvitations(env, now).catch((error) => {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            event: 'cancelled_event_revocation_retry_failed',
+            name: error instanceof Error ? error.name : 'unknown',
+          }),
+        )
+      }),
+    )
+    ctx.waitUntil(
+      runRetention(env, now).then((report) => {
         if (report.archived > 0 || report.purged > 0 || report.skipped === 'missing_key') {
           console.log(
             JSON.stringify({

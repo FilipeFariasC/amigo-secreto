@@ -54,7 +54,8 @@ tested without the Workers runtime.
 
 `users` (profile + legacy `google_sub`), `auth_identities` (provider +
 provider subject → user), `sessions` (hashed opaque token), `oauth_states`
-(hashed state + provider + nonce + PKCE verifier), `events`, `participants`,
+(hashed state + provider + nonce + PKCE verifier + browser-binding hash),
+`rate_limit_buckets` (hashed fixed-window counters), `events`, `participants`,
 `invitations`, `draws`, `assignments`, `event_budgets` (optional BRL range in
 integer centavos), `participant_wishlists` (one plain-text hint per
 participant), `assignment_email_deliveries` (per-assignment outbox metadata).
@@ -175,8 +176,14 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
   presentear?” picker. It chooses randomly among accepted participants with the
   browser crypto RNG and is never sent to the API or stored in D1; reloading
   clears the result.
-- Archive snapshots (`schemaVersion: 2`) include the budget and accepted
-  participants' hints; the purge job deletes both tables with the event rows.
+- Cancellation is a terminal overlay: `events.cancelled_at` is set by the
+  organizer, and the effective status (`cancelled`) is derived from it while
+  the lifecycle `status` column keeps its value (see ADR 0015). Cancelled events
+  stay visible read-only to accepted members, reject every mutation, and follow
+  the same archive/purge lifecycle.
+- Archive snapshots (`schemaVersion: 3`) include the budget, accepted
+  participants' hints, and the cancellation timestamp; the purge job deletes
+  both tables with the event rows.
 
 ## Invitation lifecycle
 
@@ -217,6 +224,10 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
   UI shows an alert.
 - Organizer revocation sets `revoked_at`; revoked/expired/consumed links are
   rejected with 410/409.
+- Cancelling an event revokes its active invitations (`event_cancelled`), and
+  the preview/accept paths check the event's cancellation before the invitation
+  state: the link explains that the event was cancelled. The scheduled handler
+  reconciles any leftover active invitation idempotently.
 - A participant removed before the draw can rejoin only through a new valid
   invitation (organizer-controlled).
 
@@ -224,7 +235,7 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
 
 Eligibility is server-authoritative:
 
-- event status is `collecting`;
+- effective event status is `collecting` (cancelled events are excluded);
 - `now >= invitation_deadline`;
 - at least three accepted participants.
 

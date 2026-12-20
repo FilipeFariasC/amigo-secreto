@@ -21,6 +21,7 @@ The UI is in Brazilian Portuguese. Technical documentation under `docs/` is in E
 - After the draw, each participant receives a branded HTML FMail RPC email naming only their own assigned recipient; the organizer sees delivery counts and can verify/resend pending or failed emails after a confirmation prompt.
 - Visual-only “Quem começa a presentear?” picker: randomly chooses the first gifter locally among accepted participants without saving to the database.
 - Assignments are private by default. The organizer map is opt-in before the draw and locked afterward.
+- Organizers can cancel an event: content becomes read-only, active invitations stop working, and the dashboard filters events by situation (active, cancelled, past) and by role (organizer or participant).
 - Organizer enters local date/time with an IANA timezone; the server stores UTC and viewers see their own timezone.
 - Optional invitation email through the environment-specific email Worker; the link is still returned if email delivery fails or is disabled.
 - 90 days after the event starts, data leaves the live app and is archived in R2 with SSE-C (AES-256). After another 90 days the archive object and records are deleted.
@@ -71,19 +72,20 @@ Development sign-in is enabled by `ALLOW_DEV_LOGIN=true` outside production. The
 
 ## Scripts
 
-| Command                                        | Purpose                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| `npm run dev`                                  | Vite dev server (:5173)                                      |
-| `npm run dev:worker`                           | Wrangler local runtime (:8787) with SPA, API, and email stub |
-| `npm run build`                                | Build the SPA into `dist/`                                   |
-| `npm run typecheck`                            | vue-tsc + tsc (app, worker, tests)                           |
-| `npm run lint`                                 | ESLint                                                       |
-| `npm run format` / `format:check`              | Prettier                                                     |
-| `npm run test:unit`                            | Domain unit tests (draw, timezones, tokens, rules, security) |
-| `npm run test:worker`                          | Integration tests with local D1/R2                           |
-| `npm run check`                                | Format + lint + typecheck + tests + build                    |
-| `npm run db:migrate:local`                     | Apply migrations to the local D1 database                    |
-| `npm run deploy:staging` / `deploy:production` | Build and deploy (replace placeholders first)                |
+| Command                                        | Purpose                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------- |
+| `npm run dev`                                  | Vite dev server (:5173)                                       |
+| `npm run dev:worker`                           | Wrangler local runtime (:8787) with SPA, API, and email stub  |
+| `npm run build`                                | Build the SPA into `dist/`                                    |
+| `npm run typecheck`                            | vue-tsc + tsc (app, worker, tests)                            |
+| `npm run lint`                                 | ESLint                                                        |
+| `npm run format` / `format:check`              | Prettier                                                      |
+| `npm run test:unit`                            | Domain unit tests (draw, timezones, tokens, rules, security)  |
+| `npm run test:worker`                          | Integration tests with local D1/R2                            |
+| `npm run check`                                | Format + lint + typecheck + tests + build                     |
+| `npm run db:migrate:local`                     | Apply migrations to the local D1 database                     |
+| `npm run deploy:staging` / `deploy:production` | Build and deploy (replace placeholders first)                 |
+| GitLab pipeline                                | `staging` deploys staging; `main` deploys production manually |
 
 All tests run offline. The real Google flow is verified in staging.
 
@@ -105,11 +107,11 @@ API error messages remain in English; only client-side copy is localized.
 2. Create staging/production D1 databases and R2 buckets, and replace IDs and names in `wrangler.jsonc`, including email Worker service names (`fmail-staging`/`fmail-production`).
 3. Configure Cloudflare Access with Google and an allowlist for staging, replace the `ACCESS_AUD` placeholder, and keep `ACCESS_REQUIRED=true`; production stays public (`ACCESS_REQUIRED=false`).
 4. Store secrets with `wrangler secret put`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ARCHIVE_SSEC_KEY` (64 hex characters).
-5. Apply migrations, deploy staging first, smoke-test, and only then deploy production.
+5. Push to `staging` (the pipeline applies migrations and deploys), smoke-test, and only then run the manual production job on `main`.
 
 `workers_dev` and `preview_urls` are disabled; only custom-domain routes respond. The staging app session expires after 6 hours (`SESSION_TTL_HOURS=6`), matching the Access session.
 
-Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAuth](docs/deploy/google-oauth.md) · [Cloudflare Access](docs/deploy/cloudflare-access.md) · [Infrastructure](docs/deploy/infrastructure.md) · [Runbook](docs/deploy/runbook.md) · [Checklists](docs/deploy/checklists.md) · [Operations](docs/operations.md).
+Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [GitLab CI/CD](docs/deploy/gitlab-ci.md) · [Google OAuth](docs/deploy/google-oauth.md) · [Cloudflare Access](docs/deploy/cloudflare-access.md) · [Infrastructure](docs/deploy/infrastructure.md) · [Runbook](docs/deploy/runbook.md) · [Checklists](docs/deploy/checklists.md) · [Operations](docs/operations.md).
 
 ## Documentation
 
@@ -121,7 +123,7 @@ Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAuth
 - [Operations and deployment](docs/operations.md)
 - [Deployment guide](docs/deploy/README.md)
 - [Privacy and retention](docs/privacy.md)
-- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md) · [link rotation](docs/adr/0010-invitation-link-rotation.md) · [brand specification](docs/adr/0011-brand-specification-package.md) · [R4 as the default identity](docs/adr/0012-editorial-calm-r4-default.md) · [opt-in group hints](docs/adr/0014-group-hints-opt-in.md)
+- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md) · [link rotation](docs/adr/0010-invitation-link-rotation.md) · [brand specification](docs/adr/0011-brand-specification-package.md) · [R4 as the default identity](docs/adr/0012-editorial-calm-r4-default.md) · [opt-in group hints](docs/adr/0014-group-hints-opt-in.md) · [event cancellation](docs/adr/0015-event-cancellation.md)
 
 ## Known limitations
 

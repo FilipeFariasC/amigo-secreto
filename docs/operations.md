@@ -115,6 +115,10 @@ consent screen. Full procedure, secrets, verification, and rotation:
 
 ## 4. Database migrations
 
+In CI, the deploy job for each environment applies pending migrations
+immediately before deploying that environment's Worker
+([GitLab CI/CD](deploy/gitlab-ci.md)). Manual fallback:
+
 ```bash
 npm run db:migrate:staging
 npm run db:migrate:production
@@ -158,7 +162,25 @@ statements, backfills attempted emails, and adds a partial unique index for one
 active open link per event. Apply it before deploying the Worker that creates
 open links or resends invitations; older Workers keep working after it.
 
+Migration `0009_oauth_state_browser_binding.sql` adds the nullable
+`oauth_states.browser_hash` column. Rows created before the deploy have no
+binding and are rejected by the new callback path, so restart any in-flight
+Google login after applying it; older Workers keep working (they ignore the
+column).
+
+Migration `0010_rate_limit_buckets.sql` creates the fixed-window counter table
+used by per-IP and per-user rate limits. It is additive; apply it before
+deploying the Worker that enforces limits. Without the table, limited endpoints
+would fail, so migrate first.
+
 ## 5. Deploy
+
+Standard path: the GitLab pipeline ([GitLab CI/CD](deploy/gitlab-ci.md)).
+Pushing to `staging` migrates and deploys staging automatically; on `main`,
+`deploy_production` is manual and requires approval. The pipeline applies D1
+migrations immediately before each deploy.
+
+Manual fallback:
 
 ```bash
 npm run deploy:staging     # build + wrangler deploy --env staging
@@ -231,11 +253,19 @@ amizade é tudo · © 2026 Filipe Farias Chagas”.
 
 ## 6. Rollback
 
+Preferred: revert the offending commit and let the pipeline deploy the reverted
+code forward. For an immediate Worker rollback, the deployment ID must be
+chosen manually:
+
 ```bash
 npx wrangler deployments list --env production
 npx wrangler rollback <deployment-id> --env production
 ```
 
+- Cancellation (migration 0011) is additive: an older Worker ignores
+  `events.cancelled_at`. Rolling back while cancelled events exist would let
+  them accept mutations again; prefer rolling forward. Invitation rows revoked
+  by cancellation stay revoked under any Worker version.
 - Worker rollback is safe for additive or data-preserving schema changes.
   Rolling back to the pre-0002 Worker keeps working because `auth_identities`
   is additive, `oauth_states.provider` has a default, and the new Worker
@@ -330,10 +360,14 @@ Production cron: `17 3 * * *` (03:17 UTC):
 
 - Retry due pending assignment email deliveries with their existing idempotency
   keys (bounded batch).
+- Revoke invitations left active on cancelled events (idempotent reconciliation;
+  the cancellation request already revokes immediately). Logs
+  `cancelled_event_invitations_revoked` with a count only; failures log
+  `cancelled_event_revocation_retry_failed`.
 - Archive events whose `starts_at` is ≥90 days in the past.
 - Purge events archived ≥90 days ago (R2 object + D1 rows, including email
   delivery rows).
-- Prune expired sessions and OAuth state.
+- Prune expired sessions, OAuth state, and stale rate-limit windows.
 
 Failure behavior: if `ARCHIVE_SSEC_KEY` is missing/invalid or the R2 write
 fails, the event is **not** hidden. Check logs for
@@ -344,14 +378,24 @@ fails, the event is **not** hidden. Check logs for
 - `observability.enabled` is on; use `npx wrangler tail --env production`
   (or `--env staging`).
 - Alert on 5xx, `archive_key_missing_or_invalid`, `email_transport_disabled`,
-  repeated `invitation_email_unreachable`, `assignment_email_not_sent`,
+  repeated `invitation_email_unreachable`, `cancelled_event_revocation_retry_failed`,
+  `assignment_email_not_sent`,
   `assignment_email_unreachable`, `assignment_email_delivery_error`,
   `assignment_email_retry_failed`, and spikes of staging `access_denied`
   warnings (the warning logs only stable reason codes/status, never the token,
   address, or receiver name).
-- Add Cloudflare Rate Limiting rules for `/api/auth/*` and
-  `/api/invitations/*` (for example 20 requests/minute per IP) and consider
-  Turnstile on the dev login only if it is ever exposed outside local dev.
+- Built-in abuse controls: fixed-window rate limits are enforced in the Worker
+  and stored in D1 `rate_limit_buckets` (see `worker/http/rate-limit.ts`).
+  Anonymous endpoints (`/api/auth/*`, invitation preview/accept) are limited per
+  IP; signed-in actions (event creation, invitation creation/resend, draw,
+  assignment-email retry) are limited per user. Exceeding a limit returns `429`
+  `rate_limited` with a `Retry-After` header. Raw IP addresses are never stored,
+  only a SHA-256 digest, and buckets are pruned after 24 hours. The IP limits
+  require `CF-Connecting-IP`, which Cloudflare sets in deployed environments but
+  not under `wrangler dev`/tests, so local runs are not limited.
+- Consider adding Cloudflare edge rate limiting or Turnstile if `/api/auth/*`
+  ever draws sustained scripted traffic; the Worker limits are per-request D1
+  counters, not a substitute for edge bot management.
 - Logs exclude tokens, emails, and assignments. Invitation tokens are part of
   the URL path, so restrict log retention/export for this Worker; tokens are
   single-use and expire at the deadline.

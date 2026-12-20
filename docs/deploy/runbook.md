@@ -7,6 +7,12 @@ Use this runbook with [checklists.md](checklists.md). Staging is deployed and
 verified first; production is deployed only after staging passes and the
 release is approved.
 
+**Preferred path:** the GitLab pipeline ([gitlab-ci.md](gitlab-ci.md)) runs
+`npm run check`, applies the environment's pending D1 migrations, and deploys
+the Worker. Push to `staging` for staging; production is the manual
+`deploy_production` job on `main`. The manual commands below remain the
+fallback for local/offline work, emergencies, or a pipeline outage.
+
 ## Standard deploy sequence
 
 ### A. Preconditions
@@ -28,18 +34,17 @@ release is approved.
 6. For production, Google OAuth consent screen is published in
    `amigo-secreto-production`, and there is **no** Access application on the
    production hostname.
-7. Migrations `0002_auth_identities.sql`,
-   `0003_gift_rules_and_wishlists.sql`,
-   `0004_assignment_email_deliveries.sql`,
-   `0005_invitation_email_disabled.sql`, and
-   `0006_open_invites_and_email_resend.sql` must be applied before deploying
-   the Worker. Migration 0005 rebuilds `invitations` preserving all rows and
-   the previous statuses; migration 0006 adds columns and an index additively.
+7. All migrations in `migrations/` that the release needs are applied before
+   the Worker is deployed; the pipeline does this automatically. Historical
+   notes: migration 0005 rebuilds `invitations` preserving all rows and the
+   previous statuses; migration 0006 adds columns and an index additively.
    Older Workers keep working after both; `users.google_sub` stays in place
    for rollback compatibility.
 8. Rollback path is known (current deployment ID recorded).
 
 ### B. Staging
+
+Pipeline: push to `staging`. Manual fallback:
 
 ```bash
 npm ci
@@ -95,7 +100,9 @@ false`, `googleLoginEnabled: true`.
 
 ### C. Production
 
-Requires explicit release approval from `<deployment-owner>`.
+Requires explicit release approval from `<deployment-owner>`. In GitLab, run
+the manual `deploy_production` job on `main` (approve it when a deployment
+approval rule exists). Manual fallback:
 
 ```bash
 npx wrangler deploy --dry-run --env production

@@ -81,6 +81,12 @@ export const api = {
   createEvent: (body: unknown) => request<{ event: EventDetail }>('POST', '/api/events', body),
   getEvent: (eventId: string) =>
     request<{ event: EventDetail }>('GET', `/api/events/${encodeURIComponent(eventId)}`),
+  cancelEvent: (eventId: string) =>
+    request<{ event: EventDetail }>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/cancel`,
+      {},
+    ),
   updateSettings: (
     eventId: string,
     body: {

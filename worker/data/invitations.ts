@@ -31,16 +31,25 @@ export interface NewInvitation {
   emailIdempotencyKey: string
 }
 
+/**
+ * Insert is conditional on the event still collecting and not cancelled, so a
+ * cancellation racing this request can never leave a usable invitation behind.
+ * Returns the number of inserted rows.
+ */
 export const insertInvitation = async (
   db: D1Database,
   invitation: NewInvitation,
-): Promise<void> => {
-  await db
+): Promise<number> => {
+  const result = await db
     .prepare(
       `INSERT INTO invitations
          (id, event_id, token_hash, kind, email, created_by, created_at, expires_at,
           email_status, email_idempotency_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'not_requested', ?)`,
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'not_requested', ?
+       WHERE EXISTS (
+         SELECT 1 FROM events
+         WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+       )`,
     )
     .bind(
       invitation.id,
@@ -52,8 +61,10 @@ export const insertInvitation = async (
       invitation.now,
       invitation.expiresAt,
       invitation.emailIdempotencyKey,
+      invitation.eventId,
     )
     .run()
+  return result.meta?.changes ?? 0
 }
 
 export const findInvitationByTokenHash = async (
@@ -166,6 +177,46 @@ export const revokeInvitation = async (
        WHERE id = ? AND consumed_at IS NULL AND revoked_at IS NULL`,
     )
     .bind(now, reason, invitationId)
+    .run()
+  return result.meta?.changes ?? 0
+}
+
+/**
+ * Revokes every still-usable invitation of one event. Idempotent: already
+ * consumed or revoked rows keep their terminal state.
+ */
+export const revokeActiveInvitationsForEvent = async (
+  db: D1Database,
+  eventId: string,
+  reason: string,
+  now: string,
+): Promise<number> => {
+  const result = await db
+    .prepare(
+      `UPDATE invitations SET revoked_at = ?, revoke_reason = ?
+       WHERE event_id = ? AND consumed_at IS NULL AND revoked_at IS NULL`,
+    )
+    .bind(now, reason, eventId)
+    .run()
+  return result.meta?.changes ?? 0
+}
+
+/**
+ * Reconciliation for cancellations whose immediate revocation failed or that
+ * raced with invitation creation. Runs from the scheduled handler.
+ */
+export const revokeActiveInvitationsForCancelledEvents = async (
+  db: D1Database,
+  reason: string,
+  now: string,
+): Promise<number> => {
+  const result = await db
+    .prepare(
+      `UPDATE invitations SET revoked_at = ?, revoke_reason = ?
+       WHERE consumed_at IS NULL AND revoked_at IS NULL
+         AND event_id IN (SELECT id FROM events WHERE cancelled_at IS NOT NULL)`,
+    )
+    .bind(now, reason)
     .run()
   return result.meta?.changes ?? 0
 }

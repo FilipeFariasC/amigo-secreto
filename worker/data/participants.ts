@@ -81,7 +81,10 @@ export const insertParticipant = async (
     .prepare(
       `INSERT INTO participants (id, event_id, user_id, role, status, joined_at)
        SELECT ?, ?, ?, ?, 'accepted', ?
-       WHERE EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')`,
+       WHERE EXISTS (
+         SELECT 1 FROM events
+         WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+       )`,
     )
     .bind(input.id, input.eventId, input.userId, input.role, input.now, input.eventId)
     .run()
@@ -98,7 +101,10 @@ export const removeParticipant = async (
     .prepare(
       `UPDATE participants SET status = 'removed', removed_at = ?
        WHERE id = ? AND event_id = ? AND status = 'accepted' AND role = 'participant'
-         AND EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')`,
+         AND EXISTS (
+           SELECT 1 FROM events
+           WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+         )`,
     )
     .bind(now, participantId, eventId, eventId)
     .run()
@@ -114,7 +120,10 @@ export const reactivateParticipant = async (
     .prepare(
       `UPDATE participants SET status = 'accepted', removed_at = NULL
        WHERE id = ? AND event_id = ? AND status = 'removed'
-         AND EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')`,
+         AND EXISTS (
+           SELECT 1 FROM events
+           WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+         )`,
     )
     .bind(participantId, eventId, eventId)
     .run()

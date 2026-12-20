@@ -6,6 +6,16 @@ export interface OAuthCallbackResult {
   returnTo: string
 }
 
+export interface OAuthAuthorization {
+  /** Provider authorization URL for the redirect response. */
+  authorizationUrl: string
+  /**
+   * Short-lived secret for an HttpOnly cookie. The callback must present it;
+   * it binds the state row to the browser that started the flow (login CSRF).
+   */
+  browserBinding: string
+}
+
 /**
  * Adapter contract for browser-redirect OAuth/OIDC login providers.
  *
@@ -19,6 +29,11 @@ export interface OAuthCallbackResult {
 export interface OAuthProvider {
   readonly id: LoginProviderId
   isConfigured(env: Env): boolean
-  buildAuthorizationUrl(env: Env, returnTo: string): Promise<string>
-  completeCallback(env: Env, code: string, state: string): Promise<OAuthCallbackResult>
+  buildAuthorizationUrl(env: Env, returnTo: string): Promise<OAuthAuthorization>
+  completeCallback(
+    env: Env,
+    code: string,
+    state: string,
+    browserBinding: string,
+  ): Promise<OAuthCallbackResult>
 }

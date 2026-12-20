@@ -14,6 +14,7 @@ export interface EventRow {
   show_group_hints: number
   draw_started_at: string | null
   drawn_at: string | null
+  cancelled_at: string | null
   archived_at: string | null
   archive_key: string | null
   created_at: string
@@ -52,7 +53,12 @@ export const listEventsForUser = async (
        FROM participants p
        JOIN events e ON e.id = p.event_id
        WHERE p.user_id = ? AND p.status = 'accepted' AND e.status <> 'archived'
-       ORDER BY CASE e.status WHEN 'collecting' THEN 0 ELSE 1 END, e.starts_at ASC`,
+       ORDER BY CASE
+                  WHEN e.cancelled_at IS NOT NULL THEN 2
+                  WHEN e.status = 'collecting' THEN 0
+                  ELSE 1
+                END,
+                e.starts_at ASC`,
     )
     .bind(userId)
     .all<EventWithRole>()
@@ -122,7 +128,7 @@ export const claimForDraw = async (
     .prepare(
       `UPDATE events
        SET status = 'drawing', draw_started_at = ?, updated_at = ?
-       WHERE id = ? AND status = 'collecting'`,
+       WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL`,
     )
     .bind(now, now, eventId)
     .run()
@@ -182,7 +188,7 @@ export const updateEventSettings = async (
          SET reveal_to_organizer = COALESCE(?, reveal_to_organizer),
              show_group_hints = COALESCE(?, show_group_hints),
              updated_at = ?
-         WHERE id = ? AND status = 'collecting'`,
+         WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL`,
       )
       .bind(reveal, showHints, now, eventId),
   ]
@@ -193,7 +199,10 @@ export const updateEventSettings = async (
         .prepare(
           `DELETE FROM event_budgets
            WHERE event_id = ?
-             AND EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')`,
+             AND EXISTS (
+               SELECT 1 FROM events
+               WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+             )`,
         )
         .bind(eventId, eventId),
     )
@@ -204,7 +213,10 @@ export const updateEventSettings = async (
           `INSERT INTO event_budgets
              (event_id, currency, min_minor, max_minor, created_at, updated_at)
            SELECT ?, 'BRL', ?, ?, ?, ?
-           WHERE EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'collecting')
+           WHERE EXISTS (
+             SELECT 1 FROM events
+             WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+           )
            ON CONFLICT (event_id) DO UPDATE SET
              currency = excluded.currency,
              min_minor = excluded.min_minor,
@@ -217,6 +229,24 @@ export const updateEventSettings = async (
 
   const results = await db.batch(statements)
   return results[0]?.meta?.changes ?? 0
+}
+
+export const markEventCancelled = async (
+  db: D1Database,
+  eventId: string,
+  now: string,
+): Promise<number> => {
+  // COALESCE keeps the first cancellation time, so repeating the request is
+  // idempotent and never moves the timestamp.
+  const result = await db
+    .prepare(
+      `UPDATE events
+       SET cancelled_at = COALESCE(cancelled_at, ?), updated_at = ?
+       WHERE id = ? AND status <> 'archived'`,
+    )
+    .bind(now, now, eventId)
+    .run()
+  return result.meta?.changes ?? 0
 }
 
 export const eventsReadyToArchive = async (

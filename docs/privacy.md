@@ -19,6 +19,7 @@ Paraíba, Brazil. Privacy contact: `contato@filipefariasc.dev`. Last updated:
 | Profile photo URL                                 | D1 `users`                       | Show who is who                                              | Same as account; image fetched from Google                   |
 | Session token hash                                | D1 `sessions`                    | Authentication                                               | 30 days production; 6 hours staging; revoked on logout       |
 | OAuth state/nonce/PKCE                            | D1 `oauth_states`                | Login integrity                                              | 10 minutes                                                   |
+| Rate-limit counters                               | D1 `rate_limit_buckets`          | Abuse prevention                                             | 24 hours; keys are SHA-256 digests, never raw IPs or e-mails |
 | Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) | Request header only              | Staging edge access control                                  | Processed per request, not stored by the app                 |
 | Event title, location, notes, UTC times, timezone | D1 `events`                      | Run the exchange                                             | Live 90 days after event start, archive 90 more              |
 | Gift budget range (BRL, centavos)                 | D1 `event_budgets`               | Spending rule for the group                                  | With event                                                   |
@@ -30,7 +31,8 @@ Paraíba, Brazil. Privacy contact: `contato@filipefariasc.dev`. Last updated:
 | Encrypted event snapshot                          | R2 `events/<id>.json`            | Historical record after hiding                               | 90 days, then deleted                                        |
 
 No analytics, advertising pixels, tracking cookies, or third-party scripts are
-used. The session cookie is the only cookie.
+used. The session cookie and the short-lived OAuth browser-binding cookie are
+the only cookies; both are first-party and HttpOnly.
 
 Only Google login and local development login are implemented today. The
 provider-neutral structure (`auth_identities`) prepares for future providers
@@ -81,10 +83,12 @@ terms.
 
 ## Retention and deletion
 
-1. Event is visible for **90 days after it starts**.
-2. The retention job archives a snapshot (schema version 2, including the gift
-   budget and accepted participants' hints) to R2 encrypted with SSE-C
-   (AES-256) and hides the event from the app.
+1. Event is visible for **90 days after it starts**. Cancellation keeps the
+   event available read-only to its members and does not change this schedule
+   (`events.cancelled_at` is operational metadata kept until purge).
+2. The retention job archives a snapshot (schema version 3, including the gift
+   budget, accepted participants' hints, and the cancellation timestamp) to R2
+   encrypted with SSE-C (AES-256) and hides the event from the app.
 3. After **another 90 days**, the snapshot object and the event's D1 rows
    (including `event_budgets`, `participant_wishlists`, and
    `assignment_email_deliveries` operational metadata) are deleted. User

@@ -49,6 +49,9 @@ export const problem = (error: ApiError): Response => {
   for (const [name, value] of Object.entries(securityHeaders(false))) {
     headers.set(name, value)
   }
+  for (const [name, value] of Object.entries(error.headers ?? {})) {
+    headers.set(name, value)
+  }
   return new Response(JSON.stringify(body), { status: error.status, headers })
 }
 
