@@ -26,6 +26,8 @@ export const RATE_LIMITS = {
   createInvitation: { name: 'invitation_create', limit: 30, windowSeconds: 60 * 60 },
   resendInvitationEmail: { name: 'invitation_email', limit: 30, windowSeconds: 60 * 60 },
   draw: { name: 'draw', limit: 10, windowSeconds: 60 * 60 },
+  participantLeave: { name: 'participant_leave', limit: 10, windowSeconds: 60 * 60 },
+  removeParticipants: { name: 'participant_remove', limit: 30, windowSeconds: 60 * 60 },
   retryAssignmentEmails: { name: 'assignment_email_retry', limit: 10, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, RateLimitRule>
 

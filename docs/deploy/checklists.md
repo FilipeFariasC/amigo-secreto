@@ -84,6 +84,14 @@ evidence (command output or smoke-test result).
       their own recipient; organizer summary shows sent counts. Trigger retry
       with a pending/failed/unknown case: cancel sends nothing; confirm
       re-checks and never resends sent rows.
+- [ ] Post-draw removal: select participants, try both “Reparar a corrente
+      atual” and “Sortear novamente”, and verify the event keeps a valid single
+      cycle, the revision increments, and new emails are queued. A removal that
+      would leave fewer than three participants is blocked with the cancel hint.
+- [ ] Participant exit while collecting removes access and notifies the
+      organizer; after the draw the leave action is unavailable.
+- [ ] Cancellation queues one notice per active non-organizer; repeating it
+      sends none. Removed members are not recipients.
 - [ ] “Quem começa a presentear?” picks locally, changes on repeat, and resets
       on reload without any API/DB write.
 - [ ] Draw assignments form one single cycle (no separate sub-groups).

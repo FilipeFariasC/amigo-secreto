@@ -95,19 +95,39 @@ Where to find each value:
 
 ## 4. Create the Cloudflare API tokens
 
-One token per environment, in the Cloudflare dashboard:
+Create one token per environment in the Cloudflare dashboard: **My Profile ->
+API Tokens -> Create Token -> Custom token**, or **Manage Account -> Account API
+Tokens** for an account-owned token. Account-owned tokens are recommended for
+CI because they are not tied to a person who may leave the organization.
 
-**My Profile -> API Tokens -> Create Token -> Custom token**.
+Use an **account-scoped** token (account-owned, or a user token scoped to the
+whole account and zone). Do not scope it to an **Individual Worker**: Custom
+Domains do not support per-Worker roles, and Wrangler's dashboard metadata
+check then fails with `403` (`10000`) even though other Worker calls succeed.
 
-Permissions (minimum for this pipeline):
+Permissions for this pipeline, by scope, service, and permission:
 
-| Scope   | Permission            | Needed for                               |
-| ------- | --------------------- | ---------------------------------------- |
-| Account | Workers Scripts Edit  | Uploading the Worker                     |
-| Account | D1 Edit               | Applying migrations                      |
-| Account | Account Settings Read | Resolving account metadata (recommended) |
-| Zone    | Workers Routes Edit   | Custom-domain route                      |
-| Zone    | DNS Edit              | Custom-domain DNS record                 |
+| Scope   | Service        | Permission              | Motive                                                                                                                                                                                                  |
+| ------- | -------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account | Workers        | `Workers Scripts: Edit` | Upload the Worker script and static assets, and update its versions, settings, schedules, and Custom Domain binding. Wrangler also reads Worker, binding, subdomain, and domain metadata during deploy. |
+| Account | D1             | `D1: Edit`              | Read the applied-migration state and execute pending migrations against the environment's database.                                                                                                     |
+| Zone    | Workers Routes | `Workers Routes: Edit`  | Attach, update, or remove the environment's Custom Domain on `filipefariasc.dev`.                                                                                                                       |
+
+Cloudflare is renaming these permissions from `Edit` to `Write`; newer
+dashboards may show `Workers Scripts: Write`, `D1: Write`, and
+`Workers Routes: Write`. They are the same permissions.
+
+Not required for this pipeline (do not grant them "just in case"):
+
+- **Zone DNS Edit**: Custom Domains create and manage their DNS record and
+  certificate through the Workers Domains API. Add DNS access only if a
+  pre-existing conflicting record must be overridden by the deploy itself.
+- **Account Settings Read**: Wrangler only needs it to discover accounts when
+  `CLOUDFLARE_ACCOUNT_ID` is unset. The pipeline sets it.
+- **Zone Read**: Wrangler lists zones only to validate ordinary (non-Custom
+  Domain) routes. Both environments use `custom_domain: true`.
+- **R2, Workers KV, Queues**: resource bindings are deployed with the Worker;
+  they do not need separate API permissions.
 
 - Account resources: only the Amigo Secreto Cloudflare account.
 - Zone resources: only `filipefariasc.dev`.
@@ -117,7 +137,12 @@ Permissions (minimum for this pipeline):
   your password manager); never paste it in a commit, issue, chat, or log.
 
 `wrangler` reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the
-job environment automatically.
+job environment automatically. To verify a token before adding it to GitLab,
+run it locally (it lists the token's permissions, never the token value):
+
+```bash
+CLOUDFLARE_API_TOKEN=<token> npx wrangler whoami
+```
 
 ## 5. Runner requirements
 
@@ -171,16 +196,17 @@ without the same approval that the first run required.
 
 ## Troubleshooting
 
-| Symptom                                          | Cause and fix                                                                                                        |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Render fails: `D1_DATABASE_ID must be...`        | Variable missing, scoped to another environment, or still the zero UUID. Fix the scope/value.                        |
-| Render fails: `ACCESS_AUD must be...`            | `ACCESS_AUD` is missing for staging or still the example placeholder.                                                |
-| `Authentication error` / Cloudflare `10000`      | Token missing, expired, wrong account, or lacking a permission. Check the token table above.                         |
-| `D1 database ... not found`                      | Wrong `D1_DATABASE_ID` or the token has no D1 access.                                                                |
-| Job waits on `deploy_production`                 | Expected: manual job. Click Play; if approvals are enabled, an authorized user must approve.                         |
-| `npm ci` fails                                   | `package-lock.json` and `package.json` disagree; run `npm install` locally, review, and commit the lockfile.         |
-| Staging returns `403 access_denied` after deploy | Access AUD/team-domain mismatch; see [runbook](runbook.md#staging-returns-403-access_denied). Do not disable Access. |
-| `wrangler.jsonc` missing                         | The render step did not run or failed; it is generated per job and never committed.                                  |
+| Symptom                                                                                              | Cause and fix                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Render fails: `D1_DATABASE_ID must be...`                                                            | Variable missing, scoped to another environment, or still the zero UUID. Fix the scope/value.                                                                                                                                                                                                                                                                                                                                                 |
+| Render fails: `ACCESS_AUD must be...`                                                                | `ACCESS_AUD` is missing for staging or still the example placeholder.                                                                                                                                                                                                                                                                                                                                                                         |
+| `Authentication error` / Cloudflare `10000`                                                          | Token missing, expired, scoped to the wrong account or zone, scoped to an Individual Worker, or lacking a permission. Check the token table above.                                                                                                                                                                                                                                                                                            |
+| `Unable to fetch bindings, routes, or services metadata from the dashboard. Please try again later.` | Wrangler found an existing Worker that was last deployed from the dashboard and is comparing its remote configuration. For Custom Domains it reads `/workers/domains/records`; an Individual Worker token, or one without account-level `Workers Scripts: Edit`, gets `403`/`10000` there while other calls succeed. Recreate the token with the permissions above, update the protected variable, and rerun. Retrying alone will not fix it. |
+| `D1 database ... not found`                                                                          | Wrong `D1_DATABASE_ID` or the token has no D1 access.                                                                                                                                                                                                                                                                                                                                                                                         |
+| Job waits on `deploy_production`                                                                     | Expected: manual job. Click Play; if approvals are enabled, an authorized user must approve.                                                                                                                                                                                                                                                                                                                                                  |
+| `npm ci` fails                                                                                       | `package-lock.json` and `package.json` disagree; run `npm install` locally, review, and commit the lockfile.                                                                                                                                                                                                                                                                                                                                  |
+| Staging returns `403 access_denied` after deploy                                                     | Access AUD/team-domain mismatch; see [runbook](runbook.md#staging-returns-403-access_denied). Do not disable Access.                                                                                                                                                                                                                                                                                                                          |
+| `wrangler.jsonc` missing                                                                             | The render step did not run or failed; it is generated per job and never committed.                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Token rotation and revocation
 

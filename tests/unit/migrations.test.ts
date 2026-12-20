@@ -457,3 +457,119 @@ describe('migration 0004_assignment_email_deliveries', () => {
     db.close()
   })
 })
+
+describe('migration 0012_removal_redraw_notifications', () => {
+  const schemaWithDraw = (): DatabaseSync => {
+    const db = schemaWithAssignment()
+    db.exec(migrationSql('0012_removal_redraw_notifications.sql'))
+    return db
+  }
+
+  it('backfills draw revision metadata and keeps the current draw authoritative', () => {
+    const db = schemaWithDraw()
+
+    expect(
+      db.prepare("SELECT revision, strategy, updated_at FROM draws WHERE id = 'draw-1'").get(),
+    ).toEqual({
+      revision: 1,
+      strategy: 'initial',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    })
+
+    db.prepare(
+      "UPDATE draws SET revision = 2, strategy = 'repair', updated_at = '2026-02-01T00:00:00.000Z' WHERE id = 'draw-1'",
+    ).run()
+    expect(db.prepare("SELECT revision, strategy FROM draws WHERE id = 'draw-1'").get()).toEqual({
+      revision: 2,
+      strategy: 'repair',
+    })
+    expect(() =>
+      db.prepare("UPDATE draws SET strategy = 'bogus' WHERE id = 'draw-1'").run(),
+    ).toThrow()
+    db.close()
+  })
+
+  it('records superseded draw revisions as metadata tied to the current draw', () => {
+    const db = schemaWithDraw()
+    const insertRevision = db.prepare(
+      `INSERT INTO draw_revisions
+         (id, event_id, draw_id, revision, strategy, participant_count, created_by,
+          created_at, superseded_at, superseded_by)
+       VALUES (?, 'event-1', 'draw-1', ?, 'initial', 2, 'user-1',
+               '2026-01-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z', 'user-1')`,
+    )
+
+    expect(() => insertRevision.run('revision-1', 1)).not.toThrow()
+    expect(() => insertRevision.run('revision-2', 1)).toThrow()
+    expect(() => insertRevision.run('revision-3', 2)).not.toThrow()
+    expect(() => insertRevision.run('revision-4', 0)).toThrow()
+    db.close()
+  })
+
+  it('distinguishes removal reasons and leaves existing memberships accepted', () => {
+    const db = schemaWithDraw()
+
+    expect(
+      db.prepare("SELECT removal_reason FROM participants WHERE id = 'participant-1'").get(),
+    ).toEqual({
+      removal_reason: null,
+    })
+    db.prepare(
+      "UPDATE participants SET status = 'removed', removed_at = '2026-02-01T00:00:00.000Z', removal_reason = 'left' WHERE id = 'participant-1'",
+    ).run()
+    expect(
+      db
+        .prepare("SELECT status, removal_reason FROM participants WHERE id = 'participant-1'")
+        .get(),
+    ).toEqual({
+      status: 'removed',
+      removal_reason: 'left',
+    })
+    expect(() =>
+      db
+        .prepare("UPDATE participants SET removal_reason = 'bogus' WHERE id = 'participant-1'")
+        .run(),
+    ).toThrow()
+    db.close()
+  })
+
+  it('stores one notification outbox row per idempotency key and valid status', () => {
+    const db = schemaWithDraw()
+    const insertNotification = db.prepare(
+      `INSERT INTO notification_email_deliveries
+         (id, event_id, kind, recipient_user_id, subject_participant_id, status,
+          idempotency_key, created_at, updated_at)
+       VALUES (?, 'event-1', ?, 'user-1', 'participant-1', ?, ?,
+               '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    )
+
+    expect(() =>
+      insertNotification.run(
+        'notification-1',
+        'participant_removed',
+        'pending',
+        'notification:participant-removed:participant-1:2026-02-01T00:00:00.000Z',
+      ),
+    ).not.toThrow()
+    expect(() =>
+      insertNotification.run(
+        'notification-2',
+        'participant_left',
+        'pending',
+        'notification:participant-removed:participant-1:2026-02-01T00:00:00.000Z',
+      ),
+    ).toThrow()
+    expect(() =>
+      insertNotification.run('notification-3', 'bogus', 'pending', 'notification:bogus:1'),
+    ).toThrow()
+    expect(() =>
+      insertNotification.run(
+        'notification-4',
+        'event_cancelled',
+        'sending',
+        'notification:cancel:1',
+      ),
+    ).toThrow()
+    db.close()
+  })
+})

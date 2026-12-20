@@ -79,6 +79,17 @@ export const invitationInputSchema = z.object({
 
 export type InvitationInput = z.infer<typeof invitationInputSchema>
 
+/** Batch removal; `strategy` is required only after the draw. */
+export const participantRemovalSchema = z.object({
+  participantIds: z
+    .array(z.uuid('Escolha participantes válidos.'))
+    .min(1, 'Escolha pelo menos um participante.')
+    .max(MAX_PARTICIPANTS),
+  strategy: z.enum(['redraw', 'repair']).optional(),
+})
+
+export type ParticipantRemovalInput = z.infer<typeof participantRemovalSchema>
+
 export const devLoginSchema = z.object({
   email: z.email().max(254),
   name: z.string().trim().min(1).max(120),

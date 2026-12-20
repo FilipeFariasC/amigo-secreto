@@ -1,4 +1,5 @@
 import { markDrawnStatement } from './events'
+import { enqueueParticipantRemovedStatement } from './notificationEmails'
 
 export interface DrawRow {
   id: string
@@ -7,6 +8,9 @@ export interface DrawRow {
   created_at: string
   participant_count: number
   algorithm: string
+  revision: number
+  strategy: 'initial' | 'redraw' | 'repair'
+  updated_at: string | null
 }
 
 export interface AssignmentRow {
@@ -73,10 +77,12 @@ export const commitDraw = async (db: D1Database, draw: NewDraw): Promise<void> =
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
-        `INSERT INTO draws (id, event_id, created_by, created_at, participant_count, algorithm)
-         VALUES (?, ?, ?, ?, ?, 'sattolo-single-cycle')`,
+        `INSERT INTO draws
+           (id, event_id, created_by, created_at, participant_count, algorithm,
+            revision, strategy, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'sattolo-single-cycle', 1, 'initial', ?)`,
       )
-      .bind(draw.id, draw.eventId, draw.createdBy, draw.now, draw.participantCount),
+      .bind(draw.id, draw.eventId, draw.createdBy, draw.now, draw.participantCount, draw.now),
     ...assignmentStatements,
     ...deliveryStatements,
     // Drawing closes the event: unused invitations can no longer be accepted.
@@ -148,3 +154,209 @@ export const findAssignmentForParticipant = async (
       receiver_picture_url: string | null
       receiver_wishlist: string | null
     }>()
+
+/** Current assignment edges as participant ids, in original cycle order. */
+export const listAssignmentPairs = async (
+  db: D1Database,
+  eventId: string,
+): Promise<Array<{ giver: string; receiver: string }>> => {
+  const result = await db
+    .prepare(
+      `SELECT giver_participant_id AS giver, receiver_participant_id AS receiver
+       FROM assignments
+       WHERE event_id = ?
+       ORDER BY id`,
+    )
+    .bind(eventId)
+    .all<{ giver: string; receiver: string }>()
+  return result.results
+}
+
+export interface SupersedeDrawInput {
+  eventId: string
+  expectedRevision: number
+  /** Accepted participants before the removals, used as an optimistic guard. */
+  expectedAcceptedCount: number
+  /** Snapshot of the current draw before this batch overwrites it. */
+  previousStrategy: 'initial' | 'redraw' | 'repair'
+  previousParticipantCount: number
+  createdBy: string
+  now: string
+  strategy: 'redraw' | 'repair'
+  algorithm: string
+  removedParticipantIds: string[]
+  pairs: Array<{ giverParticipantId: string; receiverParticipantId: string }>
+}
+
+/**
+ * Replaces the current draw with a new revision after participants were
+ * removed. Every statement is guarded on the revision transition, so a
+ * concurrent draw, removal, or cancellation makes the whole batch a no-op
+ * instead of leaving a partially updated assignment graph.
+ */
+export const supersedeDraw = async (
+  db: D1Database,
+  input: SupersedeDrawInput,
+): Promise<boolean> => {
+  const nextRevision = input.expectedRevision + 1
+  const removedCount = input.removedParticipantIds.length
+  const remainingCount = input.expectedAcceptedCount - removedCount
+  const removedPlaceholders = input.removedParticipantIds.map(() => '?').join(', ')
+  const historyId = crypto.randomUUID()
+  // Unique to this batch. Guards cannot use the revision alone: a stale
+  // request can observe the revision another request just advanced to.
+  const transitionId = crypto.randomUUID()
+
+  const assignmentIds = input.pairs.map(() => crypto.randomUUID())
+
+  const ownsTransition = `EXISTS (
+    SELECT 1 FROM draws
+    WHERE event_id = ? AND revision = ? AND last_transition_id = ?
+  )`
+
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `UPDATE draws
+         SET revision = ?, strategy = ?, algorithm = ?, participant_count = ?,
+             updated_at = ?, last_transition_id = ?
+         WHERE event_id = ? AND revision = ?
+           AND EXISTS (
+             SELECT 1 FROM events
+             WHERE id = ? AND status = 'drawn' AND cancelled_at IS NULL
+               AND (
+                 SELECT COUNT(*) FROM participants
+                 WHERE event_id = ? AND status = 'accepted'
+               ) = ?
+           )`,
+      )
+      .bind(
+        nextRevision,
+        input.strategy,
+        input.algorithm,
+        remainingCount,
+        input.now,
+        transitionId,
+        input.eventId,
+        input.expectedRevision,
+        input.eventId,
+        input.eventId,
+        input.expectedAcceptedCount,
+      ),
+    db
+      .prepare(
+        `INSERT INTO draw_revisions
+           (id, event_id, draw_id, revision, strategy, participant_count, created_by,
+            created_at, superseded_at, superseded_by)
+         SELECT ?, event_id, id, ?, ?, ?, created_by, created_at, ?, ?
+         FROM draws
+         WHERE event_id = ? AND revision = ? AND last_transition_id = ?`,
+      )
+      .bind(
+        historyId,
+        input.expectedRevision,
+        input.previousStrategy,
+        input.previousParticipantCount,
+        input.now,
+        input.createdBy,
+        input.eventId,
+        nextRevision,
+        transitionId,
+      ),
+    db
+      .prepare(
+        `DELETE FROM assignment_email_deliveries
+         WHERE event_id = ? AND ${ownsTransition}`,
+      )
+      .bind(input.eventId, input.eventId, nextRevision, transitionId),
+    db
+      .prepare(`DELETE FROM assignments WHERE event_id = ? AND ${ownsTransition}`)
+      .bind(input.eventId, input.eventId, nextRevision, transitionId),
+    db
+      .prepare(
+        `UPDATE participants
+         SET status = 'removed', removed_at = ?, removal_reason = 'removed_by_organizer'
+         WHERE event_id = ? AND id IN (${removedPlaceholders})
+           AND status = 'accepted' AND role = 'participant'
+           AND ${ownsTransition}
+           AND (
+             SELECT COUNT(*) FROM participants
+             WHERE event_id = ? AND id IN (${removedPlaceholders})
+               AND status = 'accepted' AND role = 'participant'
+           ) = ?`,
+      )
+      .bind(
+        input.now,
+        input.eventId,
+        ...input.removedParticipantIds,
+        input.eventId,
+        nextRevision,
+        transitionId,
+        input.eventId,
+        ...input.removedParticipantIds,
+        removedCount,
+      ),
+    ...input.removedParticipantIds.map((participantId) =>
+      enqueueParticipantRemovedStatement(db, {
+        eventId: input.eventId,
+        participantId,
+        removedAt: input.now,
+        now: input.now,
+      }),
+    ),
+  ]
+
+  input.pairs.forEach((pair, index) => {
+    const assignmentId = assignmentIds[index] as string
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO assignments
+             (id, draw_id, event_id, giver_participant_id, receiver_participant_id)
+           SELECT ?, id, ?, ?, ?
+           FROM draws
+           WHERE event_id = ? AND revision = ? AND last_transition_id = ?
+             AND EXISTS (
+               SELECT 1 FROM participants
+               WHERE id = ? AND event_id = ? AND status = 'accepted'
+             )
+             AND EXISTS (
+               SELECT 1 FROM participants
+               WHERE id = ? AND event_id = ? AND status = 'accepted'
+             )`,
+        )
+        .bind(
+          assignmentId,
+          input.eventId,
+          pair.giverParticipantId,
+          pair.receiverParticipantId,
+          input.eventId,
+          nextRevision,
+          transitionId,
+          pair.giverParticipantId,
+          input.eventId,
+          pair.receiverParticipantId,
+          input.eventId,
+        ),
+      db
+        .prepare(
+          `INSERT INTO assignment_email_deliveries
+             (assignment_id, event_id, status, idempotency_key, attempt_number,
+              attempts, created_at, updated_at)
+           SELECT ?, ?, 'pending', ?, 1, 0, ?, ?
+           WHERE EXISTS (SELECT 1 FROM assignments WHERE id = ?)`,
+        )
+        .bind(
+          assignmentId,
+          input.eventId,
+          `assignment-email:${assignmentId}:1`,
+          input.now,
+          input.now,
+          assignmentId,
+        ),
+    )
+  })
+
+  const results = await db.batch(statements)
+  return (results[0]?.meta?.changes ?? 0) === 1
+}

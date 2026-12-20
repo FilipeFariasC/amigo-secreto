@@ -134,6 +134,14 @@ export const api = {
       'DELETE',
       `/api/events/${encodeURIComponent(eventId)}/participants/${encodeURIComponent(participantId)}`,
     ),
+  removeParticipants: (eventId: string, participantIds: string[], strategy?: 'redraw' | 'repair') =>
+    request<{ event: EventDetail }>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/participants/remove`,
+      { participantIds, ...(strategy ? { strategy } : {}) },
+    ),
+  leaveEvent: (eventId: string) =>
+    request<void>('POST', `/api/events/${encodeURIComponent(eventId)}/leave`, {}),
   drawNames: (eventId: string) =>
     request<{ draw: { drawnAt: string; participantCount: number } }>(
       'POST',

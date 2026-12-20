@@ -58,7 +58,9 @@ provider subject → user), `sessions` (hashed opaque token), `oauth_states`
 `rate_limit_buckets` (hashed fixed-window counters), `events`, `participants`,
 `invitations`, `draws`, `assignments`, `event_budgets` (optional BRL range in
 integer centavos), `participant_wishlists` (one plain-text hint per
-participant), `assignment_email_deliveries` (per-assignment outbox metadata).
+participant), `assignment_email_deliveries` (per-assignment outbox metadata),
+`draw_revisions` (metadata of superseded draws), and
+`notification_email_deliveries` (lifecycle notice outbox metadata).
 
 Key constraints:
 
@@ -73,7 +75,8 @@ Key constraints:
 - `participant_wishlists` is one-to-one with `participants`, trimmed non-empty
   text up to 2,000 characters; absence means no hint.
 - `participants(event_id, user_id)` unique; role `organizer|participant`,
-  status `accepted|removed`.
+  status `accepted|removed`; `removal_reason` is `left|removed_by_organizer`
+  (null while accepted).
 - `invitations.token_hash` unique; raw tokens are never stored.
   `invitations.kind` is `personal|open`; a partial unique index allows one
   active open link per event. `invitations.email_status` is
@@ -81,13 +84,21 @@ Key constraints:
   is not configured and the UI shows the link-only fallback.
   `email_last_attempt_at` and `email_attempts` drive the six-hour resend
   cooldown and fresh idempotency keys.
-- `draws.event_id` unique: one draw per event.
-- `assignments` unique giver and receiver per event, plus
-  `CHECK (giver <> receiver)`.
+- `draws.event_id` unique: one current draw per event, with `revision`,
+  `strategy` (`initial|redraw|repair`), `updated_at`, and an internal
+  `last_transition_id` that binds a supersede batch to its own transition.
+- `assignments` unique giver and receiver per event (the current revision only),
+  plus `CHECK (giver <> receiver)`.
 - `assignment_email_deliveries` is one-to-one with `assignments`, with
   `status IN (pending|sent|failed|unknown)`, unique idempotency key (16–128
   chars), attempt counters, and retry timestamps. It stores no email addresses
   or receiver names; they are joined at delivery time.
+- `draw_revisions` records each superseded draw's revision, strategy, creator,
+  timestamps, and participant count. It intentionally stores no assignment
+  pairs.
+- `notification_email_deliveries` stores opaque ids, notice kind, recipient
+  user, optional subject participant, status, idempotency key, and retry
+  counters; addresses and names are joined at delivery time.
 
 All timestamps are ISO-8601 UTC strings. Personal data is intentionally minimal.
 
@@ -256,7 +267,26 @@ Visibility: each participant can query only their own assignment. The
 organizer map is returned only when `reveal_to_organizer=1` and the draw exists.
 The setting can change only while `collecting`.
 
-## Assignment emails
+## Participant exit, post-draw removal, and repair
+
+- A non-organizer can leave only while `collecting`; the membership becomes
+  `removed` with `removal_reason='left'` and the organizer gets a notice.
+- The organizer can remove a batch before the draw (no strategy) or after it
+  (`repair` or `redraw`). A batch is all-or-nothing; a post-draw removal that
+  would leave fewer than three accepted participants is rejected.
+- `repair` walks the current single cycle and, for each survivor, follows
+  receiver links past removed participants to the next survivor
+  (`repairCycle`). `redraw` runs Sattolo again over the survivors.
+- The rewrite is one guarded D1 batch: bump the draw revision with a fresh
+  `last_transition_id`, record the superseded revision, delete old deliveries
+  and assignments, remove the participants, insert the new assignments and
+  deliveries, and queue notices. Every later statement is guarded on that
+  transition id, so a stale or concurrent request cannot rewrite the current
+  assignments. A stale request returns `409 draw_changed`.
+- Superseded assignment pairs are deleted; only `draw_revisions` metadata is
+  kept for audit.
+
+## Assignment and lifecycle emails
 
 - The draw batch creates an outbox row per assignment with idempotency key
   `assignment-email:<assignment-id>:1`. After commit, the handler schedules
@@ -281,6 +311,12 @@ The setting can change only while `collecting`.
 - Outbox rows are deleted during event purge; delivery metadata is not included
   in archive snapshots.
 
+Lifecycle notices use `notification_email_deliveries` with the same status
+machine. Exit notices go to the organizer, removal notices to the removed
+participant, and cancellation notices to active non-organizers. Keys are
+deterministic per subject, so retries and repeated cancellation never duplicate
+a notice. A queued notice never blocks or rolls back the membership change.
+
 ## Time model
 
 - The organizer submits `YYYY-MM-DDTHH:mm` plus an IANA timezone.
@@ -298,8 +334,8 @@ The setting can change only while `collecting`.
   successful write is the event hidden. If the key is missing or invalid,
   nothing is hidden.
 - `archived_at <= now - 90 days`: delete the R2 object and the live event rows
-  (assignment email deliveries, assignments, draw, invitations, wishlists,
-  participants, budget, event).
+  (notification and assignment email deliveries, assignments, draw revisions,
+  draw, invitations, wishlists, participants, budget, event).
 - The daily cron runs at 03:17 UTC in production; staging keeps it disabled.
 - Archive objects are never served by the application.
 
