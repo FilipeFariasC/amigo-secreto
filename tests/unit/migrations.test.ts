@@ -337,10 +337,10 @@ describe('migration 0006_open_invites_and_email_resend', () => {
   })
 })
 
-describe('migration 0008_event_cancellation', () => {
+describe('migration 0011_event_cancellation', () => {
   it('adds a nullable cancellation timestamp and keeps the status constraint', () => {
     const db = schemaWithEvent()
-    db.exec(migrationSql('0008_event_cancellation.sql'))
+    db.exec(migrationSql('0011_event_cancellation.sql'))
 
     expect(db.prepare("SELECT cancelled_at FROM events WHERE id = 'event-1'").get()).toEqual({
       cancelled_at: null,

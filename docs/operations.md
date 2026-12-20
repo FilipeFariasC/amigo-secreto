@@ -115,6 +115,10 @@ consent screen. Full procedure, secrets, verification, and rotation:
 
 ## 4. Database migrations
 
+In CI, the deploy job for each environment applies pending migrations
+immediately before deploying that environment's Worker
+([GitLab CI/CD](deploy/gitlab-ci.md)). Manual fallback:
+
 ```bash
 npm run db:migrate:staging
 npm run db:migrate:production
@@ -159,6 +163,13 @@ active open link per event. Apply it before deploying the Worker that creates
 open links or resends invitations; older Workers keep working after it.
 
 ## 5. Deploy
+
+Standard path: the GitLab pipeline ([GitLab CI/CD](deploy/gitlab-ci.md)).
+Pushing to `staging` migrates and deploys staging automatically; on `main`,
+`deploy_production` is manual and requires approval. The pipeline applies D1
+migrations immediately before each deploy.
+
+Manual fallback:
 
 ```bash
 npm run deploy:staging     # build + wrangler deploy --env staging
@@ -231,12 +242,16 @@ amizade é tudo · © 2026 Filipe Farias Chagas”.
 
 ## 6. Rollback
 
+Preferred: revert the offending commit and let the pipeline deploy the reverted
+code forward. For an immediate Worker rollback, the deployment ID must be
+chosen manually:
+
 ```bash
 npx wrangler deployments list --env production
 npx wrangler rollback <deployment-id> --env production
 ```
 
-- Cancellation (migration 0008) is additive: an older Worker ignores
+- Cancellation (migration 0011) is additive: an older Worker ignores
   `events.cancelled_at`. Rolling back while cancelled events exist would let
   them accept mutations again; prefer rolling forward. Invitation rows revoked
   by cancellation stay revoked under any Worker version.

@@ -72,19 +72,20 @@ Development sign-in is enabled by `ALLOW_DEV_LOGIN=true` outside production. The
 
 ## Scripts
 
-| Command                                        | Purpose                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| `npm run dev`                                  | Vite dev server (:5173)                                      |
-| `npm run dev:worker`                           | Wrangler local runtime (:8787) with SPA, API, and email stub |
-| `npm run build`                                | Build the SPA into `dist/`                                   |
-| `npm run typecheck`                            | vue-tsc + tsc (app, worker, tests)                           |
-| `npm run lint`                                 | ESLint                                                       |
-| `npm run format` / `format:check`              | Prettier                                                     |
-| `npm run test:unit`                            | Domain unit tests (draw, timezones, tokens, rules, security) |
-| `npm run test:worker`                          | Integration tests with local D1/R2                           |
-| `npm run check`                                | Format + lint + typecheck + tests + build                    |
-| `npm run db:migrate:local`                     | Apply migrations to the local D1 database                    |
-| `npm run deploy:staging` / `deploy:production` | Build and deploy (replace placeholders first)                |
+| Command                                        | Purpose                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------- |
+| `npm run dev`                                  | Vite dev server (:5173)                                       |
+| `npm run dev:worker`                           | Wrangler local runtime (:8787) with SPA, API, and email stub  |
+| `npm run build`                                | Build the SPA into `dist/`                                    |
+| `npm run typecheck`                            | vue-tsc + tsc (app, worker, tests)                            |
+| `npm run lint`                                 | ESLint                                                        |
+| `npm run format` / `format:check`              | Prettier                                                      |
+| `npm run test:unit`                            | Domain unit tests (draw, timezones, tokens, rules, security)  |
+| `npm run test:worker`                          | Integration tests with local D1/R2                            |
+| `npm run check`                                | Format + lint + typecheck + tests + build                     |
+| `npm run db:migrate:local`                     | Apply migrations to the local D1 database                     |
+| `npm run deploy:staging` / `deploy:production` | Build and deploy (replace placeholders first)                 |
+| GitLab pipeline                                | `staging` deploys staging; `main` deploys production manually |
 
 All tests run offline. The real Google flow is verified in staging.
 
@@ -106,11 +107,11 @@ API error messages remain in English; only client-side copy is localized.
 2. Create staging/production D1 databases and R2 buckets, and replace IDs and names in `wrangler.jsonc`, including email Worker service names (`fmail-staging`/`fmail-production`).
 3. Configure Cloudflare Access with Google and an allowlist for staging, replace the `ACCESS_AUD` placeholder, and keep `ACCESS_REQUIRED=true`; production stays public (`ACCESS_REQUIRED=false`).
 4. Store secrets with `wrangler secret put`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ARCHIVE_SSEC_KEY` (64 hex characters).
-5. Apply migrations, deploy staging first, smoke-test, and only then deploy production.
+5. Push to `staging` (the pipeline applies migrations and deploys), smoke-test, and only then run the manual production job on `main`.
 
 `workers_dev` and `preview_urls` are disabled; only custom-domain routes respond. The staging app session expires after 6 hours (`SESSION_TTL_HOURS=6`), matching the Access session.
 
-Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAuth](docs/deploy/google-oauth.md) · [Cloudflare Access](docs/deploy/cloudflare-access.md) · [Infrastructure](docs/deploy/infrastructure.md) · [Runbook](docs/deploy/runbook.md) · [Checklists](docs/deploy/checklists.md) · [Operations](docs/operations.md).
+Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [GitLab CI/CD](docs/deploy/gitlab-ci.md) · [Google OAuth](docs/deploy/google-oauth.md) · [Cloudflare Access](docs/deploy/cloudflare-access.md) · [Infrastructure](docs/deploy/infrastructure.md) · [Runbook](docs/deploy/runbook.md) · [Checklists](docs/deploy/checklists.md) · [Operations](docs/operations.md).
 
 ## Documentation
 

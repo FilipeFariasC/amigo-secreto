@@ -21,7 +21,7 @@ retention already owns final deletion.
 
 ## Decision
 
-- **Timestamp overlay instead of a new status value.** Migration `0008` adds
+- **Timestamp overlay instead of a new status value.** Migration `0011` adds
   `events.cancelled_at`. The API/UI `EventStatus` gains `cancelled`, derived as
   `cancelled_at IS NOT NULL ? 'cancelled' : status` (`worker/domain/eventLifecycle.ts`).
   The `status` column has a SQLite `CHECK` constraint, and extending it would
