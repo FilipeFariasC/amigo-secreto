@@ -25,6 +25,7 @@ const otherHints = computed(() =>
   ),
 )
 
+const readOnly = computed(() => props.event.status === 'cancelled')
 const content = ref(ownWishlist.value ?? '')
 const saving = ref(false)
 const error = ref<string | null>(null)
@@ -81,6 +82,7 @@ const save = async (): Promise<void> => {
           :maxlength="WISHLIST_MAX_LENGTH"
           placeholder="Ex.: livro de receitas, jogo de tabuleiro, cachecol verde…"
           aria-describedby="wishlist-help"
+          :disabled="readOnly"
         ></textarea>
         <p id="wishlist-help" class="hint">
           Até 2.000 caracteres. Evite dados sensíveis ou informações pessoais desnecessárias.
@@ -92,10 +94,16 @@ const save = async (): Promise<void> => {
       <p v-if="notice" class="gift-notice" role="status">{{ notice }}</p>
 
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary btn-small" :disabled="saving">
+        <button type="submit" class="btn btn-primary btn-small" :disabled="saving || readOnly">
           {{ saving ? 'Guardando…' : 'Deixar uma pista' }}
         </button>
-        <p class="hint">Você pode atualizar sua pista até o evento ser arquivado.</p>
+        <p class="hint">
+          {{
+            readOnly
+              ? 'O evento foi cancelado; sua pista está disponível apenas para consulta.'
+              : 'Você pode atualizar sua pista até o evento ser arquivado.'
+          }}
+        </p>
       </div>
     </form>
 

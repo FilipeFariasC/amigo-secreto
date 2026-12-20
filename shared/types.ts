@@ -1,4 +1,4 @@
-export type EventStatus = 'collecting' | 'drawing' | 'drawn' | 'archived'
+export type EventStatus = 'collecting' | 'drawing' | 'drawn' | 'archived' | 'cancelled'
 export type ParticipantRole = 'organizer' | 'participant'
 export type ParticipantStatus = 'accepted' | 'removed'
 export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired'
@@ -118,6 +118,7 @@ export interface EventDetail {
     canRemoveParticipants: boolean
     canChangeSettings: boolean
     canRevealAssignments: boolean
+    canCancel: boolean
   }
   drawReadiness: DrawReadiness
   now: string
@@ -152,7 +153,15 @@ export interface InvitationsResponse {
 }
 
 export interface InvitationPreview {
-  status: 'open' | 'already_participant' | 'removed' | 'expired' | 'revoked' | 'consumed' | 'closed'
+  status:
+    | 'open'
+    | 'already_participant'
+    | 'removed'
+    | 'expired'
+    | 'revoked'
+    | 'consumed'
+    | 'closed'
+    | 'cancelled'
   eventId: string
   eventTitle: string
   organizerName: string

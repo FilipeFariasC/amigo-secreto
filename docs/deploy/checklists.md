@@ -5,6 +5,23 @@ Owner: `<deployment-owner>`
 Copy the relevant checklist into the release record and check every item with
 evidence (command output or smoke-test result).
 
+## CI/CD setup (once)
+
+- [ ] Branches `staging` and `main` are protected.
+- [ ] Environments `staging` and `production` exist; production has a manual
+      job and, where the GitLab tier supports it, an approval rule.
+- [ ] Protected and environment-scoped variables exist:
+      `CLOUDFLARE_API_TOKEN` (one per environment),
+      `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID` (per environment), and
+      `ACCESS_AUD` (staging). See [gitlab-ci.md](gitlab-ci.md).
+- [ ] Cloudflare API tokens use the minimum permissions and one token per
+      environment; expiry and owner are recorded.
+- [ ] Runner has npm registry and Cloudflare API egress; `node:22` image or
+      Node.js >= 22.19 is available.
+- [ ] First pipeline on `staging` deployed successfully; first `main` pipeline
+      required a manual production run/approval.
+- [ ] No secret appears in a job log or artifact.
+
 ## Pre-deployment
 
 - [ ] Release commit is identified and `git status` is clean.
@@ -30,13 +47,10 @@ evidence (command output or smoke-test result).
 - [ ] `EMAIL_FROM` is stored as a Worker secret per environment and matches
       that environment's FMail `ALLOWED_SENDERS`.
 - [ ] No secrets, real allowlist emails, or personal data are staged in git.
-- [ ] Migrations `0002_auth_identities.sql`,
-      `0003_gift_rules_and_wishlists.sql`,
-      `0004_assignment_email_deliveries.sql`,
-      `0005_invitation_email_disabled.sql`, and
-      `0006_open_invites_and_email_resend.sql` are applied before deploy.
-      Migration 0005 rebuilds `invitations` preserving all rows and previous
-      statuses; migration 0006 is additive.
+- [ ] All pending migrations in `migrations/` are applied before deploy; the
+      GitLab pipeline does this automatically. Migration 0005 rebuilds
+      `invitations` preserving all rows and previous statuses; migration 0006 is
+      additive.
 - [ ] Previous successful deployment ID is recorded for rollback.
 - [ ] `npx wrangler deploy --dry-run --env <environment>` lists the expected
       bindings and vars.
@@ -46,7 +60,10 @@ evidence (command output or smoke-test result).
 - [ ] Access application has a 6-hour session, Google IdP, and an email
       allowlist policy only (no Bypass/Everyone).
 - [ ] Reviewers are Google test users in `amigo-secreto-staging`.
-- [ ] `npm run db:migrate:staging` applied successfully.
+- [ ] Pipeline on `staging` passed `check`, SAST, Secret Detection, and
+      `deploy_staging`; the migration output and deploy log were reviewed.
+- [ ] `npm run db:migrate:staging` applied successfully (pipeline, or manual
+      fallback).
 - [ ] `npm run deploy:staging` succeeded; custom domain route is active.
 - [ ] Unauthenticated staging request redirects to Cloudflare Access.
 - [ ] Non-allowlisted Google account is denied by Access.
@@ -80,9 +97,11 @@ evidence (command output or smoke-test result).
 ## Production deployment
 
 - [ ] Staging verification passed and release approval recorded.
-- [ ] `wrangler deploy --dry-run --env production` passes.
-- [ ] `npm run db:migrate:production` applied successfully (or reported no
-      pending migrations).
+- [ ] `deploy_production` was run manually from `main` and approved where
+      approval rules are enabled.
+- [ ] `wrangler deploy --dry-run --env production` passes (manual fallback).
+- [ ] `npm run db:migrate:production` applied successfully or reported no
+      pending migrations (pipeline, or manual fallback).
 - [ ] `npm run deploy:production` succeeded.
 - [ ] Production hostname responds without an Access redirect.
 - [ ] `/`, `/privacy`, and `/terms` load publicly without an app session,

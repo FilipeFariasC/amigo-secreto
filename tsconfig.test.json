@@ -5,5 +5,11 @@
     "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"],
     "noEmit": true
   },
-  "include": ["tests/**/*.ts", "worker/**/*.ts", "shared/**/*.ts", "src/lib/format.ts"]
+  "include": [
+    "tests/**/*.ts",
+    "worker/**/*.ts",
+    "shared/**/*.ts",
+    "scripts/**/*.ts",
+    "src/lib/format.ts"
+  ]
 }

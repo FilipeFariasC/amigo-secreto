@@ -721,6 +721,18 @@ a:hover {
   color: var(--text);
 }
 
+.btn-danger {
+  background: transparent;
+  border-color: var(--danger-text);
+  color: var(--danger-text);
+}
+
+.btn-danger:hover {
+  background: var(--danger-tint);
+  border-color: var(--danger-text);
+  color: var(--danger-text);
+}
+
 .gift-card .btn-primary {
   background: var(--canvas);
   color: var(--ink);
@@ -792,6 +804,12 @@ a:hover {
 .badge-archived {
   background: var(--canvas-soft);
   color: var(--muted);
+}
+
+.badge-cancelled {
+  background: var(--warning-tint);
+  border-color: rgba(122, 75, 14, 0.28);
+  color: var(--warning);
 }
 
 .badge-invite-pending {
@@ -1039,6 +1057,82 @@ textarea::placeholder {
 
 .dashboard-heading-actions .brand-art {
   width: 110px;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.6rem;
+  margin-bottom: 1.4rem;
+}
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.filter-legend {
+  margin-right: 0.2rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.filter-option {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Visually hidden but still focusable: the adjacent label text is the target. */
+.filter-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.filter-option span {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 0.3rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.filter-option:hover span {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.filter-option:has(input:checked) span {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--canvas);
+}
+
+.filter-option:has(input:focus-visible) span {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.danger-zone {
+  border-color: rgba(181, 54, 31, 0.32);
+}
+
+.danger-zone h2 {
+  color: var(--danger-text);
 }
 
 .create-heading {

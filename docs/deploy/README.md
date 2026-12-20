@@ -41,6 +41,8 @@ explicitly placed in `wrangler.jsonc` at deploy time. Never commit secrets.
   enabled (needed for staging Access).
 - Google Cloud projects `amigo-secreto-production` and `amigo-secreto-staging`.
 - Node.js >= 22.19 and npm (`npm ci` installs Wrangler 4.173.1 locally).
+- A GitLab project with a runner (Docker executor, `node:22` image) for the
+  automated pipeline; see [GitLab CI/CD](gitlab-ci.md).
 - A local `wrangler.jsonc` copied from the committed `wrangler.jsonc.example`;
   the real file is ignored and holds the environment resource IDs.
 - `npx wrangler login` with access to both Cloudflare Workers environments.
@@ -60,9 +62,13 @@ explicitly placed in `wrangler.jsonc` at deploy time. Never commit secrets.
 3. [Cloudflare Access](cloudflare-access.md): configure the Access application
    and Google identity provider for staging, then replace the staging AUD
    placeholder and redeploy staging.
-4. [Runbook](runbook.md): apply migrations, deploy staging, run the verification
-   flow, then deploy production after approval.
-5. [Checklists](checklists.md): use the pre-deploy, deployment, smoke, and
+4. [GitLab CI/CD](gitlab-ci.md): protect `staging` and `main`, create the
+   environments, and add the Cloudflare tokens, D1 IDs, and staging AUD as
+   protected variables. Pushes to `staging` deploy staging automatically;
+   `main` deploys production after a manual job/approval.
+5. [Runbook](runbook.md): verify a release, or run migrations and deploy
+   manually when the pipeline is unavailable.
+6. [Checklists](checklists.md): use the pre-deploy, deployment, smoke, and
    rollback checklists for every release.
 
 ## Decisions

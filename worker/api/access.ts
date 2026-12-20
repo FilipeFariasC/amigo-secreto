@@ -3,7 +3,7 @@ import { requireUser } from '../context'
 import { findEvent, type EventRow } from '../data/events'
 import { findMembership, type ParticipantWithUser } from '../data/participants'
 import type { UserRow } from '../data/users'
-import { forbidden, gone, notFound } from '../http/errors'
+import { conflict, forbidden, gone, notFound } from '../http/errors'
 
 export interface EventAccess {
   user: UserRow
@@ -34,5 +34,15 @@ export const requireEventAccess = async (context: RequestContext): Promise<Event
 export const requireOrganizer = (access: EventAccess): void => {
   if (access.membership.role !== 'organizer') {
     throw forbidden('organizer_only', 'Only the organizer can do that.')
+  }
+}
+
+/**
+ * Rejects every mutation of a cancelled event. Reads stay available to accepted
+ * members so the cancelled event remains a read-only record.
+ */
+export const requireActiveEvent = (access: EventAccess): void => {
+  if (access.event.cancelled_at) {
+    throw conflict('event_cancelled', 'This event was cancelled.')
   }
 }

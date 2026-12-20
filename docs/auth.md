@@ -39,11 +39,14 @@ Boundary modules:
   boundary check `assertVerifiedIdentity`. Claim validation stays in adapters;
   the rest of the application only sees the plain identity shape.
 - `worker/auth/oauth.ts` — `OAuthProvider` contract for redirect-based providers
-  (`id`, `isConfigured`, `buildAuthorizationUrl`, `completeCallback`). A callback
-  returns `{ identity, returnTo }`.
+  (`id`, `isConfigured`, `buildAuthorizationUrl`, `completeCallback`). Starting
+  a flow returns `{ authorizationUrl, browserBinding }`; a callback returns
+  `{ identity, returnTo }` and must present the binding.
 - `worker/auth/oauth-state.ts` — creates and consumes the hashed, single-use,
-  provider-bound `state` row (`createOAuthState`, `consumeOAuthState`). A state
-  issued for one provider is rejected and deleted if presented to another.
+  provider-bound `state` row (`createOAuthState`, `consumeOAuthState`). Only the
+  state and browser-binding hashes are stored. A state issued for one provider
+  is rejected and deleted if presented to another; a callback with a missing or
+  mismatched browser binding is rejected without consuming the row.
 - `worker/auth/login.ts` — shared `signIn(env, identity)` use case: validate the
   identity, upsert the user by `(provider, provider_subject)`, and issue an
   opaque session. Every current and future login method must use it.
@@ -94,8 +97,11 @@ match.
    `SESSION_TTL_HOURS` when set (staging: 6 hours), otherwise
    `SESSION_TTL_DAYS` (default 30 days). Never issue a session directly from an
    adapter.
-4. **State is provider-bound and single-use.** It is consumed before code
-   exchange, even on mismatch, and expires after 10 minutes.
+4. **State is provider-bound, browser-bound, and single-use.** It is consumed
+   before code exchange, even on mismatch, and expires after 10 minutes. The
+   callback must also present the short-lived HttpOnly binding cookie set when
+   the flow started; a missing or mismatched binding is rejected without
+   consuming the state (login CSRF defense).
 5. **Production never enables dev login.** `isDevLoginEnabled` requires
    `ALLOW_DEV_LOGIN=true` and `APP_ENV != production`.
 
@@ -158,6 +164,8 @@ merges accounts automatically based on matching e-mail. Not implemented.
 - `tests/worker/auth-identities.test.ts` — dev identity row plus legacy
   `google_sub`, repeat login reuse, Google profile refresh, same-e-mail
   different-provider separation, legacy-row linking, provider-bound state
-  consumption and expiry.
-- `tests/worker/auth.test.ts` — existing auth routes, session TTL behavior, and
-  logout regression coverage.
+  consumption, browser-binding mismatch, and expiry.
+- `tests/worker/auth.test.ts` — existing auth routes, session TTL behavior,
+  logout, and rejection of a callback without the browser binding cookie.
+- `tests/worker/rate-limit.test.ts` — fixed-window counters and 429 responses
+  for IP- and user-scoped limits.

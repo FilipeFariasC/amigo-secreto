@@ -130,6 +130,10 @@ const canAccept = computed(
           </p>
         </div>
 
+        <div v-else-if="preview.status === 'cancelled'" class="alert alert-warning" role="status">
+          <p>Este evento foi cancelado. Este convite não pode mais ser usado.</p>
+        </div>
+
         <div
           v-else-if="preview.status === 'already_participant'"
           class="alert alert-warning"

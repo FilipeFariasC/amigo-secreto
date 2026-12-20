@@ -3,7 +3,7 @@ import { base64UrlEncode, randomToken } from '../domain/tokens'
 import type { Env } from '../env'
 import { serviceUnavailable, unauthorized } from '../http/errors'
 import { getGoogleDiscovery, IdTokenError, verifyGoogleIdToken } from './jwt'
-import type { OAuthCallbackResult, OAuthProvider } from './oauth'
+import type { OAuthAuthorization, OAuthCallbackResult, OAuthProvider } from './oauth'
 import { consumeOAuthState, createOAuthState } from './oauth-state'
 
 const GOOGLE_PROVIDER_ID = 'google' as const
@@ -23,7 +23,7 @@ const isGoogleLoginConfigured = (env: Env): boolean =>
 
 const googleRedirectUri = (env: Env): string => `${env.APP_ORIGIN}/api/auth/google/callback`
 
-const buildAuthorizationUrl = async (env: Env, returnTo: string): Promise<string> => {
+const buildAuthorizationUrl = async (env: Env, returnTo: string): Promise<OAuthAuthorization> => {
   const { clientId } = googleConfig(env)
   const discovery = await getGoogleDiscovery()
 
@@ -34,7 +34,7 @@ const buildAuthorizationUrl = async (env: Env, returnTo: string): Promise<string
     new TextEncoder().encode(codeVerifier),
   )
   const codeChallenge = base64UrlEncode(new Uint8Array(challengeBytes))
-  const state = await createOAuthState(env.DB, {
+  const { state, browserBinding } = await createOAuthState(env.DB, {
     provider: GOOGLE_PROVIDER_ID,
     nonce,
     codeVerifier,
@@ -53,18 +53,23 @@ const buildAuthorizationUrl = async (env: Env, returnTo: string): Promise<string
     prompt: 'select_account',
   })
 
-  return `${discovery.authorization_endpoint}?${parameters.toString()}`
+  return {
+    authorizationUrl: `${discovery.authorization_endpoint}?${parameters.toString()}`,
+    browserBinding,
+  }
 }
 
 const completeCallback = async (
   env: Env,
   code: string,
   state: string,
+  browserBinding: string,
 ): Promise<OAuthCallbackResult> => {
   const { clientId, clientSecret } = googleConfig(env)
   const saved = await consumeOAuthState(env.DB, {
     provider: GOOGLE_PROVIDER_ID,
     state,
+    browserBinding,
   })
 
   const discovery = await getGoogleDiscovery()

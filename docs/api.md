@@ -24,6 +24,10 @@ Errors use `application/problem+json`:
 
 All API responses are `Cache-Control: no-store`.
 
+Abuse limits return `429` with `code: "rate_limited"` and a `Retry-After`
+header in seconds. Limits are per IP for anonymous endpoints and per user for
+signed-in actions.
+
 ## Auth and session
 
 | Method | Path                                    | Notes                                                          |
@@ -32,8 +36,8 @@ All API responses are `Cache-Control: no-store`.
 | GET    | `/api/health`                           | Liveness + server time                                         |
 | GET    | `/api/me`                               | Current user; 401 when anonymous                               |
 | POST   | `/api/auth/dev`                         | Dev-only login (`email`, `name`); disabled in production       |
-| GET    | `/api/auth/google/start?returnTo=/path` | 302 to Google; safe same-site return path only                 |
-| GET    | `/api/auth/google/callback`             | OAuth callback; sets session, redirects                        |
+| GET    | `/api/auth/google/start?returnTo=/path` | 302 to Google; sets a short-lived HttpOnly binding cookie      |
+| GET    | `/api/auth/google/callback`             | Requires that binding cookie; sets session, redirects          |
 | POST   | `/api/auth/logout`                      | Revokes the session, clears cookie                             |
 
 ## Events
@@ -43,6 +47,7 @@ All API responses are `Cache-Control: no-store`.
 | GET    | `/api/events`                                      | member    | Events the user participates in, archived excluded                                          |
 | POST   | `/api/events`                                      | user      | Create event; organizer membership created atomically                                       |
 | GET    | `/api/events/:eventId`                             | member    | Role-aware detail (invitations only for organizer)                                          |
+| POST   | `/api/events/:eventId/cancel`                      | organizer | Soft-cancel; idempotent; revokes active invitations; event becomes read-only                |
 | PATCH  | `/api/events/:eventId/settings`                    | organizer | `{ revealToOrganizer?, showGroupHints?, budget? }` while collecting only                    |
 | PUT    | `/api/events/:eventId/wishlist`                    | member    | Set/clear own wishlist (`{ content }`)                                                      |
 | DELETE | `/api/events/:eventId/participants/:participantId` | organizer | Before the draw; organizer cannot be removed                                                |
@@ -80,6 +85,14 @@ included), `myAssignment` with
 unchanged. Both are organizer-only and return 409 `settings_locked` after the
 draw.
 
+`POST /api/events/:eventId/cancel` soft-cancels the event and returns the
+updated `EventDetail` with `status: "cancelled"` and `permissions.canCancel:
+false`. Active invitations are revoked with reason `event_cancelled`, accepted
+members keep read-only access, and every event mutation afterwards returns `409
+event_cancelled`. Repeating the request is a no-op (200). Errors: `403
+organizer_only`, `404 event_not_found`, `410 event_archived`. `GET /api/events`
+keeps cancelled events (status `cancelled`) until archival.
+
 `PUT /api/events/:eventId/wishlist` accepts `{ "content": "..." }` (trimmed,
 max 2,000 chars; empty clears). It edits only the caller's hint and returns the
 updated `EventDetail`. Members can update after the draw until archival;
@@ -98,7 +111,9 @@ non-members and removed participants get 404.
 | POST   | `/api/invitations/:token/accept`                       | authenticated | Consumes atomically; 409 if already used/member                           |
 
 Preview statuses: `open`, `already_participant`, `removed`, `expired`,
-`revoked`, `consumed`, `closed`. The preview includes the event `budget` (so
+`revoked`, `consumed`, `closed`, `cancelled`. `cancelled` takes precedence: a
+token whose event was cancelled reports it even when the invitation is revoked,
+expired, or the event was later archived. The preview includes the event `budget` (so
 invitees see the spending rule before accepting) and never includes participant
 wishlists or participant lists.
 
@@ -148,6 +163,7 @@ Important responses:
 | 409    | `email_delivery_rejected`           | Previous email attempt failed; rotate the link instead |
 | 409    | `invitations_closed`                | Event closed or deadline passed for rotation           |
 | 409    | `invitation_not_available`          | Invitation used or revoked                             |
+| 410    | `event_cancelled`                   | The event was cancelled; accept is impossible          |
 | 410    | `invitation_expired`                | Deadline passed or token expired                       |
 | 410    | `invitation_revoked`                | Organizer revoked it                                   |
 | 404    | `invitation_not_found`              | Unknown token                                          |
@@ -185,16 +201,16 @@ including static routes. Production does not enable this check.
 
 ## Common status codes
 
-| Status | Codes                                                                                                                                                                            |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `validation_failed`, `invalid_json`, `invalid_datetime`, `deadline_in_past`, `deadline_after_event`, `cannot_remove_organizer`                                                   |
-| 401    | `unauthenticated`                                                                                                                                                                |
-| 403    | `access_denied`, `untrusted_origin`, `unsupported_media_type`, `organizer_only`, `organizer_reveal_disabled`                                                                     |
-| 404    | `not_found`, `event_not_found`, `participant_not_found`, `invitation_not_found`                                                                                                  |
-| 409    | `draw_in_progress`, `draw_already_completed`, `draw_not_completed`, `not_enough_participants`, `settings_locked`, `removal_closed`, `invitations_closed`, `too_many_invitations` |
-| 410    | `event_archived`, `invitation_expired`, `invitation_revoked`                                                                                                                     |
-| 500    | `internal_error` (no internals leaked; details logged without PII)                                                                                                               |
-| 503    | `google_not_configured`, `dev_login_disabled`, `email_not_configured`                                                                                                            |
+| Status | Codes                                                                                                                                                                                               |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `validation_failed`, `invalid_json`, `invalid_datetime`, `deadline_in_past`, `deadline_after_event`, `cannot_remove_organizer`                                                                      |
+| 401    | `unauthenticated`                                                                                                                                                                                   |
+| 403    | `access_denied`, `untrusted_origin`, `unsupported_media_type`, `organizer_only`, `organizer_reveal_disabled`                                                                                        |
+| 404    | `not_found`, `event_not_found`, `participant_not_found`, `invitation_not_found`                                                                                                                     |
+| 409    | `draw_in_progress`, `draw_already_completed`, `draw_not_completed`, `not_enough_participants`, `settings_locked`, `removal_closed`, `invitations_closed`, `too_many_invitations`, `event_cancelled` |
+| 410    | `event_archived`, `event_cancelled`, `invitation_expired`, `invitation_revoked`                                                                                                                     |
+| 500    | `internal_error` (no internals leaked; details logged without PII)                                                                                                                                  |
+| 503    | `google_not_configured`, `dev_login_disabled`, `email_not_configured`                                                                                                                               |
 
 ## Limits
 

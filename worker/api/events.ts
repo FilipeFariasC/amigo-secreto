@@ -21,6 +21,7 @@ import {
   createEvent,
   findEvent,
   listEventsForUser,
+  markEventCancelled,
   releaseDrawClaim,
   updateEventSettings,
 } from '../data/events'
@@ -33,6 +34,7 @@ import {
   insertInvitation,
   listEventInvitations,
   recordInvitationEmailAttempt,
+  revokeActiveInvitationsForEvent,
   revokeInvitation,
   rotateInvitationToken,
   setInvitationEmailStatus,
@@ -44,6 +46,7 @@ import {
   removeParticipant,
 } from '../data/participants'
 import { createCryptoRandom, drawAssignments } from '../domain/draw'
+import { CANCELLATION_REVOKE_REASON, effectiveEventStatus } from '../domain/eventLifecycle'
 import { drawBlocker } from '../domain/rules'
 import { MIN_DRAW_PARTICIPANTS } from '../domain/rules'
 import { InvalidLocalTimeError, zonedDateTimeToUtc } from '../domain/time'
@@ -54,9 +57,10 @@ import {
 } from '../email/assignment-delivery'
 import { createEmailTransport } from '../email/port'
 import { badRequest, conflict, gone, notFound, serviceUnavailable } from '../http/errors'
+import { enforceUserRateLimit, RATE_LIMITS } from '../http/rate-limit'
 import { parseBody, readJson } from '../http/request'
 import { empty, json } from '../http/responses'
-import { requireEventAccess, requireOrganizer } from './access'
+import { requireActiveEvent, requireEventAccess, requireOrganizer } from './access'
 import { buildEventDetail, toEventInvitation } from './eventView'
 
 export const listEvents = async (context: RequestContext): Promise<Response> => {
@@ -69,7 +73,7 @@ export const listEvents = async (context: RequestContext): Promise<Response> => 
       title: event.title,
       startsAt: event.starts_at,
       timezone: event.timezone,
-      status: event.status,
+      status: effectiveEventStatus(event),
       role: event.viewer_role,
     })),
   })
@@ -77,6 +81,8 @@ export const listEvents = async (context: RequestContext): Promise<Response> => 
 
 export const createEventHandler = async (context: RequestContext): Promise<Response> => {
   const user = requireUser(context)
+  await enforceUserRateLimit(context, RATE_LIMITS.createEvent, user.id)
+
   const input = parseBody(eventInputSchema, await readJson(context.request))
   const now = new Date()
 
@@ -139,9 +145,60 @@ export const getEventHandler = async (context: RequestContext): Promise<Response
   })
 }
 
+/**
+ * Soft-cancels the event. Accepted members keep read-only access and the event
+ * follows the normal archive/purge retention. Invitations are revoked right
+ * away; any leftover is reconciled by the scheduled handler, and every link is
+ * already blocked by the cancelled event state.
+ */
+export const cancelEventHandler = async (context: RequestContext): Promise<Response> => {
+  const access = await requireEventAccess(context)
+  requireOrganizer(access)
+
+  const now = new Date()
+  const nowIso = now.toISOString()
+
+  const changed = await markEventCancelled(context.env.DB, access.event.id, nowIso)
+  if (changed === 0) {
+    throw gone('event_archived', 'This event is no longer visible.')
+  }
+
+  try {
+    await revokeActiveInvitationsForEvent(
+      context.env.DB,
+      access.event.id,
+      CANCELLATION_REVOKE_REASON,
+      nowIso,
+    )
+  } catch (error) {
+    // The cancelled state already blocks every invitation; retry later instead
+    // of failing the cancellation the organizer asked for.
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'cancelled_event_revocation_failed',
+        name: error instanceof Error ? error.name : 'unknown',
+      }),
+    )
+  }
+
+  const event = await findEvent(context.env.DB, access.event.id)
+  if (!event) throw notFound('event_not_found', 'Event not found.')
+
+  return json({
+    event: await buildEventDetail({
+      env: context.env,
+      event,
+      membership: access.membership,
+      now,
+    }),
+  })
+}
+
 export const updateEventSettingsHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  requireActiveEvent(access)
 
   const input = parseBody(eventSettingsSchema, await readJson(context.request))
   const now = new Date()
@@ -178,6 +235,7 @@ export const updateEventSettingsHandler = async (context: RequestContext): Promi
 
 export const updateWishlistHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
+  requireActiveEvent(access)
   const input = parseBody(wishlistInputSchema, await readJson(context.request))
   const now = new Date()
   const content = input.content.length === 0 ? null : input.content
@@ -243,6 +301,8 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
   const { env } = context
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  requireActiveEvent(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.createInvitation, access.user.id)
 
   const input = parseBody(invitationInputSchema, await readJson(context.request))
   const kind = input.kind ?? 'personal'
@@ -282,8 +342,9 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
   const invitationUrl = `${env.APP_ORIGIN}${inviteReturnTo(token)}`
   const idempotencyKey = `invitation:${invitationId}`
 
+  let inserted: number
   try {
-    await insertInvitation(env.DB, {
+    inserted = await insertInvitation(env.DB, {
       id: invitationId,
       eventId: access.event.id,
       tokenHash: await sha256Hex(token),
@@ -302,6 +363,9 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
       )
     }
     throw error
+  }
+  if (inserted === 0) {
+    throw conflict('invitations_closed', 'This event is no longer collecting invitations.')
   }
 
   let delivery: EmailDeliveryStatus = 'not_requested'
@@ -336,6 +400,8 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
 export const resendInvitationEmailHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  requireActiveEvent(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.resendInvitationEmail, access.user.id)
 
   const invitation = await findInvitationById(context.env.DB, context.params.invitationId ?? '')
   if (!invitation || invitation.event_id !== access.event.id) {
@@ -413,6 +479,7 @@ export const resendInvitationEmailHandler = async (context: RequestContext): Pro
 export const rotateInvitationLinkHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  requireActiveEvent(access)
 
   const invitation = await findInvitationById(context.env.DB, context.params.invitationId ?? '')
   if (!invitation || invitation.event_id !== access.event.id) {
@@ -481,6 +548,7 @@ export const revokeInvitationHandler = async (context: RequestContext): Promise<
 export const removeParticipantHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  requireActiveEvent(access)
 
   if (access.event.status !== 'collecting') {
     throw conflict('removal_closed', 'Participants can only be removed before names are drawn.')
@@ -513,6 +581,8 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
   const { env } = context
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  requireActiveEvent(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.draw, access.user.id)
 
   const now = new Date()
   const nowIso = now.toISOString()
@@ -544,6 +614,9 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
   const claimed = await claimForDraw(env.DB, event.id, nowIso)
   if (claimed === 0) {
     const latest = await findEvent(env.DB, event.id)
+    if (latest?.cancelled_at) {
+      throw conflict('event_cancelled', 'This event was cancelled.')
+    }
     if (latest?.status === 'drawn' || latest?.status === 'archived') {
       throw conflict('draw_already_completed', 'Names were already drawn for this event.')
     }
@@ -608,6 +681,8 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
 export const retryAssignmentEmailsHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
   requireOrganizer(access)
+  requireActiveEvent(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.retryAssignmentEmails, access.user.id)
 
   if (access.event.status !== 'drawn') {
     throw conflict('draw_not_completed', 'Names have not been drawn yet.')

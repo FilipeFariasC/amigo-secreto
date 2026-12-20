@@ -8,6 +8,7 @@ import type { InvitationRow } from '../data/invitations'
 import { listEventInvitations } from '../data/invitations'
 import type { ParticipantWithUser } from '../data/participants'
 import { listAcceptedParticipants } from '../data/participants'
+import { effectiveEventStatus } from '../domain/eventLifecycle'
 import { drawBlocker, invitationStatusLabel, MIN_DRAW_PARTICIPANTS } from '../domain/rules'
 import type { Env } from '../env'
 
@@ -73,14 +74,17 @@ export const buildEventDetail = async (options: {
     listWishlistsForEvent(env.DB, event.id),
   ])
   const organizer = participants.find((participant) => participant.role === 'organizer')
+  // Cancellation is stored in cancelled_at; everything below reasons about the
+  // effective status so a cancelled event behaves as a terminal state.
+  const status = effectiveEventStatus(event)
 
   const blocker = drawBlocker({
-    status: event.status,
+    status,
     acceptedCount: participants.length,
   })
 
   const draw = await findDrawByEvent(env.DB, event.id)
-  const isDrawn = event.status === 'drawn'
+  const isDrawn = status === 'drawn'
   const deadlinePassed = new Date(event.invitation_deadline).getTime() <= now.getTime()
 
   const myAssignmentRow = isDrawn
@@ -119,7 +123,7 @@ export const buildEventDetail = async (options: {
     timezone: event.timezone,
     startsAt: event.starts_at,
     deadline: event.invitation_deadline,
-    status: event.status,
+    status,
     revealToOrganizer: event.reveal_to_organizer === 1,
     showGroupHints: event.show_group_hints === 1,
     budget: toEventBudget(budgetRow),
@@ -143,11 +147,12 @@ export const buildEventDetail = async (options: {
     myAssignment,
     assignments,
     permissions: {
-      canInvite: isOrganizer && event.status === 'collecting' && !deadlinePassed,
+      canInvite: isOrganizer && status === 'collecting' && !deadlinePassed,
       canDraw: isOrganizer && blocker === null,
-      canRemoveParticipants: isOrganizer && event.status === 'collecting',
-      canChangeSettings: isOrganizer && event.status === 'collecting',
+      canRemoveParticipants: isOrganizer && status === 'collecting',
+      canChangeSettings: isOrganizer && status === 'collecting',
       canRevealAssignments: isOrganizer && isDrawn && event.reveal_to_organizer === 1,
+      canCancel: isOrganizer && event.cancelled_at === null,
     },
     drawReadiness: {
       acceptedCount: participants.length,

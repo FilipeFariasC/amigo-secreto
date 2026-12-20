@@ -56,7 +56,7 @@ describe('retention: archive', () => {
       event: { id: string; title: string }
       participants: Array<{ name: string; wishlist: string | null }>
     }
-    expect(snapshot.schemaVersion).toBe(2)
+    expect(snapshot.schemaVersion).toBe(3)
     expect(snapshot.event.id).toBe(event.id)
     expect(snapshot.budget).toEqual({ currency: 'BRL', minMinor: 5000, maxMinor: 10000 })
     expect(snapshot.participants.length).toBeGreaterThanOrEqual(1)
