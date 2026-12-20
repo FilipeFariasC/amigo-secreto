@@ -81,10 +81,12 @@ terms.
 
 ## Retention and deletion
 
-1. Event is visible for **90 days after it starts**.
-2. The retention job archives a snapshot (schema version 2, including the gift
-   budget and accepted participants' hints) to R2 encrypted with SSE-C
-   (AES-256) and hides the event from the app.
+1. Event is visible for **90 days after it starts**. Cancellation keeps the
+   event available read-only to its members and does not change this schedule
+   (`events.cancelled_at` is operational metadata kept until purge).
+2. The retention job archives a snapshot (schema version 3, including the gift
+   budget, accepted participants' hints, and the cancellation timestamp) to R2
+   encrypted with SSE-C (AES-256) and hides the event from the app.
 3. After **another 90 days**, the snapshot object and the event's D1 rows
    (including `event_budgets`, `participant_wishlists`, and
    `assignment_email_deliveries` operational metadata) are deleted. User

@@ -21,6 +21,7 @@ The UI is in Brazilian Portuguese. Technical documentation under `docs/` is in E
 - After the draw, each participant receives a branded HTML FMail RPC email naming only their own assigned recipient; the organizer sees delivery counts and can verify/resend pending or failed emails after a confirmation prompt.
 - Visual-only “Quem começa a presentear?” picker: randomly chooses the first gifter locally among accepted participants without saving to the database.
 - Assignments are private by default. The organizer map is opt-in before the draw and locked afterward.
+- Organizers can cancel an event: content becomes read-only, active invitations stop working, and the dashboard filters events by situation (active, cancelled, past) and by role (organizer or participant).
 - Organizer enters local date/time with an IANA timezone; the server stores UTC and viewers see their own timezone.
 - Optional invitation email through the environment-specific email Worker; the link is still returned if email delivery fails or is disabled.
 - 90 days after the event starts, data leaves the live app and is archived in R2 with SSE-C (AES-256). After another 90 days the archive object and records are deleted.
@@ -121,7 +122,7 @@ Detailed guides: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAuth
 - [Operations and deployment](docs/operations.md)
 - [Deployment guide](docs/deploy/README.md)
 - [Privacy and retention](docs/privacy.md)
-- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md) · [link rotation](docs/adr/0010-invitation-link-rotation.md) · [brand specification](docs/adr/0011-brand-specification-package.md) · [R4 as the default identity](docs/adr/0012-editorial-calm-r4-default.md) · [opt-in group hints](docs/adr/0014-group-hints-opt-in.md)
+- ADRs: [unified Worker](docs/adr/0001-unified-worker-static-assets.md) · [OIDC sessions](docs/adr/0002-google-oidc-sessions.md) · [invitations and draw](docs/adr/0003-invitations-and-draw.md) · [SSE-C retention](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access on staging](docs/adr/0005-cloudflare-access-staging.md) · [provider-neutral auth](docs/adr/0006-provider-neutral-auth.md) · [gift rules and wishlists](docs/adr/0007-gift-rules-and-wishlists.md) · [assignment emails via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [open links and email resend](docs/adr/0009-open-invites-and-email-resend.md) · [link rotation](docs/adr/0010-invitation-link-rotation.md) · [brand specification](docs/adr/0011-brand-specification-package.md) · [R4 as the default identity](docs/adr/0012-editorial-calm-r4-default.md) · [opt-in group hints](docs/adr/0014-group-hints-opt-in.md) · [event cancellation](docs/adr/0015-event-cancellation.md)
 
 ## Known limitations
 

@@ -11,6 +11,7 @@ import {
   reactivateParticipant,
   type ParticipantWithUser,
 } from '../data/participants'
+import { effectiveEventStatus } from '../domain/eventLifecycle'
 import { invitationState } from '../domain/rules'
 import { newId, sha256Hex } from '../domain/tokens'
 import { conflict, gone, notFound } from '../http/errors'
@@ -36,9 +37,6 @@ const loadInvitation = async (context: RequestContext): Promise<LoadedInvitation
   if (!event) {
     throw notFound('invitation_not_found', 'This invitation link is not valid.')
   }
-  if (event.status === 'archived') {
-    throw gone('event_archived', 'This event is no longer visible.')
-  }
 
   return { invitation, event }
 }
@@ -58,7 +56,13 @@ export const previewInvitationHandler = async (context: RequestContext): Promise
 
   let status: InvitationPreview['status']
 
-  if (membership?.status === 'accepted') {
+  if (event.cancelled_at) {
+    // Cancellation outranks revoked/expired/archived: the link should explain
+    // why it stopped working, not blame the invitation state.
+    status = 'cancelled'
+  } else if (event.status === 'archived') {
+    throw gone('event_archived', 'This event is no longer visible.')
+  } else if (membership?.status === 'accepted') {
     // Revoking an open link would close it for every other participant.
     if (invitation.kind === 'personal') {
       await revokeInvitation(context.env.DB, invitation.id, 'already_member', now.toISOString())
@@ -86,7 +90,7 @@ export const previewInvitationHandler = async (context: RequestContext): Promise
     startsAt: event.starts_at,
     timezone: event.timezone,
     deadline: event.invitation_deadline,
-    eventStatus: event.status,
+    eventStatus: effectiveEventStatus(event),
     budget,
   }
 
@@ -123,6 +127,13 @@ export const acceptInvitationHandler = async (context: RequestContext): Promise<
   const { invitation, event } = await loadInvitation(context)
   const now = new Date()
   const nowIso = now.toISOString()
+
+  if (event.cancelled_at) {
+    throw gone('event_cancelled', 'This event was cancelled.')
+  }
+  if (event.status === 'archived') {
+    throw gone('event_archived', 'This event is no longer visible.')
+  }
 
   const existing = await findMembership(context.env.DB, event.id, user.id)
   if (existing?.status === 'accepted') {

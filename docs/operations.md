@@ -236,6 +236,10 @@ npx wrangler deployments list --env production
 npx wrangler rollback <deployment-id> --env production
 ```
 
+- Cancellation (migration 0008) is additive: an older Worker ignores
+  `events.cancelled_at`. Rolling back while cancelled events exist would let
+  them accept mutations again; prefer rolling forward. Invitation rows revoked
+  by cancellation stay revoked under any Worker version.
 - Worker rollback is safe for additive or data-preserving schema changes.
   Rolling back to the pre-0002 Worker keeps working because `auth_identities`
   is additive, `oauth_states.provider` has a default, and the new Worker
@@ -330,6 +334,10 @@ Production cron: `17 3 * * *` (03:17 UTC):
 
 - Retry due pending assignment email deliveries with their existing idempotency
   keys (bounded batch).
+- Revoke invitations left active on cancelled events (idempotent reconciliation;
+  the cancellation request already revokes immediately). Logs
+  `cancelled_event_invitations_revoked` with a count only; failures log
+  `cancelled_event_revocation_retry_failed`.
 - Archive events whose `starts_at` is ≥90 days in the past.
 - Purge events archived ≥90 days ago (R2 object + D1 rows, including email
   delivery rows).
@@ -344,7 +352,8 @@ fails, the event is **not** hidden. Check logs for
 - `observability.enabled` is on; use `npx wrangler tail --env production`
   (or `--env staging`).
 - Alert on 5xx, `archive_key_missing_or_invalid`, `email_transport_disabled`,
-  repeated `invitation_email_unreachable`, `assignment_email_not_sent`,
+  repeated `invitation_email_unreachable`, `cancelled_event_revocation_retry_failed`,
+  `assignment_email_not_sent`,
   `assignment_email_unreachable`, `assignment_email_delivery_error`,
   `assignment_email_retry_failed`, and spikes of staging `access_denied`
   warnings (the warning logs only stable reason codes/status, never the token,

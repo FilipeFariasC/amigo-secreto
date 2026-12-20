@@ -39,6 +39,8 @@ type DisplayedInvite = CreateInvitationResponse & { rotated: boolean }
 const lastInvite = ref<DisplayedInvite | null>(null)
 const copyLabel = ref('Copiar link')
 const confirmDraw = ref(false)
+const confirmCancel = ref(false)
+const cancelBusy = ref(false)
 const clockNow = ref(Date.now())
 const resendTarget = ref<EventInvitation | null>(null)
 const resendBusy = ref(false)
@@ -49,6 +51,7 @@ const statusLabels: Record<EventDetail['status'], string> = {
   drawing: 'Sorteando nomes',
   drawn: 'Sorteio concluído',
   archived: 'Arquivado',
+  cancelled: 'Cancelado',
 }
 
 const invitationLabels: Record<EventInvitation['status'], string> = {
@@ -335,6 +338,22 @@ const drawNames = async (): Promise<void> => {
   }
 }
 
+const cancelEvent = async (): Promise<void> => {
+  if (!event.value) return
+  resetMessages()
+  cancelBusy.value = true
+  try {
+    const response = await api.cancelEvent(event.value.id)
+    event.value = response.event
+    confirmCancel.value = false
+    actionNotice.value = 'Evento cancelado. Os convites ativos deixaram de funcionar.'
+  } catch (problem) {
+    actionError.value = messageFor(problem)
+  } finally {
+    cancelBusy.value = false
+  }
+}
+
 const changeReveal = async (next: boolean): Promise<void> => {
   if (!event.value) return
   resetMessages()
@@ -430,6 +449,11 @@ const retryAssignmentEmails = async (): Promise<void> => {
 
       <p v-if="actionError" class="alert alert-danger" role="alert">{{ actionError }}</p>
       <p v-if="actionNotice" class="alert alert-success" role="status">{{ actionNotice }}</p>
+
+      <p v-if="event.status === 'cancelled'" class="alert alert-warning" role="status">
+        Este evento foi cancelado. O conteúdo continua disponível para consulta, mas não é mais
+        possível alterar nada nem usar os convites.
+      </p>
 
       <div class="event-layout" :class="{ 'draw-complete': event.status === 'drawn' }">
         <div class="event-main">
@@ -744,6 +768,25 @@ const retryAssignmentEmails = async (): Promise<void> => {
               </li>
             </ul>
           </section>
+          <section
+            v-if="event.permissions.canCancel"
+            class="card danger-zone"
+            aria-labelledby="cancel-heading"
+          >
+            <h2 id="cancel-heading">Cancelar evento</h2>
+            <p class="muted">
+              Cancela o evento para todos os participantes e invalida os convites ativos. O
+              histórico continua disponível para consulta até ser arquivado.
+            </p>
+            <button
+              type="button"
+              class="btn btn-danger btn-small"
+              :disabled="busy"
+              @click="confirmCancel = true"
+            >
+              Deletar evento
+            </button>
+          </section>
         </div>
 
         <aside class="event-side">
@@ -866,7 +909,11 @@ const retryAssignmentEmails = async (): Promise<void> => {
 
           <section v-if="!isOrganizer" class="card">
             <h2>Seu status</h2>
-            <p v-if="event.status === 'drawn'" class="muted">
+            <p v-if="event.status === 'cancelled'" class="muted">
+              O organizador cancelou este evento. Você pode consultar o conteúdo, mas não há mais
+              sorteio nem troca de presentes.
+            </p>
+            <p v-else-if="event.status === 'drawn'" class="muted">
               Os nomes foram sorteados. Seu amigo secreto está nesta página.
             </p>
             <p v-else class="muted">
@@ -889,6 +936,16 @@ const retryAssignmentEmails = async (): Promise<void> => {
       :busy="resendBusy"
       @confirm="confirmResend"
       @cancel="resendTarget = null"
+    />
+
+    <ConfirmDialog
+      :open="confirmCancel"
+      title="Deletar evento?"
+      message="O evento será cancelado para todos os participantes e os convites ativos deixarão de funcionar. O histórico fica disponível para leitura até ser arquivado. Esta ação não pode ser desfeita."
+      confirm-label="Deletar evento"
+      :busy="cancelBusy"
+      @confirm="cancelEvent"
+      @cancel="confirmCancel = false"
     />
   </div>
 </template>

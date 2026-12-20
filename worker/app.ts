@@ -13,6 +13,7 @@ import { ApiError, notFound } from './http/errors'
 import { problem } from './http/responses'
 import { applySecurityHeaders, assertTrustedOrigin } from './http/security'
 import {
+  cancelEventHandler,
   createEventHandler,
   createInvitationHandler,
   drawNamesHandler,
@@ -57,6 +58,7 @@ const routes: Route[] = [
   { method: 'GET', pattern: '/api/events', handler: listEvents },
   { method: 'POST', pattern: '/api/events', handler: createEventHandler },
   { method: 'GET', pattern: '/api/events/:eventId', handler: getEventHandler },
+  { method: 'POST', pattern: '/api/events/:eventId/cancel', handler: cancelEventHandler },
   {
     method: 'PATCH',
     pattern: '/api/events/:eventId/settings',

@@ -337,6 +337,31 @@ describe('migration 0006_open_invites_and_email_resend', () => {
   })
 })
 
+describe('migration 0008_event_cancellation', () => {
+  it('adds a nullable cancellation timestamp and keeps the status constraint', () => {
+    const db = schemaWithEvent()
+    db.exec(migrationSql('0008_event_cancellation.sql'))
+
+    expect(db.prepare("SELECT cancelled_at FROM events WHERE id = 'event-1'").get()).toEqual({
+      cancelled_at: null,
+    })
+
+    db.prepare(
+      "UPDATE events SET cancelled_at = '2026-02-01T00:00:00.000Z' WHERE id = 'event-1'",
+    ).run()
+    expect(db.prepare("SELECT cancelled_at FROM events WHERE id = 'event-1'").get()).toEqual({
+      cancelled_at: '2026-02-01T00:00:00.000Z',
+    })
+
+    // Cancellation is an overlay: the lifecycle status CHECK stays unchanged,
+    // which is why no events table rebuild is needed.
+    expect(() =>
+      db.prepare("UPDATE events SET status = 'cancelled' WHERE id = 'event-1'").run(),
+    ).toThrow()
+    db.close()
+  })
+})
+
 describe('migration 0004_assignment_email_deliveries', () => {
   it('enforces delivery status, unique keys, and assignment/event references', () => {
     const db = schemaWithAssignment()

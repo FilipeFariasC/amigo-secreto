@@ -21,6 +21,7 @@ A interface está em português brasileiro. A documentação técnica em `docs/`
 - Depois do sorteio, cada participante recebe por e-mail (via FMail RPC, HTML com a identidade visual) apenas o nome de quem vai presentear; o organizador acompanha o envio e pode verificar/reenviar pendências após confirmação.
 - Escolha visual “Quem começa a presentear?”: sorteia localmente a primeira pessoa entre os participantes, sem salvar no banco.
 - Atribuições privadas. O mapa para o organizador é opcional, definido antes do sorteio e bloqueado depois dele.
+- O organizador pode cancelar o evento: o conteúdo fica somente para leitura, os convites ativos param de funcionar e o painel filtra os eventos por situação (ativos, cancelados, passados) e por papel (organizador ou participante).
 - O organizador informa data/hora local e um fuso IANA; o servidor converte para UTC e cada participante vê no próprio fuso.
 - E-mail de convite opcional via Worker de e-mail por ambiente; se falhar ou o envio estiver desativado, o link ainda é entregue ao organizador.
 - 90 dias após o evento, os dados saem da visão do app e são arquivados no R2 com SSE-C (AES-256). Após mais 90 dias, o objeto e os registros são excluídos.
@@ -121,7 +122,7 @@ Guias detalhados: [docs/deploy/README.md](docs/deploy/README.md) · [Google OAut
 - [Operações e implantação](docs/operations.md)
 - [Guia de implantação](docs/deploy/README.md)
 - [Privacidade e retenção](docs/privacy.md)
-- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md) · [e-mails do sorteio via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [links abertos e reenvio](docs/adr/0009-open-invites-and-email-resend.md) · [rotação de links](docs/adr/0010-invitation-link-rotation.md) · [especificação de marca](docs/adr/0011-brand-specification-package.md) · [R4 como identidade padrão](docs/adr/0012-editorial-calm-r4-default.md) · [pistas do grupo opcionais](docs/adr/0014-group-hints-opt-in.md)
+- ADRs: [Worker único](docs/adr/0001-unified-worker-static-assets.md) · [OIDC](docs/adr/0002-google-oidc-sessions.md) · [convites e sorteio](docs/adr/0003-invitations-and-draw.md) · [arquivamento SSE-C](docs/adr/0004-retention-sse-c.md) · [Cloudflare Access na staging](docs/adr/0005-cloudflare-access-staging.md) · [autenticação neutra de provedor](docs/adr/0006-provider-neutral-auth.md) · [faixa de valores e pistas](docs/adr/0007-gift-rules-and-wishlists.md) · [e-mails do sorteio via FMail RPC](docs/adr/0008-assignment-email-deliveries.md) · [links abertos e reenvio](docs/adr/0009-open-invites-and-email-resend.md) · [rotação de links](docs/adr/0010-invitation-link-rotation.md) · [especificação de marca](docs/adr/0011-brand-specification-package.md) · [R4 como identidade padrão](docs/adr/0012-editorial-calm-r4-default.md) · [pistas do grupo opcionais](docs/adr/0014-group-hints-opt-in.md) · [cancelamento de evento](docs/adr/0015-event-cancellation.md)
 
 ## Limitações conhecidas
 
