@@ -66,6 +66,7 @@ describe('invitation link rotation', () => {
     const organizer = await signIn('rotate-failed@example.com', 'Rotate Failed')
     const event = await createEvent(organizer)
     const originalBinding = testEnv.EMAIL
+    const originalSender = testEnv.EMAIL_FROM
     try {
       testEnv.EMAIL = {
         async sendEmail() {
@@ -79,6 +80,9 @@ describe('invitation link rotation', () => {
           }
         },
       }
+      // The transport requires both the binding and a sender; without the
+      // sender the invitation is recorded as disabled instead of failed.
+      testEnv.EMAIL_FROM = 'noreply@example.com'
       const invitation = await createInvite(organizer, event.id, 'failed@example.com')
       expect(invitation.emailDelivery).toBe('failed')
 
@@ -90,6 +94,7 @@ describe('invitation link rotation', () => {
       expect(rotated.invitation.emailResendAvailableAt).toBeNull()
     } finally {
       testEnv.EMAIL = originalBinding
+      testEnv.EMAIL_FROM = originalSender
     }
   })
 
