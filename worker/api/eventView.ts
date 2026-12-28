@@ -158,6 +158,7 @@ export const buildEventDetail = async (options: {
       canDraw: isOrganizer && blocker === null,
       canRemoveParticipants: isOrganizer && (status === 'collecting' || status === 'drawn'),
       canChangeSettings: isOrganizer && status === 'collecting',
+      canReschedule: isOrganizer && status === 'collecting',
       canRevealAssignments: isOrganizer && isDrawn && event.reveal_to_organizer === 1,
       canCancel: isOrganizer && event.cancelled_at === null,
       canLeave: !isOrganizer && status === 'collecting',

@@ -97,6 +97,10 @@ false`, `googleLoginEnabled: true`.
 15. Check `npx wrangler tail --env staging` for unexpected `access_denied`,
     `email_transport_disabled`, `id_token_rejected`, `assignment_email_*`, or
     unhandled errors.
+16. Reschedule while collecting (“Alterar data e prazo”): dates update for all
+    members, pending invitations follow the new deadline (including a pending
+    link whose old deadline had passed), consumed/revoked links stay terminal,
+    and no email is sent.
 
 ### C. Production
 

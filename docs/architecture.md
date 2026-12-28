@@ -199,7 +199,15 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
 ## Invitation lifecycle
 
 - Organizer creates a link; a random 32-byte token is returned once and only
-  its SHA-256 hash is stored. Expiry equals the event invitation deadline.
+  its SHA-256 hash is stored. Expiry equals the event invitation deadline and is
+  read from the event row when the invitation is inserted, so a concurrent
+  reschedule cannot leave a stale expiry.
+- Rescheduling (`POST /api/events/:eventId/reschedule`, collecting only) updates
+  the event timezone, start, and deadline and syncs every pending invitation
+  (unconsumed, unrevoked) to the new deadline in the same batch. Pending links
+  that had already expired by time become usable again; consumed and revoked
+  rows never change. No email is sent. See
+  [ADR 0017](adr/0017-event-reschedule.md).
 - If an email is supplied, the Worker attempts FMail delivery and records
   `sent`, `failed`, or `disabled` when the `EMAIL` binding or `EMAIL_FROM` is
   missing (no send attempted; the organizer gets the link-only message).
@@ -324,6 +332,11 @@ a notice. A queued notice never blocks or rolls back the membership change.
   daylight-saving gaps instead of silently shifting the event. Ambiguous
   fall-back times resolve to the earlier instant.
 - The deadline must be in the future and before the event start.
+- While the event is collecting, the organizer can replace the timezone, event
+  start, and deadline through `POST /api/events/:eventId/reschedule`. The new
+  start must be in the future and a changed deadline must be in the future; an
+  unchanged past deadline is allowed on a start-only edit. The previous schedule
+  is not retained, and no email is sent.
 - Every display includes the event timezone and, when different, the viewer's
   current browser timezone.
 

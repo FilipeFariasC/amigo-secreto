@@ -33,6 +33,28 @@ export const formatDate = (iso: string, timeZone: string, locale: string = LOCAL
     timeZone,
   }).format(new Date(iso))
 
+/**
+ * Formats a stored UTC instant as the `YYYY-MM-DDTHH:mm` wall-clock value of a
+ * `datetime-local` input in the event timezone, mirroring the Worker's
+ * local-time model so the reschedule form round-trips the stored instant.
+ */
+export const toDateTimeLocalInput = (iso: string, timeZone: string): string => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(new Date(iso))
+
+  const value = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((part) => part.type === type)?.value ?? ''
+
+  return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`
+}
+
 export const initials = (name: string): string => {
   const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2)
 

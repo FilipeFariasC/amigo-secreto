@@ -61,6 +61,19 @@ export const eventSettingsSchema = z
 
 export type EventSettingsInput = z.infer<typeof eventSettingsSchema>
 
+/**
+ * Full schedule snapshot: the reschedule endpoint replaces timezone, event start,
+ * and invitation deadline together, so partial edits cannot leave the wall-clock
+ * values pointing at a different zone by accident.
+ */
+export const eventRescheduleSchema = z.object({
+  timezone: z.string().trim().min(1, 'Choose a timezone.').max(64),
+  startsAtLocal: z.string().regex(LOCAL_DATE_TIME, 'Choose the event date and time.').max(19),
+  deadlineLocal: z.string().regex(LOCAL_DATE_TIME, 'Choose the invitation deadline.').max(19),
+})
+
+export type EventRescheduleInput = z.infer<typeof eventRescheduleSchema>
+
 export const wishlistInputSchema = z.object({
   content: z
     .string()

@@ -88,6 +88,11 @@ evidence (command output or smoke-test result).
       atual” and “Sortear novamente”, and verify the event keeps a valid single
       cycle, the revision increments, and new emails are queued. A removal that
       would leave fewer than three participants is blocked with the cancel hint.
+- [ ] Reschedule while collecting: “Alterar data e prazo” updates the dates for
+      all members, pending invitations follow the new deadline (including an
+      expired-by-time pending link), consumed/revoked links stay terminal, no
+      email is sent, and the control is hidden for participants and after the
+      draw.
 - [ ] Participant exit while collecting removes access and notifies the
       organizer; after the draw the leave action is unavailable.
 - [ ] Cancellation queues one notice per active non-organizer; repeating it

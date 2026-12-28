@@ -1,5 +1,6 @@
 import {
   eventInputSchema,
+  eventRescheduleSchema,
   eventSettingsSchema,
   INVITATION_EMAIL_RESEND_COOLDOWN_MS,
   invitationInputSchema,
@@ -24,6 +25,7 @@ import {
   listEventsForUser,
   markEventCancelled,
   releaseDrawClaim,
+  updateEventSchedule,
   updateEventSettings,
 } from '../data/events'
 import { commitDraw, findDrawByEvent, listAssignmentPairs, supersedeDraw } from '../data/draws'
@@ -53,6 +55,7 @@ import { assertSingleCycle, createCryptoRandom, drawAssignments, repairCycle } f
 import { CANCELLATION_REVOKE_REASON, effectiveEventStatus } from '../domain/eventLifecycle'
 import { drawBlocker } from '../domain/rules'
 import { MIN_DRAW_PARTICIPANTS } from '../domain/rules'
+import { planScheduleChange } from '../domain/schedule'
 import { InvalidLocalTimeError, zonedDateTimeToUtc } from '../domain/time'
 import { newId, randomToken, sha256Hex } from '../domain/tokens'
 import {
@@ -245,6 +248,85 @@ export const updateEventSettingsHandler = async (context: RequestContext): Promi
   })
 }
 
+/**
+ * Changes the event timezone, event start, and invitation deadline together.
+ * Allowed only while the event is collecting. Pending invitations follow a
+ * changed deadline in the same batch; consumed or revoked ones never change.
+ * No email is sent, and the result is not retried as a side effect.
+ */
+export const rescheduleEventHandler = async (context: RequestContext): Promise<Response> => {
+  const access = await requireEventAccess(context)
+  requireOrganizer(access)
+  requireActiveEvent(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.rescheduleEvent, access.user.id)
+
+  if (access.event.status !== 'collecting') {
+    throw conflict('reschedule_closed', 'The event can only be rescheduled before names are drawn.')
+  }
+
+  const input = parseBody(eventRescheduleSchema, await readJson(context.request))
+  const now = new Date()
+  const plan = planScheduleChange(
+    {
+      timezone: access.event.timezone,
+      startsAt: access.event.starts_at,
+      deadline: access.event.invitation_deadline,
+    },
+    input,
+    now,
+  )
+
+  if (!plan.ok) {
+    const { error } = plan
+    throw badRequest(
+      error.code,
+      error.message,
+      error.field && error.fieldMessage ? { [error.field]: error.fieldMessage } : undefined,
+    )
+  }
+
+  const { change } = plan
+  if (change.timezoneChanged || change.startsAtChanged || change.deadlineChanged) {
+    const changed = await updateEventSchedule(
+      context.env.DB,
+      access.event.id,
+      {
+        timezone: change.timezone,
+        startsAt: change.startsAt.toISOString(),
+        deadline: change.deadline.toISOString(),
+      },
+      now.toISOString(),
+      { syncInvitations: change.deadlineChanged },
+    )
+
+    if (changed === 0) {
+      const latest = await findEvent(context.env.DB, access.event.id)
+      if (!latest || latest.status === 'archived') {
+        throw gone('event_archived', 'This event is no longer visible.')
+      }
+      if (latest.cancelled_at) {
+        throw conflict('event_cancelled', 'This event was cancelled.')
+      }
+      throw conflict(
+        'reschedule_closed',
+        'The event can only be rescheduled before names are drawn.',
+      )
+    }
+  }
+
+  const event = await findEvent(context.env.DB, access.event.id)
+  if (!event) throw notFound('event_not_found', 'Event not found.')
+
+  return json({
+    event: await buildEventDetail({
+      env: context.env,
+      event,
+      membership: access.membership,
+      now,
+    }),
+  })
+}
+
 export const updateWishlistHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
   requireActiveEvent(access)
@@ -363,7 +445,6 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
       kind,
       email,
       createdBy: access.user.id,
-      expiresAt: access.event.invitation_deadline,
       now: nowIso,
       emailIdempotencyKey: idempotencyKey,
     })

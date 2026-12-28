@@ -23,6 +23,7 @@ export const RATE_LIMITS = {
   invitationPreview: { name: 'invitation_preview', limit: 60, windowSeconds: 10 * 60 },
   invitationAccept: { name: 'invitation_accept', limit: 30, windowSeconds: 10 * 60 },
   createEvent: { name: 'event_create', limit: 10, windowSeconds: 60 * 60 },
+  rescheduleEvent: { name: 'event_reschedule', limit: 20, windowSeconds: 60 * 60 },
   createInvitation: { name: 'invitation_create', limit: 30, windowSeconds: 60 * 60 },
   resendInvitationEmail: { name: 'invitation_email', limit: 30, windowSeconds: 60 * 60 },
   draw: { name: 'draw', limit: 10, windowSeconds: 60 * 60 },

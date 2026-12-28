@@ -1,3 +1,4 @@
+import type { EventRescheduleInput } from '@shared/contracts'
 import type {
   AcceptInvitationResponse,
   ApiProblem,
@@ -98,6 +99,12 @@ export const api = {
     request<{ event: EventDetail }>(
       'PATCH',
       `/api/events/${encodeURIComponent(eventId)}/settings`,
+      body,
+    ),
+  rescheduleEvent: (eventId: string, body: EventRescheduleInput) =>
+    request<{ event: EventDetail }>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/reschedule`,
       body,
     ),
   updateWishlist: (eventId: string, content: string) =>

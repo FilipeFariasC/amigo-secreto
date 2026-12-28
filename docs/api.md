@@ -42,19 +42,20 @@ signed-in actions.
 
 ## Events
 
-| Method | Path                                               | Role        | Notes                                                                                       |
-| ------ | -------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------- |
-| GET    | `/api/events`                                      | member      | Events the user participates in, archived excluded                                          |
-| POST   | `/api/events`                                      | user        | Create event; organizer membership created atomically                                       |
-| GET    | `/api/events/:eventId`                             | member      | Role-aware detail (invitations only for organizer)                                          |
-| POST   | `/api/events/:eventId/cancel`                      | organizer   | Soft-cancel; idempotent; revokes active invitations; queues notices; read-only afterwards   |
-| PATCH  | `/api/events/:eventId/settings`                    | organizer   | `{ revealToOrganizer?, showGroupHints?, budget? }` while collecting only                    |
-| PUT    | `/api/events/:eventId/wishlist`                    | member      | Set/clear own wishlist (`{ content }`)                                                      |
-| POST   | `/api/events/:eventId/leave`                       | participant | Leave while collecting; organizer cannot leave; notifies the organizer                      |
-| DELETE | `/api/events/:eventId/participants/:participantId` | organizer   | Before the draw; organizer cannot be removed; queues a removal email                        |
-| POST   | `/api/events/:eventId/participants/remove`         | organizer   | Batch removal; `strategy` required after the draw (`redraw` or `repair`)                    |
-| POST   | `/api/events/:eventId/draw`                        | organizer   | ≥3 accepted (deadline not required); revokes pending invitations; idempotent; queues emails |
-| POST   | `/api/events/:eventId/assignment-emails/retry`     | organizer   | After draw; verify and retry pending/failed emails                                          |
+| Method | Path                                               | Role        | Notes                                                                                              |
+| ------ | -------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| GET    | `/api/events`                                      | member      | Events the user participates in, archived excluded                                                 |
+| POST   | `/api/events`                                      | user        | Create event; organizer membership created atomically                                              |
+| GET    | `/api/events/:eventId`                             | member      | Role-aware detail (invitations only for organizer)                                                 |
+| POST   | `/api/events/:eventId/cancel`                      | organizer   | Soft-cancel; idempotent; revokes active invitations; queues notices; read-only afterwards          |
+| PATCH  | `/api/events/:eventId/settings`                    | organizer   | `{ revealToOrganizer?, showGroupHints?, budget? }` while collecting only                           |
+| POST   | `/api/events/:eventId/reschedule`                  | organizer   | `{ timezone, startsAtLocal, deadlineLocal }` while collecting; syncs pending invitations; no email |
+| PUT    | `/api/events/:eventId/wishlist`                    | member      | Set/clear own wishlist (`{ content }`)                                                             |
+| POST   | `/api/events/:eventId/leave`                       | participant | Leave while collecting; organizer cannot leave; notifies the organizer                             |
+| DELETE | `/api/events/:eventId/participants/:participantId` | organizer   | Before the draw; organizer cannot be removed; queues a removal email                               |
+| POST   | `/api/events/:eventId/participants/remove`         | organizer   | Batch removal; `strategy` required after the draw (`redraw` or `repair`)                           |
+| POST   | `/api/events/:eventId/draw`                        | organizer   | ≥3 accepted (deadline not required); revokes pending invitations; idempotent; queues emails        |
+| POST   | `/api/events/:eventId/assignment-emails/retry`     | organizer   | After draw; verify and retry pending/failed emails                                                 |
 
 Create body:
 
@@ -86,6 +87,33 @@ included), `myAssignment` with
 `revealToOrganizer`, `showGroupHints`, and/or `budget` (`null` clears it); omitted fields stay
 unchanged. Both are organizer-only and return 409 `settings_locked` after the
 draw.
+
+`POST /api/events/:eventId/reschedule` replaces the schedule of a collecting
+event and returns the updated `EventDetail`. Body:
+
+```json
+{
+  "timezone": "America/Sao_Paulo",
+  "startsAtLocal": "2030-12-24T20:00",
+  "deadlineLocal": "2030-12-20T20:00"
+}
+```
+
+Local wall times are interpreted in `timezone` (valid IANA zone; DST gaps are
+rejected). The new event start must be in the future (`400 starts_at_in_past`
+with `fields.startsAtLocal`), the deadline must be before the start (`400
+deadline_after_event` with `fields.deadlineLocal`), and a changed deadline must
+be in the future (`400 deadline_in_past` with `fields.deadlineLocal`). An
+unchanged past deadline is accepted when only the event start moves, as long as
+it stays before the new start. Errors: `403 organizer_only`, `404
+event_not_found`, `409 event_cancelled`, `409 reschedule_closed` (event is
+`drawing` or `drawn`), `410 event_archived`. Pending invitations (`consumed_at`
+and `revoked_at` null) get `expires_at` equal to the new deadline in the same
+atomic update, including links already expired by time; consumed and revoked
+invitations never change. The endpoint sends no email and creates no
+notification or assignment delivery rows. Submitting the current schedule is a
+no-op (`200`, no write). `EventDetail.permissions.canReschedule` is true only
+for the organizer of a collecting event.
 
 `POST /api/events/:eventId/cancel` soft-cancels the event and returns the
 updated `EventDetail` with `status: "cancelled"` and `permissions.canCancel:
@@ -263,16 +291,16 @@ including static routes. Production does not enable this check.
 
 ## Common status codes
 
-| Status | Codes                                                                                                                                                                                                                                                         |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `validation_failed`, `invalid_json`, `invalid_datetime`, `deadline_in_past`, `deadline_after_event`, `cannot_remove_organizer`, `cannot_leave_organizer`, `duplicate_participants`, `strategy_required`, `strategy_not_applicable`                            |
-| 401    | `unauthenticated`                                                                                                                                                                                                                                             |
-| 403    | `access_denied`, `untrusted_origin`, `unsupported_media_type`, `organizer_only`, `organizer_reveal_disabled`                                                                                                                                                  |
-| 404    | `not_found`, `event_not_found`, `participant_not_found`, `invitation_not_found`                                                                                                                                                                               |
-| 409    | `draw_in_progress`, `draw_already_completed`, `draw_not_completed`, `draw_changed`, `not_enough_participants`, `settings_locked`, `removal_closed`, `leave_closed`, `participant_not_active`, `invitations_closed`, `too_many_invitations`, `event_cancelled` |
-| 410    | `event_archived`, `event_cancelled`, `invitation_expired`, `invitation_revoked`                                                                                                                                                                               |
-| 500    | `internal_error` (no internals leaked; details logged without PII)                                                                                                                                                                                            |
-| 503    | `google_not_configured`, `dev_login_disabled`, `email_not_configured`                                                                                                                                                                                         |
+| Status | Codes                                                                                                                                                                                                                                                                              |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `validation_failed`, `invalid_json`, `invalid_datetime`, `deadline_in_past`, `starts_at_in_past`, `deadline_after_event`, `cannot_remove_organizer`, `cannot_leave_organizer`, `duplicate_participants`, `strategy_required`, `strategy_not_applicable`                            |
+| 401    | `unauthenticated`                                                                                                                                                                                                                                                                  |
+| 403    | `access_denied`, `untrusted_origin`, `unsupported_media_type`, `organizer_only`, `organizer_reveal_disabled`                                                                                                                                                                       |
+| 404    | `not_found`, `event_not_found`, `participant_not_found`, `invitation_not_found`                                                                                                                                                                                                    |
+| 409    | `draw_in_progress`, `draw_already_completed`, `draw_not_completed`, `draw_changed`, `not_enough_participants`, `settings_locked`, `reschedule_closed`, `removal_closed`, `leave_closed`, `participant_not_active`, `invitations_closed`, `too_many_invitations`, `event_cancelled` |
+| 410    | `event_archived`, `event_cancelled`, `invitation_expired`, `invitation_revoked`                                                                                                                                                                                                    |
+| 500    | `internal_error` (no internals leaked; details logged without PII)                                                                                                                                                                                                                 |
+| 503    | `google_not_configured`, `dev_login_disabled`, `email_not_configured`                                                                                                                                                                                                              |
 
 ## Limits
 

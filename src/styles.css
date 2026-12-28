@@ -1301,6 +1301,19 @@ textarea::placeholder {
   gap: 0.6rem;
 }
 
+.reschedule-panel {
+  margin-top: 0.75rem;
+}
+
+.reschedule-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.reschedule-form h3 {
+  margin: 0;
+}
+
 .removal-strategy {
   display: grid;
   gap: 0.4rem;

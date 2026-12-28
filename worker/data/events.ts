@@ -232,6 +232,62 @@ export const updateEventSettings = async (
   return results[0]?.meta?.changes ?? 0
 }
 
+export interface EventScheduleUpdate {
+  timezone: string
+  startsAt: string
+  deadline: string
+}
+
+/**
+ * Updates the schedule only while the event is collecting and not cancelled.
+ * When the deadline changes, pending invitations (unconsumed, unrevoked) get
+ * the new expiry in the same batch, including links already expired by time;
+ * consumed and revoked rows keep their terminal state. The invitation
+ * statement repeats the event guard so it cannot run when the event update was
+ * rejected by a racing draw or cancellation.
+ */
+export const updateEventSchedule = async (
+  db: D1Database,
+  eventId: string,
+  schedule: EventScheduleUpdate,
+  now: string,
+  options: { syncInvitations: boolean },
+): Promise<number> => {
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `UPDATE events
+            SET timezone = ?, starts_at = ?, invitation_deadline = ?, updated_at = ?
+          WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL`,
+      )
+      .bind(schedule.timezone, schedule.startsAt, schedule.deadline, now, eventId),
+  ]
+
+  if (options.syncInvitations) {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE invitations
+              SET expires_at = ?
+            WHERE event_id = ?
+              AND consumed_at IS NULL
+              AND revoked_at IS NULL
+              AND EXISTS (
+                SELECT 1 FROM events
+                 WHERE id = ?
+                   AND status = 'collecting'
+                   AND cancelled_at IS NULL
+                   AND invitation_deadline = ?
+              )`,
+        )
+        .bind(schedule.deadline, eventId, eventId, schedule.deadline),
+    )
+  }
+
+  const results = await db.batch(statements)
+  return results[0]?.meta?.changes ?? 0
+}
+
 export const markEventCancelled = async (
   db: D1Database,
   eventId: string,

@@ -123,6 +123,8 @@ export interface EventDetail {
     canDraw: boolean
     canRemoveParticipants: boolean
     canChangeSettings: boolean
+    /** The organizer may change the schedule while the event is collecting. */
+    canReschedule: boolean
     canRevealAssignments: boolean
     canCancel: boolean
     /** A non-organizer may leave while the event is collecting. */

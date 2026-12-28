@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import type { EventRescheduleInput } from '@shared/contracts'
 import type { CreateInvitationResponse, EventDetail, EventInvitation } from '@shared/types'
 
 import AssignmentReveal from '../components/AssignmentReveal.vue'
@@ -12,7 +13,12 @@ import FirstGifterPicker from '../components/FirstGifterPicker.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import WishlistCard from '../components/WishlistCard.vue'
 import { api, ApiError } from '../lib/api'
-import { formatDateTimeWithZone, viewerTimeZone } from '../lib/format'
+import {
+  formatDateTimeWithZone,
+  timezoneOptions,
+  toDateTimeLocalInput,
+  viewerTimeZone,
+} from '../lib/format'
 import { isShareableInvitation, whatsappInviteShareUrl } from '../lib/invitationShare'
 import { canResendInvitationEmail } from '../lib/invitations'
 import { currentUser } from '../lib/session'
@@ -21,6 +27,7 @@ const route = useRoute()
 const router = useRouter()
 const eventId = computed(() => String(route.params.eventId ?? ''))
 const viewerZone = viewerTimeZone()
+const zoneSuggestions = timezoneOptions().slice(0, 500)
 
 const event = ref<EventDetail | null>(null)
 const loading = ref(true)
@@ -44,6 +51,14 @@ const selectedParticipantIds = ref<string[]>([])
 const clockNow = ref(Date.now())
 const resendTarget = ref<EventInvitation | null>(null)
 const resendBusy = ref(false)
+const rescheduleOpen = ref(false)
+const rescheduleBusy = ref(false)
+const rescheduleForm = ref<EventRescheduleInput>({
+  timezone: '',
+  startsAtLocal: '',
+  deadlineLocal: '',
+})
+const rescheduleErrors = ref<Record<string, string>>({})
 let clockTimer: ReturnType<typeof setInterval> | undefined
 
 const statusLabels: Record<EventDetail['status'], string> = {
@@ -158,6 +173,49 @@ const inviteShareUrl = computed(() => {
 const resetMessages = (): void => {
   actionError.value = null
   actionNotice.value = null
+}
+
+const openReschedule = (): void => {
+  if (!event.value) return
+  resetMessages()
+  rescheduleErrors.value = {}
+  rescheduleForm.value = {
+    timezone: event.value.timezone,
+    startsAtLocal: toDateTimeLocalInput(event.value.startsAt, event.value.timezone),
+    deadlineLocal: toDateTimeLocalInput(event.value.deadline, event.value.timezone),
+  }
+  rescheduleOpen.value = true
+}
+
+const closeReschedule = (): void => {
+  rescheduleOpen.value = false
+  rescheduleErrors.value = {}
+}
+
+const submitReschedule = async (): Promise<void> => {
+  if (!event.value) return
+  resetMessages()
+  rescheduleErrors.value = {}
+  rescheduleBusy.value = true
+
+  try {
+    const response = await api.rescheduleEvent(event.value.id, {
+      timezone: rescheduleForm.value.timezone,
+      startsAtLocal: rescheduleForm.value.startsAtLocal,
+      deadlineLocal: rescheduleForm.value.deadlineLocal,
+    })
+    event.value = response.event
+    rescheduleOpen.value = false
+    actionNotice.value =
+      'Datas atualizadas. Os convites pendentes seguem o novo prazo e nenhum e-mail foi enviado.'
+  } catch (problem) {
+    if (problem instanceof ApiError && problem.fields) {
+      rescheduleErrors.value = problem.fields
+    }
+    actionError.value = messageFor(problem)
+  } finally {
+    rescheduleBusy.value = false
+  }
 }
 
 const createInvitation = async (): Promise<void> => {
@@ -545,6 +603,83 @@ const retryAssignmentEmails = async (): Promise<void> => {
                 <dd class="preserve-lines">{{ event.description }}</dd>
               </div>
             </dl>
+
+            <div v-if="event.permissions.canReschedule" class="reschedule-panel">
+              <button
+                v-if="!rescheduleOpen"
+                type="button"
+                class="btn btn-ghost btn-small"
+                :disabled="busy || rescheduleBusy"
+                @click="openReschedule"
+              >
+                Alterar data e prazo
+              </button>
+              <form v-else class="reschedule-form" novalidate @submit.prevent="submitReschedule">
+                <h3>Alterar data e prazo</h3>
+                <div class="field">
+                  <label for="reschedule-timezone">Fuso horário do evento</label>
+                  <input
+                    id="reschedule-timezone"
+                    v-model="rescheduleForm.timezone"
+                    list="reschedule-timezone-options"
+                    type="text"
+                    autocomplete="off"
+                    :disabled="rescheduleBusy"
+                  />
+                  <datalist id="reschedule-timezone-options">
+                    <option v-for="zone in zoneSuggestions" :key="zone" :value="zone" />
+                  </datalist>
+                  <p v-if="rescheduleErrors.timezone" class="field-error" role="alert">
+                    {{ rescheduleErrors.timezone }}
+                  </p>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="reschedule-starts-at">Data e hora do evento</label>
+                    <input
+                      id="reschedule-starts-at"
+                      v-model="rescheduleForm.startsAtLocal"
+                      type="datetime-local"
+                      :disabled="rescheduleBusy"
+                    />
+                    <p v-if="rescheduleErrors.startsAtLocal" class="field-error" role="alert">
+                      {{ rescheduleErrors.startsAtLocal }}
+                    </p>
+                  </div>
+                  <div class="field">
+                    <label for="reschedule-deadline">Prazo para aceitar convites</label>
+                    <input
+                      id="reschedule-deadline"
+                      v-model="rescheduleForm.deadlineLocal"
+                      type="datetime-local"
+                      :disabled="rescheduleBusy"
+                    />
+                    <p v-if="rescheduleErrors.deadlineLocal" class="field-error" role="alert">
+                      {{ rescheduleErrors.deadlineLocal }}
+                    </p>
+                  </div>
+                </div>
+                <p class="muted small">
+                  Os horários são interpretados no fuso do evento. Os convites pendentes (não
+                  aceitos nem revogados) passam a expirar no novo prazo, inclusive os que já haviam
+                  expirado por tempo; aceitos e revogados não mudam. Nenhum e-mail é enviado aos
+                  participantes.
+                </p>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary" :disabled="busy || rescheduleBusy">
+                    {{ rescheduleBusy ? 'Salvando…' : 'Salvar nova data' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost"
+                    :disabled="rescheduleBusy"
+                    @click="closeReschedule"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            </div>
           </section>
 
           <BudgetCard

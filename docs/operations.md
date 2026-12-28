@@ -237,7 +237,13 @@ Staging smoke checklist:
 11. Check the public `/` response has `Cache-Control: public, max-age=300,
 must-revalidate` while `/api/*` stays `no-store` and hashed assets remain
     immutable.
-12. Archive job behavior: trigger it only with disposable staging data; snapshot
+12. Reschedule while collecting: as organizer, use “Alterar data e prazo” to
+    change the event start/deadline (try an earlier deadline too). Verify the
+    new dates for organizer and participants, pending invitations follow the
+    new deadline (including a pending link whose old deadline had passed),
+    consumed/revoked links stay terminal, no email is sent, and the control is
+    hidden for participants and after the draw.
+13. Archive job behavior: trigger it only with disposable staging data; snapshot
     schema version 2 includes budget and hints and purge removes them plus email
     delivery rows.
 
@@ -281,6 +287,10 @@ npx wrangler rollback <deployment-id> --env production
   consistent. It will not send lifecycle notices queued by the newer Worker;
   the cron of the rolled-forward version does. Rolling back does not restore
   superseded assignment pairs (they are intentionally deleted).
+- Event rescheduling (ADR 0017) has no schema migration. Rolling back the
+  Worker/UI is safe: rescheduled times and synced invitation expiries live in
+  existing columns and are read by older Workers. The previous schedule is not
+  retained, and the reschedule endpoint disappears on rollback.
 - Worker rollback is safe for additive or data-preserving schema changes.
   Rolling back to the pre-0002 Worker keeps working because `auth_identities`
   is additive, `oauth_states.provider` has a default, and the new Worker
@@ -425,8 +435,8 @@ fails, the event is **not** hidden. Check logs for
 - Built-in abuse controls: fixed-window rate limits are enforced in the Worker
   and stored in D1 `rate_limit_buckets` (see `worker/http/rate-limit.ts`).
   Anonymous endpoints (`/api/auth/*`, invitation preview/accept) are limited per
-  IP; signed-in actions (event creation, invitation creation/resend, draw,
-  participant exit/removal, assignment-email retry) are limited per user.
+  IP; signed-in actions (event creation/reschedule, invitation creation/resend,
+  draw, participant exit/removal, assignment-email retry) are limited per user.
   Exceeding a limit returns `429` `rate_limited` with a `Retry-After` header.
   Raw IP addresses are never stored, only a SHA-256 digest, and buckets are
   pruned after 24 hours. The IP limits require `CF-Connecting-IP`, which
