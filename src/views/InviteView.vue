@@ -121,12 +121,16 @@ const canAccept = computed(
         </div>
 
         <div v-if="canAccept" class="invite-actions">
+          <p v-if="preview.eventStatus === 'drawn'" class="alert alert-warning small" role="status">
+            O sorteio já foi iniciado: ao entrar, o organizador precisará refazer ou reparar o
+            sorteio antes de confirmar o resultado.
+          </p>
           <button type="button" class="btn btn-primary" :disabled="accepting" @click="accept">
             {{ accepting ? 'Confirmando…' : 'Confirmar participação' }}
           </button>
           <p class="hint">
-            O link pode ser usado uma vez. Após confirmar, o organizador sorteará os nomes depois do
-            prazo; você verá seu amigo secreto aqui e também por e-mail.
+            O link pode ser usado uma vez. Você verá seu amigo secreto aqui e também por e-mail
+            depois que o organizador confirmar o sorteio.
           </p>
         </div>
 

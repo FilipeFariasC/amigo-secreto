@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { MAX_BUDGET_MINOR } from './money'
 
 /** Product limits. Kept small on purpose: this app targets one group per event. */
-export const MIN_PARTICIPANTS = 3
+export const MIN_PARTICIPANTS = 4
 export const MAX_PARTICIPANTS = 100
 export const MAX_PENDING_INVITATIONS = 100
 export const WISHLIST_MAX_LENGTH = 2000
@@ -61,6 +61,19 @@ export const eventSettingsSchema = z
 
 export type EventSettingsInput = z.infer<typeof eventSettingsSchema>
 
+/**
+ * Full schedule snapshot: the reschedule endpoint replaces timezone, event start,
+ * and invitation deadline together, so partial edits cannot leave the wall-clock
+ * values pointing at a different zone by accident.
+ */
+export const eventRescheduleSchema = z.object({
+  timezone: z.string().trim().min(1, 'Choose a timezone.').max(64),
+  startsAtLocal: z.string().regex(LOCAL_DATE_TIME, 'Choose the event date and time.').max(19),
+  deadlineLocal: z.string().regex(LOCAL_DATE_TIME, 'Choose the invitation deadline.').max(19),
+})
+
+export type EventRescheduleInput = z.infer<typeof eventRescheduleSchema>
+
 export const wishlistInputSchema = z.object({
   content: z
     .string()
@@ -79,7 +92,7 @@ export const invitationInputSchema = z.object({
 
 export type InvitationInput = z.infer<typeof invitationInputSchema>
 
-/** Batch removal; `strategy` is required only after the draw. */
+/** Batch removal; `strategy` is optional while the draw is provisional. */
 export const participantRemovalSchema = z.object({
   participantIds: z
     .array(z.uuid('Escolha participantes válidos.'))
@@ -89,6 +102,13 @@ export const participantRemovalSchema = z.object({
 })
 
 export type ParticipantRemovalInput = z.infer<typeof participantRemovalSchema>
+
+/** How an organizer resolves a provisional draw after membership changes. */
+export const drawResolutionSchema = z.object({
+  strategy: z.enum(['redraw', 'repair']),
+})
+
+export type DrawResolutionInput = z.infer<typeof drawResolutionSchema>
 
 export const devLoginSchema = z.object({
   email: z.email().max(254),

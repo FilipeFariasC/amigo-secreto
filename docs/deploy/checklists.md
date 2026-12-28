@@ -77,19 +77,36 @@ evidence (command output or smoke-test result).
 - [ ] Create event with/without BRL range, set a wishlist, verify accepted
       members see it while invitation preview shows only the budget; send
       invitation email, open invite link signed out → Google → confirmation,
-      accept, reopen → already-member alert, draw with >= 3 participants,
+      accept, reopen → already-member alert, draw with >= 4 participants,
       verify sealed-envelope reveal and latest recipient hint, private
-      assignment view verified, settings/budget locked after draw.
-- [ ] Each participant receives a branded HTML FMail assignment email with only
-      their own recipient; organizer summary shows sent counts. Trigger retry
-      with a pending/failed/unknown case: cancel sends nothing; confirm
-      re-checks and never resends sent rows.
-- [ ] Post-draw removal: select participants, try both “Reparar a corrente
-      atual” and “Sortear novamente”, and verify the event keeps a valid single
-      cycle, the revision increments, and new emails are queued. A removal that
-      would leave fewer than three participants is blocked with the cancel hint.
-- [ ] Participant exit while collecting removes access and notifies the
-      organizer; after the draw the leave action is unavailable.
+      assignment view verified, settings/budget locked after draw. Before
+      confirmation, participants already see their assignment but no assignment
+      email is sent and the organizer email summary is absent.
+- [ ] Confirm the draw: each participant receives a branded HTML FMail
+      assignment email with only their own recipient; organizer summary shows
+      sent counts. Trigger retry with a pending/failed/unknown case: cancel
+      sends nothing; confirm re-checks and never resends sent rows. Repeating
+      confirmation is idempotent. After confirmation, reschedule, removal, exit,
+      invitations, draw, and resolve are locked; wishlist edits still work.
+- [ ] Post-draw removal: removing without a strategy leaves the draw stale
+      (`assignmentsStale`) and blocks confirmation without sending assignment
+      emails; removing with “Reparar a corrente atual” or “Sortear novamente”
+      keeps a valid single cycle, increments the revision, and still sends no
+      assignment email until confirmation.
+- [ ] Post-draw personal invitation: creating an open link is rejected; a
+      personal link expires at the event start, its acceptance makes the draw
+      stale, `repair` is rejected after a join, and `redraw` unblocks
+      confirmation.
+- [ ] Cancellation after confirmation suppresses pending assignment emails;
+      cancellation notices still queue once per active non-organizer.
+- [ ] Reschedule while collecting: “Alterar data e prazo” updates the dates for
+      all members, pending invitations follow the new deadline (including an
+      expired-by-time pending link), consumed/revoked links stay terminal, no
+      email is sent, and the control is hidden for participants and after the
+      draw.
+- [ ] Participant exit while collecting or before confirmation removes access
+      and notifies the organizer; after confirmation the leave action returns
+      `leave_closed`.
 - [ ] Cancellation queues one notice per active non-organizer; repeating it
       sends none. Removed members are not recipients.
 - [ ] “Quem começa a presentear?” picks locally, changes on repeat, and resets

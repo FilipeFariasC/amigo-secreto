@@ -123,6 +123,39 @@ export const assertSingleCycle = <T>(pairs: readonly DrawnPair<T>[], items: read
 }
 
 /**
+ * True when `pairs` is exactly one single cycle over `items`: every item gives
+ * once, receives once, nobody gives to themselves, and no pair references
+ * someone outside the list.
+ */
+export const isValidSingleCycle = <T>(
+  pairs: readonly DrawnPair<T>[],
+  items: readonly T[],
+): boolean => {
+  try {
+    assertSingleCycle(pairs, items)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * True when at least one participant in `items` is not part of the existing
+ * assignment pairs (for example, someone joined after the draw).
+ */
+export const hasParticipantOutsideDraw = <T>(
+  pairs: readonly DrawnPair<T>[],
+  items: readonly T[],
+): boolean => {
+  const drawn = new Set<T>()
+  for (const pair of pairs) {
+    drawn.add(pair.giver)
+    drawn.add(pair.receiver)
+  }
+  return items.some((item) => !drawn.has(item))
+}
+
+/**
  * Repairs an existing single-cycle exchange after participants left: each
  * survivor gives to the next survivor in the original cycle, skipping every
  * removed participant. The result stays one cycle over all survivors.

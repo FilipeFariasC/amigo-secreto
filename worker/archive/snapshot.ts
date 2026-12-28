@@ -6,7 +6,7 @@ import { listEventInvitations } from '../data/invitations'
 import { listAcceptedParticipants } from '../data/participants'
 
 export interface EventArchiveSnapshot {
-  schemaVersion: 3
+  schemaVersion: 4
   archivedAt: string
   budget: EventBudget | null
   event: {
@@ -20,6 +20,7 @@ export interface EventArchiveSnapshot {
     status: string
     revealToOrganizer: boolean
     drawnAt: string | null
+    confirmedAt: string | null
     cancelledAt: string | null
     createdAt: string
   }
@@ -69,7 +70,7 @@ export const buildEventSnapshot = async (
   ])
 
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     archivedAt,
     budget: toEventBudget(budgetRow),
     event: {
@@ -83,6 +84,7 @@ export const buildEventSnapshot = async (
       status: event.status,
       revealToOrganizer: event.reveal_to_organizer === 1,
       drawnAt: event.drawn_at,
+      confirmedAt: event.confirmed_at,
       cancelledAt: event.cancelled_at,
       createdAt: event.created_at,
     },

@@ -53,11 +53,12 @@ describe('retention: archive', () => {
     const snapshot = JSON.parse(await (object as R2ObjectBody).text()) as {
       schemaVersion: number
       budget: { currency: string; minMinor: number; maxMinor: number } | null
-      event: { id: string; title: string }
+      event: { id: string; title: string; confirmedAt: string | null }
       participants: Array<{ name: string; wishlist: string | null }>
     }
-    expect(snapshot.schemaVersion).toBe(3)
+    expect(snapshot.schemaVersion).toBe(4)
     expect(snapshot.event.id).toBe(event.id)
+    expect(snapshot.event.confirmedAt).toBeNull()
     expect(snapshot.budget).toEqual({ currency: 'BRL', minMinor: 5000, maxMinor: 10000 })
     expect(snapshot.participants.length).toBeGreaterThanOrEqual(1)
     expect(snapshot.participants.find((p) => p.name === 'Archive Guest')?.wishlist).toBe(

@@ -4,6 +4,8 @@
 - Date: 2026-12-20
 - Relates: ADR 0003 (invitations and draw), ADR 0004 (retention),
   ADR 0008 (assignment email deliveries), ADR 0015 (event cancellation)
+- Amended by: ADR 0018 (event confirmation, deferred emails, post-draw membership
+  changes, minimum four at draw only)
 
 ## Context
 

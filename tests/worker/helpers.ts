@@ -138,6 +138,21 @@ export const joinEvent = async (
   return (await response.json()) as AcceptInvitationResponse
 }
 
+export const drawEvent = async (organizer: TestClient, eventId: string): Promise<void> => {
+  const response = await organizer.post(`/api/events/${eventId}/draw`, {})
+  expect(response.status).toBe(201)
+}
+
+export const confirmEvent = async (
+  organizer: TestClient,
+  eventId: string,
+): Promise<EventDetail> => {
+  const response = await organizer.post(`/api/events/${eventId}/confirm`, {})
+  expect(response.status).toBe(200)
+  const payload = (await response.json()) as { event: EventDetail }
+  return payload.event
+}
+
 export const expireDeadline = async (eventId: string): Promise<void> => {
   await testEnv.DB.prepare('UPDATE events SET invitation_deadline = ? WHERE id = ?')
     .bind(new Date(Date.now() - 60_000).toISOString(), eventId)

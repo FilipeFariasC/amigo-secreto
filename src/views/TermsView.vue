@@ -86,17 +86,25 @@ import {
           Não usar o serviço para spam, assédio, discriminação, fraude ou qualquer conteúdo ilícito.
         </li>
         <li>
-          Entender que o sorteio exige no mínimo três participantes, acontece uma única vez, pode
-          ocorrer antes do prazo quando houver participantes suficientes e encerra os convites
-          pendentes; depois de realizado, não pode ser desfeito ou refeito.
+          Entender que o sorteio exige no mínimo quatro participantes, pode ocorrer antes do prazo
+          quando houver participantes suficientes e encerra os convites pendentes então existentes.
+          O resultado fica visível na página do evento, mas os e-mails só são enviados depois que o
+          organizador confirma o sorteio. Depois da confirmação, o evento fica bloqueado para novas
+          alterações de dados, participantes, convites e sorteio; apenas o cancelamento permanece
+          disponível.
+        </li>
+        <li>
+          Entender que mudanças de participantes (entrada, saída ou remoção) depois do sorteio
+          deixam o sorteio pendente até que o organizador refaça ou repare os nomes, e que um novo
+          sorteio pode ser necessário antes da confirmação.
         </li>
         <li>
           Escolher com cuidado se o mapa completo de atribuições será exibido ao organizador. Essa
           opção fica bloqueada após o sorteio.
         </li>
         <li>
-          Remover participantes apenas antes do sorteio, quando necessário, e não inserir dados
-          sensíveis ou desnecessários nos campos do evento.
+          Gerenciar participantes antes da confirmação do sorteio, quando necessário, e não inserir
+          dados sensíveis ou desnecessários nos campos do evento.
         </li>
       </ul>
     </section>
@@ -131,10 +139,11 @@ import {
         convite. O organizador é responsável por conferir os destinatários e o prazo.
       </p>
       <p>
-        Depois do sorteio, cada participante recebe por e-mail apenas o nome da pessoa que vai
-        presentear e o link do evento; pistas e o mapa completo de atribuições não são enviados por
-        e-mail. Uma falha no envio não desfaz o sorteio, e o organizador pode verificar e reenviar
-        e-mails pendentes ou falhos pela página do evento.
+        O resultado do sorteio fica visível na página do evento assim que os nomes são sorteados.
+        Depois que o organizador confirma o sorteio, cada participante recebe por e-mail apenas o
+        nome da pessoa que vai presentear e o link do evento; pistas e o mapa completo de
+        atribuições não são enviados por e-mail. Uma falha no envio não desfaz o sorteio, e o
+        organizador pode verificar e reenviar e-mails pendentes ou falhos pela página do evento.
       </p>
     </section>
 

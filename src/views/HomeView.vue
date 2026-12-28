@@ -80,8 +80,9 @@ const primaryLabel = computed(() =>
             <span class="step-number" aria-hidden="true">03</span>
             <h3>Abra seu envelope</h3>
             <p class="muted">
-              Depois do prazo, o organizador faz o sorteio uma única vez. Cada pessoa descobre
-              apenas o próprio amigo secreto.
+              Quando houver participantes suficientes, o organizador sorteia os nomes. Cada pessoa
+              descobre apenas o próprio amigo secreto; os e-mails saem depois que o organizador
+              confirma o sorteio.
             </p>
           </article>
         </div>

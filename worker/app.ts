@@ -14,6 +14,7 @@ import { problem } from './http/responses'
 import { applySecurityHeaders, assertTrustedOrigin } from './http/security'
 import {
   cancelEventHandler,
+  confirmEventHandler,
   createEventHandler,
   createInvitationHandler,
   drawNamesHandler,
@@ -23,10 +24,12 @@ import {
   removeParticipantHandler,
   removeParticipantsHandler,
   leaveEventHandler,
+  rescheduleEventHandler,
+  resolveAssignmentsHandler,
   resendInvitationEmailHandler,
+  retryAssignmentEmailsHandler,
   revokeInvitationHandler,
   rotateInvitationLinkHandler,
-  retryAssignmentEmailsHandler,
   updateEventSettingsHandler,
   updateWishlistHandler,
 } from './api/events'
@@ -66,6 +69,7 @@ const routes: Route[] = [
     pattern: '/api/events/:eventId/settings',
     handler: updateEventSettingsHandler,
   },
+  { method: 'POST', pattern: '/api/events/:eventId/reschedule', handler: rescheduleEventHandler },
   { method: 'PUT', pattern: '/api/events/:eventId/wishlist', handler: updateWishlistHandler },
   { method: 'POST', pattern: '/api/events/:eventId/invitations', handler: createInvitationHandler },
   { method: 'GET', pattern: '/api/events/:eventId/invitations', handler: listInvitationsHandler },
@@ -96,6 +100,12 @@ const routes: Route[] = [
   },
   { method: 'POST', pattern: '/api/events/:eventId/leave', handler: leaveEventHandler },
   { method: 'POST', pattern: '/api/events/:eventId/draw', handler: drawNamesHandler },
+  {
+    method: 'POST',
+    pattern: '/api/events/:eventId/draw/resolve',
+    handler: resolveAssignmentsHandler,
+  },
+  { method: 'POST', pattern: '/api/events/:eventId/confirm', handler: confirmEventHandler },
   {
     method: 'POST',
     pattern: '/api/events/:eventId/assignment-emails/retry',
