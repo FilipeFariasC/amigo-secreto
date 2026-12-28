@@ -41,13 +41,13 @@ export const findDrawByEvent = async (db: D1Database, eventId: string): Promise<
   db.prepare('SELECT * FROM draws WHERE event_id = ?').bind(eventId).first<DrawRow>()
 
 /**
- * Draw row, assignments and event status change are committed together.
+ * Draw row, assignments, invitation revocation, and event status change are
+ * committed together. Assignment emails are NOT queued or sent here: the
+ * organizer releases them by confirming the draw (`confirmEventDraw`).
  * Unique constraints on draws.event_id and assignments make retries safe.
  */
 export const commitDraw = async (db: D1Database, draw: NewDraw): Promise<void> => {
-  const assignmentIds = draw.pairs.map(() => crypto.randomUUID())
-
-  const assignmentStatements = draw.pairs.map((pair, index) =>
+  const assignmentStatements = draw.pairs.map((pair) =>
     db
       .prepare(
         `INSERT INTO assignments
@@ -55,23 +55,12 @@ export const commitDraw = async (db: D1Database, draw: NewDraw): Promise<void> =
          VALUES (?, ?, ?, ?, ?)`,
       )
       .bind(
-        assignmentIds[index],
+        crypto.randomUUID(),
         draw.id,
         draw.eventId,
         pair.giverParticipantId,
         pair.receiverParticipantId,
       ),
-  )
-
-  const deliveryStatements = assignmentIds.map((assignmentId) =>
-    db
-      .prepare(
-        `INSERT INTO assignment_email_deliveries
-           (assignment_id, event_id, status, idempotency_key, attempt_number, attempts,
-            created_at, updated_at)
-         VALUES (?, ?, 'pending', ?, 1, 0, ?, ?)`,
-      )
-      .bind(assignmentId, draw.eventId, `assignment-email:${assignmentId}:1`, draw.now, draw.now),
   )
 
   const statements: D1PreparedStatement[] = [
@@ -84,8 +73,9 @@ export const commitDraw = async (db: D1Database, draw: NewDraw): Promise<void> =
       )
       .bind(draw.id, draw.eventId, draw.createdBy, draw.now, draw.participantCount, draw.now),
     ...assignmentStatements,
-    ...deliveryStatements,
-    // Drawing closes the event: unused invitations can no longer be accepted.
+    // Drawing closes the pre-draw invitations: unused links can no longer be
+    // accepted. The organizer may create new personal invitations while the
+    // draw is provisional (before confirmation).
     db
       .prepare(
         `UPDATE invitations SET revoked_at = ?, revoke_reason = 'event_drawn'
@@ -96,6 +86,76 @@ export const commitDraw = async (db: D1Database, draw: NewDraw): Promise<void> =
   ]
 
   await db.batch(statements)
+}
+
+export interface ConfirmDrawInput {
+  eventId: string
+  confirmedAt: string
+  now: string
+  expectedRevision: number
+  expectedAcceptedCount: number
+}
+
+/**
+ * Confirms the provisional draw in one guarded batch: the event gets
+ * `confirmed_at`, active invitations are revoked, and one pending assignment
+ * email delivery row is queued per current assignment. Every statement repeats
+ * the confirmation timestamp guard, so a racing join, exit, resolve, cancel,
+ * or duplicate confirmation leaves no partial rows. Returns the number of
+ * event rows updated.
+ */
+export const confirmEventDraw = async (
+  db: D1Database,
+  input: ConfirmDrawInput,
+): Promise<number> => {
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE events
+            SET confirmed_at = ?, updated_at = ?
+          WHERE id = ? AND status = 'drawn' AND confirmed_at IS NULL AND cancelled_at IS NULL
+            AND EXISTS (
+              SELECT 1 FROM draws WHERE event_id = ? AND revision = ?
+            )
+            AND (
+              SELECT COUNT(*) FROM participants
+              WHERE event_id = ? AND status = 'accepted'
+            ) = ?`,
+      )
+      .bind(
+        input.confirmedAt,
+        input.now,
+        input.eventId,
+        input.eventId,
+        input.expectedRevision,
+        input.eventId,
+        input.expectedAcceptedCount,
+      ),
+    db
+      .prepare(
+        `UPDATE invitations
+            SET revoked_at = ?, revoke_reason = 'event_confirmed'
+          WHERE event_id = ? AND consumed_at IS NULL AND revoked_at IS NULL
+            AND EXISTS (SELECT 1 FROM events WHERE id = ? AND confirmed_at = ?)`,
+      )
+      .bind(input.now, input.eventId, input.eventId, input.confirmedAt),
+    db
+      .prepare(
+        `INSERT INTO assignment_email_deliveries
+           (assignment_id, event_id, status, idempotency_key, attempt_number, attempts,
+            created_at, updated_at)
+         SELECT a.id, a.event_id, 'pending', 'assignment-email:' || a.id || ':1', 1, 0, ?, ?
+         FROM assignments a
+         WHERE a.event_id = ?
+           AND EXISTS (SELECT 1 FROM events WHERE id = ? AND confirmed_at = ?)
+           AND NOT EXISTS (
+             SELECT 1 FROM assignment_email_deliveries d WHERE d.assignment_id = a.id
+           )`,
+      )
+      .bind(input.now, input.now, input.eventId, input.eventId, input.confirmedAt),
+  ])
+
+  return results[0]?.meta?.changes ?? 0
 }
 
 export const deleteDraw = async (db: D1Database, drawId: string): Promise<void> => {
@@ -189,10 +249,14 @@ export interface SupersedeDrawInput {
 }
 
 /**
- * Replaces the current draw with a new revision after participants were
- * removed. Every statement is guarded on the revision transition, so a
- * concurrent draw, removal, or cancellation makes the whole batch a no-op
- * instead of leaving a partially updated assignment graph.
+ * Replaces the current draw with a new revision, optionally removing
+ * participants in the same batch. Used while the draw is provisional only:
+ * a confirmed event is frozen. Assignment emails are not queued here; they
+ * are created when the organizer confirms the draw.
+ *
+ * Every statement is guarded on the revision transition, so a concurrent draw,
+ * removal, resolve, confirmation, or cancellation makes the whole batch a
+ * no-op instead of leaving a partially updated assignment graph.
  */
 export const supersedeDraw = async (
   db: D1Database,
@@ -206,8 +270,6 @@ export const supersedeDraw = async (
   // Unique to this batch. Guards cannot use the revision alone: a stale
   // request can observe the revision another request just advanced to.
   const transitionId = crypto.randomUUID()
-
-  const assignmentIds = input.pairs.map(() => crypto.randomUUID())
 
   const ownsTransition = `EXISTS (
     SELECT 1 FROM draws
@@ -223,7 +285,8 @@ export const supersedeDraw = async (
          WHERE event_id = ? AND revision = ?
            AND EXISTS (
              SELECT 1 FROM events
-             WHERE id = ? AND status = 'drawn' AND cancelled_at IS NULL
+             WHERE id = ? AND status = 'drawn' AND confirmed_at IS NULL
+               AND cancelled_at IS NULL
                AND (
                  SELECT COUNT(*) FROM participants
                  WHERE event_id = ? AND status = 'accepted'
@@ -272,42 +335,46 @@ export const supersedeDraw = async (
     db
       .prepare(`DELETE FROM assignments WHERE event_id = ? AND ${ownsTransition}`)
       .bind(input.eventId, input.eventId, nextRevision, transitionId),
-    db
-      .prepare(
-        `UPDATE participants
-         SET status = 'removed', removed_at = ?, removal_reason = 'removed_by_organizer'
-         WHERE event_id = ? AND id IN (${removedPlaceholders})
-           AND status = 'accepted' AND role = 'participant'
-           AND ${ownsTransition}
-           AND (
-             SELECT COUNT(*) FROM participants
-             WHERE event_id = ? AND id IN (${removedPlaceholders})
-               AND status = 'accepted' AND role = 'participant'
-           ) = ?`,
-      )
-      .bind(
-        input.now,
-        input.eventId,
-        ...input.removedParticipantIds,
-        input.eventId,
-        nextRevision,
-        transitionId,
-        input.eventId,
-        ...input.removedParticipantIds,
-        removedCount,
-      ),
-    ...input.removedParticipantIds.map((participantId) =>
-      enqueueParticipantRemovedStatement(db, {
-        eventId: input.eventId,
-        participantId,
-        removedAt: input.now,
-        now: input.now,
-      }),
-    ),
   ]
 
-  input.pairs.forEach((pair, index) => {
-    const assignmentId = assignmentIds[index] as string
+  if (removedCount > 0) {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE participants
+           SET status = 'removed', removed_at = ?, removal_reason = 'removed_by_organizer'
+           WHERE event_id = ? AND id IN (${removedPlaceholders})
+             AND status = 'accepted' AND role = 'participant'
+             AND ${ownsTransition}
+             AND (
+               SELECT COUNT(*) FROM participants
+               WHERE event_id = ? AND id IN (${removedPlaceholders})
+                 AND status = 'accepted' AND role = 'participant'
+             ) = ?`,
+        )
+        .bind(
+          input.now,
+          input.eventId,
+          ...input.removedParticipantIds,
+          input.eventId,
+          nextRevision,
+          transitionId,
+          input.eventId,
+          ...input.removedParticipantIds,
+          removedCount,
+        ),
+      ...input.removedParticipantIds.map((participantId) =>
+        enqueueParticipantRemovedStatement(db, {
+          eventId: input.eventId,
+          participantId,
+          removedAt: input.now,
+          now: input.now,
+        }),
+      ),
+    )
+  }
+
+  input.pairs.forEach((pair) => {
     statements.push(
       db
         .prepare(
@@ -326,7 +393,7 @@ export const supersedeDraw = async (
              )`,
         )
         .bind(
-          assignmentId,
+          crypto.randomUUID(),
           input.eventId,
           pair.giverParticipantId,
           pair.receiverParticipantId,
@@ -337,22 +404,6 @@ export const supersedeDraw = async (
           input.eventId,
           pair.receiverParticipantId,
           input.eventId,
-        ),
-      db
-        .prepare(
-          `INSERT INTO assignment_email_deliveries
-             (assignment_id, event_id, status, idempotency_key, attempt_number,
-              attempts, created_at, updated_at)
-           SELECT ?, ?, 'pending', ?, 1, 0, ?, ?
-           WHERE EXISTS (SELECT 1 FROM assignments WHERE id = ?)`,
-        )
-        .bind(
-          assignmentId,
-          input.eventId,
-          `assignment-email:${assignmentId}:1`,
-          input.now,
-          input.now,
-          assignmentId,
         ),
     )
   })

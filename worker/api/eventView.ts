@@ -2,12 +2,18 @@ import { INVITATION_EMAIL_RESEND_COOLDOWN_MS } from '../../shared/contracts'
 import type { EventDetail, EventInvitation, EventParticipant } from '../../shared/types'
 import { findAssignmentEmailSummary } from '../data/assignmentEmails'
 import type { EventRow } from '../data/events'
-import { findDrawByEvent, findAssignmentForParticipant, listAssignments } from '../data/draws'
+import {
+  findDrawByEvent,
+  findAssignmentForParticipant,
+  listAssignmentPairs,
+  listAssignments,
+} from '../data/draws'
 import { findEventBudget, listWishlistsForEvent, toEventBudget } from '../data/gifts'
 import type { InvitationRow } from '../data/invitations'
 import { listEventInvitations } from '../data/invitations'
 import type { ParticipantWithUser } from '../data/participants'
 import { listAcceptedParticipants } from '../data/participants'
+import { hasParticipantOutsideDraw, isValidSingleCycle } from '../domain/draw'
 import { effectiveEventStatus } from '../domain/eventLifecycle'
 import { drawBlocker, invitationStatusLabel, MIN_DRAW_PARTICIPANTS } from '../domain/rules'
 import type { Env } from '../env'
@@ -74,8 +80,8 @@ export const buildEventDetail = async (options: {
     listWishlistsForEvent(env.DB, event.id),
   ])
   const organizer = participants.find((participant) => participant.role === 'organizer')
-  // Cancellation is stored in cancelled_at; everything below reasons about the
-  // effective status so a cancelled event behaves as a terminal state.
+  // Cancellation and confirmation are stored as timestamp overlays; everything
+  // below reasons about the effective status.
   const status = effectiveEventStatus(event)
 
   const blocker = drawBlocker({
@@ -84,10 +90,27 @@ export const buildEventDetail = async (options: {
   })
 
   const draw = await findDrawByEvent(env.DB, event.id)
-  const isDrawn = status === 'drawn'
+  const drawVisible = status === 'drawn' || status === 'confirmed'
   const deadlinePassed = new Date(event.invitation_deadline).getTime() <= now.getTime()
+  const startsAtPassed = new Date(event.starts_at).getTime() <= now.getTime()
 
-  const myAssignmentRow = isDrawn
+  // Staleness is only meaningful while the draw is provisional: joining,
+  // leaving, or removing participants invalidates the assignment structure
+  // until the organizer redraws or repairs it.
+  const pairs =
+    status === 'drawn' && draw
+      ? (await listAssignmentPairs(env.DB, event.id)).map((pair) => ({
+          giver: pair.giver,
+          receiver: pair.receiver,
+        }))
+      : []
+  const acceptedIds = participants.map((participant) => participant.id)
+  const assignmentsStale =
+    status === 'drawn' && draw !== null && !isValidSingleCycle(pairs, acceptedIds)
+  const hasJoiner =
+    status === 'drawn' && draw !== null && hasParticipantOutsideDraw(pairs, acceptedIds)
+
+  const myAssignmentRow = drawVisible
     ? await findAssignmentForParticipant(env.DB, event.id, membership.id)
     : null
   const myAssignment = myAssignmentRow
@@ -99,7 +122,7 @@ export const buildEventDetail = async (options: {
     : null
 
   const assignmentRows =
-    isOrganizer && event.reveal_to_organizer === 1 && isDrawn
+    isOrganizer && event.reveal_to_organizer === 1 && drawVisible
       ? await listAssignments(env.DB, event.id)
       : null
   const assignments = assignmentRows
@@ -112,8 +135,12 @@ export const buildEventDetail = async (options: {
     : null
 
   const invitations = isOrganizer ? await listEventInvitations(env.DB, event.id) : null
+  // Assignment emails are only released after confirmation, so the organizer
+  // only sees delivery counts from then on.
   const assignmentEmails =
-    isOrganizer && isDrawn ? await findAssignmentEmailSummary(env.DB, event.id) : null
+    isOrganizer && status === 'confirmed'
+      ? await findAssignmentEmailSummary(env.DB, event.id)
+      : null
 
   return {
     id: event.id,
@@ -124,6 +151,7 @@ export const buildEventDetail = async (options: {
     startsAt: event.starts_at,
     deadline: event.invitation_deadline,
     status,
+    confirmedAt: event.confirmed_at,
     revealToOrganizer: event.reveal_to_organizer === 1,
     showGroupHints: event.show_group_hints === 1,
     budget: toEventBudget(budgetRow),
@@ -150,18 +178,29 @@ export const buildEventDetail = async (options: {
           strategy: draw.strategy,
         }
       : null,
+    assignmentsStale,
     assignmentEmails,
     myAssignment,
     assignments,
     permissions: {
-      canInvite: isOrganizer && status === 'collecting' && !deadlinePassed,
+      canInvite:
+        isOrganizer &&
+        ((status === 'collecting' && !deadlinePassed) || (status === 'drawn' && !startsAtPassed)),
       canDraw: isOrganizer && blocker === null,
       canRemoveParticipants: isOrganizer && (status === 'collecting' || status === 'drawn'),
       canChangeSettings: isOrganizer && status === 'collecting',
       canReschedule: isOrganizer && status === 'collecting',
-      canRevealAssignments: isOrganizer && isDrawn && event.reveal_to_organizer === 1,
+      canConfirm: isOrganizer && status === 'drawn' && draw !== null && !assignmentsStale,
+      canResolveAssignments: isOrganizer && status === 'drawn' && draw !== null,
+      canRepairAssignments:
+        isOrganizer &&
+        status === 'drawn' &&
+        draw !== null &&
+        !hasJoiner &&
+        participants.length >= 2,
+      canRevealAssignments: isOrganizer && drawVisible && event.reveal_to_organizer === 1,
       canCancel: isOrganizer && event.cancelled_at === null,
-      canLeave: !isOrganizer && status === 'collecting',
+      canLeave: !isOrganizer && (status === 'collecting' || status === 'drawn'),
     },
     drawReadiness: {
       acceptedCount: participants.length,

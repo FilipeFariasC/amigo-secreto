@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-19
 - Supersedes: ADR 0003, draw eligibility clause ("deadline passed")
+- Amended by: ADR 0018 (event confirmation, deferred emails, post-draw personal invitations)
 
 ## Context
 

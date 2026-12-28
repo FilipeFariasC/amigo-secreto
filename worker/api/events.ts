@@ -1,4 +1,5 @@
 import {
+  drawResolutionSchema,
   eventInputSchema,
   eventRescheduleSchema,
   eventSettingsSchema,
@@ -28,7 +29,13 @@ import {
   updateEventSchedule,
   updateEventSettings,
 } from '../data/events'
-import { commitDraw, findDrawByEvent, listAssignmentPairs, supersedeDraw } from '../data/draws'
+import {
+  commitDraw,
+  confirmEventDraw,
+  findDrawByEvent,
+  listAssignmentPairs,
+  supersedeDraw,
+} from '../data/draws'
 import { saveParticipantWishlist } from '../data/gifts'
 import {
   countPendingInvitations,
@@ -49,11 +56,18 @@ import {
   listAcceptedParticipants,
   listEventParticipants,
   removeParticipant,
-  removeParticipantsBeforeDraw,
+  removeParticipantsWithoutRedraw,
 } from '../data/participants'
-import { assertSingleCycle, createCryptoRandom, drawAssignments, repairCycle } from '../domain/draw'
+import {
+  assertSingleCycle,
+  createCryptoRandom,
+  drawAssignments,
+  hasParticipantOutsideDraw,
+  isValidSingleCycle,
+  repairCycle,
+} from '../domain/draw'
 import { CANCELLATION_REVOKE_REASON, effectiveEventStatus } from '../domain/eventLifecycle'
-import { drawBlocker } from '../domain/rules'
+import { drawBlocker, invitationWindow } from '../domain/rules'
 import { MIN_DRAW_PARTICIPANTS } from '../domain/rules'
 import { planScheduleChange } from '../domain/schedule'
 import { InvalidLocalTimeError, zonedDateTimeToUtc } from '../domain/time'
@@ -195,7 +209,7 @@ export const cancelEventHandler = async (context: RequestContext): Promise<Respo
     )
   }
 
-  if (changed > 0) queueEmailDeliveries(context, access.event.id, now, { assignment: false })
+  if (changed > 0) queueEmailDeliveries(context, access.event.id, now)
 
   const event = await findEvent(context.env.DB, access.event.id)
   if (!event) throw notFound('event_not_found', 'Event not found.')
@@ -409,11 +423,12 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
       'An open invitation link cannot carry an email address.',
     )
   }
-  if (access.event.status !== 'collecting') {
+  const window = invitationWindow(access.event, now)
+  if (window === 'closed') {
     throw conflict('invitations_closed', 'This event is no longer collecting invitations.')
   }
-  if (new Date(access.event.invitation_deadline).getTime() <= now.getTime()) {
-    throw conflict('invitations_closed', 'The invitation deadline has passed.')
+  if (window === 'post_draw' && kind === 'open') {
+    throw conflict('invitations_closed', 'Open invitation links are not available after the draw.')
   }
   if (kind === 'open' && (await findOpenInvitationByEvent(env.DB, access.event.id))) {
     throw conflict(
@@ -471,7 +486,7 @@ export const createInvitationHandler = async (context: RequestContext): Promise<
       idempotencyKey,
       eventTitle: access.event.title,
       organizerName: access.membership.name,
-      deadline: access.event.invitation_deadline,
+      deadline: window === 'post_draw' ? access.event.starts_at : access.event.invitation_deadline,
       timezone: access.event.timezone,
       now,
     })
@@ -509,6 +524,16 @@ export const resendInvitationEmailHandler = async (context: RequestContext): Pro
   if (invitation.consumed_at || invitation.revoked_at) {
     throw conflict('invitation_not_available', 'This invitation has already been used or revoked.')
   }
+
+  const now = new Date()
+  const window = invitationWindow(access.event, now)
+  if (window === 'closed') {
+    throw conflict('invitations_closed', 'This event is no longer collecting invitations.')
+  }
+  if (window === 'post_draw' && invitation.kind !== 'personal') {
+    throw conflict('invitations_closed', 'Open invitation links are not available after the draw.')
+  }
+
   if (invitation.email_status === 'failed') {
     throw conflict(
       'email_delivery_rejected',
@@ -516,7 +541,6 @@ export const resendInvitationEmailHandler = async (context: RequestContext): Pro
     )
   }
 
-  const now = new Date()
   if (invitation.email_last_attempt_at) {
     const resendAvailableAt = new Date(
       new Date(invitation.email_last_attempt_at).getTime() + INVITATION_EMAIL_RESEND_COOLDOWN_MS,
@@ -550,7 +574,7 @@ export const resendInvitationEmailHandler = async (context: RequestContext): Pro
     idempotencyKey: `invitation:${invitation.id}:${attempt}`,
     eventTitle: access.event.title,
     organizerName: access.membership.name,
-    deadline: access.event.invitation_deadline,
+    deadline: invitation.expires_at,
     timezone: access.event.timezone,
     now,
   })
@@ -586,11 +610,12 @@ export const rotateInvitationLinkHandler = async (context: RequestContext): Prom
   if (new Date(invitation.expires_at).getTime() <= now.getTime()) {
     throw gone('invitation_expired', 'This invitation has expired.')
   }
-  if (access.event.status !== 'collecting') {
+  const window = invitationWindow(access.event, now)
+  if (window === 'closed') {
     throw conflict('invitations_closed', 'This event is no longer collecting invitations.')
   }
-  if (new Date(access.event.invitation_deadline).getTime() <= now.getTime()) {
-    throw conflict('invitations_closed', 'The invitation deadline has passed.')
+  if (window === 'post_draw' && invitation.kind !== 'personal') {
+    throw conflict('invitations_closed', 'Open invitation links are not available after the draw.')
   }
 
   const token = randomToken(32)
@@ -623,6 +648,9 @@ export const revokeInvitationHandler = async (context: RequestContext): Promise<
   const invitations = await listEventInvitations(context.env.DB, access.event.id)
   const invitation = invitations.find((row) => row.id === context.params.invitationId)
   if (!invitation) throw notFound('invitation_not_found', 'Invitation not found.')
+  if (access.event.status === 'drawn' && access.event.confirmed_at !== null) {
+    throw conflict('invitations_closed', 'Invitations are closed for confirmed events.')
+  }
 
   const changed = await revokeInvitation(
     context.env.DB,
@@ -643,8 +671,12 @@ export const removeParticipantHandler = async (context: RequestContext): Promise
   requireOrganizer(access)
   requireActiveEvent(access)
 
-  if (access.event.status !== 'collecting') {
-    throw conflict('removal_closed', 'Participants can only be removed before names are drawn.')
+  const status = effectiveEventStatus(access.event)
+  if (status !== 'collecting' && status !== 'drawn') {
+    throw conflict(
+      'removal_closed',
+      'Participants can only be removed before the draw is confirmed.',
+    )
   }
 
   const participant = await findParticipant(
@@ -668,13 +700,14 @@ export const removeParticipantHandler = async (context: RequestContext): Promise
     throw conflict('participant_not_active', 'This participant is no longer active.')
   }
 
-  queueEmailDeliveries(context, access.event.id, now, { assignment: false })
+  queueEmailDeliveries(context, access.event.id, now)
   return empty(204)
 }
 
 /**
- * A non-organizer leaves while the event is collecting. Organizers cannot
- * leave: they must cancel the event instead.
+ * A non-organizer leaves while the event is collecting or while the draw is
+ * provisional. After confirmation leaving is closed. Organizers cannot leave:
+ * they must cancel the event instead.
  */
 export const leaveEventHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
@@ -683,8 +716,9 @@ export const leaveEventHandler = async (context: RequestContext): Promise<Respon
   if (access.membership.role === 'organizer') {
     throw badRequest('cannot_leave_organizer', 'The organizer cannot leave the event.')
   }
-  if (access.event.status !== 'collecting') {
-    throw conflict('leave_closed', 'You can only leave before names are drawn.')
+  const status = effectiveEventStatus(access.event)
+  if (status !== 'collecting' && status !== 'drawn') {
+    throw conflict('leave_closed', 'You can only leave before the draw is confirmed.')
   }
   await enforceUserRateLimit(context, RATE_LIMITS.participantLeave, access.user.id)
 
@@ -698,14 +732,16 @@ export const leaveEventHandler = async (context: RequestContext): Promise<Respon
     throw conflict('participant_not_active', 'This membership is no longer active.')
   }
 
-  queueEmailDeliveries(context, access.event.id, now, { assignment: false })
+  queueEmailDeliveries(context, access.event.id, now)
   return empty(204)
 }
 
 /**
- * Batch organizer removal. Before the draw it only removes memberships. After
- * the draw it also supersedes the current assignments, either with a fresh
- * draw or by repairing the existing cycle around the removed participants.
+ * Batch organizer removal. Before the draw it only removes memberships. While
+ * the draw is provisional it removes memberships and, when `strategy` is
+ * supplied, atomically redraws or repairs the cycle; without a strategy the
+ * draw becomes stale and the organizer resolves it later. After confirmation
+ * the event is frozen.
  */
 export const removeParticipantsHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
@@ -721,18 +757,22 @@ export const removeParticipantsHandler = async (context: RequestContext): Promis
   const now = new Date()
   const nowIso = now.toISOString()
   const event = access.event
+  const status = effectiveEventStatus(event)
 
   if (event.status === 'drawing') {
     throw conflict('removal_closed', 'Wait for the running draw to finish.')
   }
+  if (status !== 'collecting' && status !== 'drawn') {
+    throw conflict('removal_closed', 'Participants cannot be removed in this event state.')
+  }
 
-  if (event.status === 'collecting') {
+  if (status === 'collecting') {
     if (input.strategy !== undefined) {
       throw badRequest('strategy_not_applicable', 'A removal strategy only applies after the draw.')
     }
     await validateRemovableParticipants(context.env.DB, event.id, input.participantIds)
 
-    const changed = await removeParticipantsBeforeDraw(context.env.DB, {
+    const changed = await removeParticipantsWithoutRedraw(context.env.DB, {
       eventId: event.id,
       participantIds: input.participantIds,
       now: nowIso,
@@ -741,47 +781,41 @@ export const removeParticipantsHandler = async (context: RequestContext): Promis
       throw conflict('participant_not_active', 'One of these participants is no longer active.')
     }
 
-    queueEmailDeliveries(context, event.id, now, { assignment: false })
+    queueEmailDeliveries(context, event.id, now)
     return respondWithEventDetail(context, now)
   }
 
-  if (event.status !== 'drawn') {
-    throw conflict('removal_closed', 'Participants cannot be removed in this event state.')
-  }
+  await validateRemovableParticipants(context.env.DB, event.id, input.participantIds)
+
   if (input.strategy === undefined) {
-    throw badRequest(
-      'strategy_required',
-      'Choose whether to redraw all names or repair the existing exchange.',
-    )
+    const changed = await removeParticipantsWithoutRedraw(context.env.DB, {
+      eventId: event.id,
+      participantIds: input.participantIds,
+      now: nowIso,
+    })
+    if (changed === 0) {
+      throw conflict('participant_not_active', 'One of these participants is no longer active.')
+    }
+
+    queueEmailDeliveries(context, event.id, now)
+    return respondWithEventDetail(context, now)
   }
 
   const draw = await findDrawByEvent(context.env.DB, event.id)
   if (!draw) throw conflict('draw_not_completed', 'Names have not been drawn yet.')
 
   const participants = await listAcceptedParticipants(context.env.DB, event.id)
-  await validateRemovableParticipants(context.env.DB, event.id, input.participantIds)
-
-  if (participants.length - input.participantIds.length < MIN_DRAW_PARTICIPANTS) {
-    throw conflict(
-      'not_enough_participants',
-      'At least three participants must remain after removal. Cancel the event instead.',
-    )
-  }
-
   const removed = new Set(input.participantIds)
   const survivors = participants.filter((participant) => !removed.has(participant.id))
   const survivorIds = survivors.map((participant) => participant.id)
+  const currentPairs = await listAssignmentPairs(context.env.DB, event.id)
+  const drawnPairs = currentPairs.map((pair) => ({ giver: pair.giver, receiver: pair.receiver }))
 
-  const pairs =
-    input.strategy === 'redraw'
-      ? drawAssignments(survivorIds, createCryptoRandom())
-      : repairCycle(
-          (await listAssignmentPairs(context.env.DB, event.id)).map((pair) => ({
-            giver: pair.giver,
-            receiver: pair.receiver,
-          })),
-          input.participantIds,
-        )
+  const pairs = resolvePairsForStrategy({
+    strategy: input.strategy,
+    survivorIds,
+    drawnPairs,
+  })
   assertSingleCycle(pairs, survivorIds)
 
   const superseded = await supersedeDraw(context.env.DB, {
@@ -807,7 +841,7 @@ export const removeParticipantsHandler = async (context: RequestContext): Promis
     )
   }
 
-  queueEmailDeliveries(context, event.id, now, { assignment: true })
+  queueEmailDeliveries(context, event.id, now)
   return respondWithEventDetail(context, now)
 }
 
@@ -862,10 +896,7 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
     // still collecting, so this snapshot cannot change while we draw.
     const eligible = await listAcceptedParticipants(env.DB, event.id)
     if (eligible.length < MIN_DRAW_PARTICIPANTS) {
-      throw conflict(
-        'not_enough_participants',
-        'At least three accepted participants are required.',
-      )
+      throw conflict('not_enough_participants', 'At least four accepted participants are required.')
     }
 
     const pairs = drawAssignments(
@@ -885,22 +916,8 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
       })),
     })
 
-    context.executionCtx.waitUntil(
-      deliverDueAssignmentEmails(env, {
-        now,
-        eventId: event.id,
-        limit: MAX_PARTICIPANTS,
-      }).catch((error: unknown) => {
-        console.error(
-          JSON.stringify({
-            level: 'error',
-            event: 'assignment_email_delivery_error',
-            name: error instanceof Error ? error.name : 'unknown',
-          }),
-        )
-      }),
-    )
-
+    // Assignment emails are only released when the organizer confirms the
+    // draw (confirmEventHandler); nothing is sent here.
     return json({ draw: { drawnAt: nowIso, participantCount: eligible.length } }, { status: 201 })
   } catch (error) {
     const existing = await findDrawByEvent(env.DB, event.id)
@@ -912,6 +929,202 @@ export const drawNamesHandler = async (context: RequestContext): Promise<Respons
   }
 }
 
+/**
+ * Confirms a provisional draw: from that point the event is frozen and the
+ * assignment emails are released. Repeating it on an already-confirmed event
+ * is an idempotent no-op.
+ */
+export const confirmEventHandler = async (context: RequestContext): Promise<Response> => {
+  const { env } = context
+  const access = await requireEventAccess(context)
+  requireOrganizer(access)
+  requireActiveEvent(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.confirmDraw, access.user.id)
+
+  const now = new Date()
+  const nowIso = now.toISOString()
+
+  if (access.event.confirmed_at) {
+    return respondWithEventDetail(context, now)
+  }
+  if (access.event.status !== 'drawn') {
+    throw conflict('confirmation_not_available', 'Names have not been drawn yet.')
+  }
+
+  const draw = await findDrawByEvent(env.DB, access.event.id)
+  if (!draw) throw conflict('confirmation_not_available', 'Names have not been drawn yet.')
+
+  const participants = await listAcceptedParticipants(env.DB, access.event.id)
+  const pairs = await listAssignmentPairs(env.DB, access.event.id)
+  const valid = isValidSingleCycle(
+    pairs.map((pair) => ({ giver: pair.giver, receiver: pair.receiver })),
+    participants.map((participant) => participant.id),
+  )
+  if (!valid) {
+    throw conflict(
+      'assignment_structure_stale',
+      'Participants changed after the draw. Redraw or repair the names before confirming.',
+    )
+  }
+
+  const changed = await confirmEventDraw(env.DB, {
+    eventId: access.event.id,
+    confirmedAt: nowIso,
+    now: nowIso,
+    expectedRevision: draw.revision,
+    expectedAcceptedCount: participants.length,
+  })
+
+  if (changed === 0) {
+    const latest = await findEvent(env.DB, access.event.id)
+    if (latest?.cancelled_at) {
+      throw conflict('event_cancelled', 'This event was cancelled.')
+    }
+    if (latest?.confirmed_at) {
+      return respondWithEventDetail(context, now)
+    }
+    const latestParticipants = await listAcceptedParticipants(env.DB, access.event.id)
+    const latestPairs = await listAssignmentPairs(env.DB, access.event.id)
+    const stillValid = isValidSingleCycle(
+      latestPairs.map((pair) => ({ giver: pair.giver, receiver: pair.receiver })),
+      latestParticipants.map((participant) => participant.id),
+    )
+    if (!stillValid) {
+      throw conflict(
+        'assignment_structure_stale',
+        'Participants changed after the draw. Redraw or repair the names before confirming.',
+      )
+    }
+    throw conflict(
+      'confirmation_not_available',
+      'The draw changed while confirming. Reload and try again.',
+    )
+  }
+
+  context.executionCtx.waitUntil(
+    deliverDueAssignmentEmails(env, {
+      now,
+      eventId: access.event.id,
+      limit: MAX_PARTICIPANTS,
+    }).catch((error: unknown) => {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          event: 'assignment_email_delivery_error',
+          name: error instanceof Error ? error.name : 'unknown',
+        }),
+      )
+    }),
+  )
+
+  return respondWithEventDetail(context, now)
+}
+
+/**
+ * Replaces the current provisional draw with a fresh cycle. `redraw` needs
+ * the product minimum of accepted participants; `repair` only reconnects the
+ * existing cycle past removed participants, so it is rejected when someone
+ * joined after the draw. No assignment email is sent here.
+ */
+export const resolveAssignmentsHandler = async (context: RequestContext): Promise<Response> => {
+  const { env } = context
+  const access = await requireEventAccess(context)
+  requireOrganizer(access)
+  requireActiveEvent(access)
+  await enforceUserRateLimit(context, RATE_LIMITS.resolveDraw, access.user.id)
+
+  const input = parseBody(drawResolutionSchema, await readJson(context.request))
+  const now = new Date()
+  const nowIso = now.toISOString()
+  const event = access.event
+
+  if (event.confirmed_at) {
+    throw conflict('confirmation_not_available', 'This draw is already confirmed.')
+  }
+  if (event.status !== 'drawn') {
+    throw conflict('draw_not_completed', 'Names have not been drawn yet.')
+  }
+
+  const draw = await findDrawByEvent(env.DB, event.id)
+  if (!draw) throw conflict('draw_not_completed', 'Names have not been drawn yet.')
+
+  const participants = await listAcceptedParticipants(env.DB, event.id)
+  const acceptedIds = participants.map((participant) => participant.id)
+  const currentPairs = await listAssignmentPairs(env.DB, event.id)
+  const drawnPairs = currentPairs.map((pair) => ({ giver: pair.giver, receiver: pair.receiver }))
+
+  const pairs = resolvePairsForStrategy({
+    strategy: input.strategy,
+    survivorIds: acceptedIds,
+    drawnPairs,
+  })
+  assertSingleCycle(pairs, acceptedIds)
+
+  const superseded = await supersedeDraw(env.DB, {
+    eventId: event.id,
+    expectedRevision: draw.revision,
+    expectedAcceptedCount: participants.length,
+    previousStrategy: draw.strategy,
+    previousParticipantCount: draw.participant_count,
+    createdBy: access.user.id,
+    now: nowIso,
+    strategy: input.strategy,
+    algorithm: input.strategy === 'redraw' ? 'sattolo-single-cycle' : 'cycle-repair',
+    removedParticipantIds: [],
+    pairs: pairs.map((pair) => ({
+      giverParticipantId: pair.giver,
+      receiverParticipantId: pair.receiver,
+    })),
+  })
+  if (!superseded) {
+    throw conflict(
+      'draw_changed',
+      'The event changed while updating the draw. Reload and try again.',
+    )
+  }
+
+  return respondWithEventDetail(context, now)
+}
+
+/**
+ * Computes the replacement cycle for a provisional draw. `redraw` needs the
+ * product minimum; `repair` is only possible when nobody joined since the last
+ * draw, because it reconnects the existing cycle past removed participants.
+ */
+const resolvePairsForStrategy = (input: {
+  strategy: 'redraw' | 'repair'
+  survivorIds: string[]
+  drawnPairs: Array<{ giver: string; receiver: string }>
+}): Array<{ giver: string; receiver: string }> => {
+  if (input.strategy === 'redraw') {
+    if (input.survivorIds.length < MIN_DRAW_PARTICIPANTS) {
+      throw conflict(
+        'not_enough_participants',
+        'At least four accepted participants are required to redraw names.',
+      )
+    }
+    return drawAssignments(input.survivorIds, createCryptoRandom())
+  }
+
+  if (hasParticipantOutsideDraw(input.drawnPairs, input.survivorIds)) {
+    throw conflict(
+      'repair_not_possible',
+      'New participants joined after the draw. Redraw all names instead.',
+    )
+  }
+  if (input.survivorIds.length < 2) {
+    throw conflict(
+      'not_enough_participants',
+      'At least two accepted participants are required to repair the draw.',
+    )
+  }
+
+  const survivors = new Set(input.survivorIds)
+  const drawnIds = new Set(input.drawnPairs.flatMap((pair) => [pair.giver, pair.receiver]))
+  const removed = [...drawnIds].filter((id) => !survivors.has(id))
+  return repairCycle(input.drawnPairs, removed)
+}
+
 export const retryAssignmentEmailsHandler = async (context: RequestContext): Promise<Response> => {
   const access = await requireEventAccess(context)
   requireOrganizer(access)
@@ -920,6 +1133,12 @@ export const retryAssignmentEmailsHandler = async (context: RequestContext): Pro
 
   if (access.event.status !== 'drawn') {
     throw conflict('draw_not_completed', 'Names have not been drawn yet.')
+  }
+  if (!access.event.confirmed_at) {
+    throw conflict(
+      'confirmation_not_available',
+      'Assignment emails are sent only after the organizer confirms the draw.',
+    )
   }
   if (!createEmailTransport(context.env)) {
     throw serviceUnavailable(
@@ -968,23 +1187,13 @@ const respondWithEventDetail = async (context: RequestContext, now: Date): Promi
 }
 
 /**
- * Email is a side effect: the membership or assignment change is already
- * committed, so failures are logged and the outbox rows stay pending for the
- * daily cron retry.
+ * Email is a side effect: the membership change is already committed, so
+ * failures are logged and the outbox rows stay pending for the daily cron
+ * retry. Assignment emails are only released by confirming the draw.
  */
-const queueEmailDeliveries = (
-  context: RequestContext,
-  eventId: string,
-  now: Date,
-  options: { assignment: boolean },
-): void => {
-  const jobs: Array<Promise<unknown>> = [deliverEventNotificationEmails(context.env, eventId, now)]
-  if (options.assignment) {
-    jobs.push(deliverDueAssignmentEmails(context.env, { now, eventId, limit: MAX_PARTICIPANTS }))
-  }
-
+const queueEmailDeliveries = (context: RequestContext, eventId: string, now: Date): void => {
   context.executionCtx.waitUntil(
-    Promise.all(jobs).catch((error: unknown) => {
+    deliverEventNotificationEmails(context.env, eventId, now).catch((error: unknown) => {
       console.error(
         JSON.stringify({
           level: 'error',
@@ -999,7 +1208,7 @@ const queueEmailDeliveries = (
 const drawBlockerMessage = (blocker: NonNullable<ReturnType<typeof drawBlocker>>): string => {
   switch (blocker) {
     case 'not_enough_participants':
-      return 'At least three accepted participants are required.'
+      return 'At least four accepted participants are required.'
     case 'already_drawn':
       return 'Names were already drawn for this event.'
     default:

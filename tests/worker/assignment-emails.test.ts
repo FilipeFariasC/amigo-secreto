@@ -66,12 +66,16 @@ const setupDrawnEvent = async () => {
   const organizer = await signIn(`mail-organizer-${suffix}@example.com`, 'Mail Organizer')
   const first = await signIn(`mail-first-${suffix}@example.com`, 'Mail First')
   const second = await signIn(`mail-second-${suffix}@example.com`, 'Mail Second')
+  const third = await signIn(`mail-third-${suffix}@example.com`, 'Mail Third')
   const event = await createEvent(organizer)
   await joinEvent(organizer, event.id, first)
   await joinEvent(organizer, event.id, second)
+  await joinEvent(organizer, event.id, third)
   await expireDeadline(event.id)
   const draw = await organizer.post(`/api/events/${event.id}/draw`)
   expect(draw.status).toBe(201)
+  const confirm = await organizer.post(`/api/events/${event.id}/confirm`, {})
+  expect(confirm.status).toBe(200)
   return { organizer, first, second, event }
 }
 
@@ -120,9 +124,9 @@ describe('assignment email deliveries', () => {
     const { event, organizer, first } = await setupDrawnEvent()
     const rows = await deliveriesFor(event.id)
 
-    expect(rows).toHaveLength(3)
-    expect(new Set(rows.map((row) => row.assignment_id)).size).toBe(3)
-    expect(new Set(rows.map((row) => row.idempotency_key)).size).toBe(3)
+    expect(rows).toHaveLength(4)
+    expect(new Set(rows.map((row) => row.assignment_id)).size).toBe(4)
+    expect(new Set(rows.map((row) => row.idempotency_key)).size).toBe(4)
     for (const row of rows) {
       expect(row.status).toBe('pending')
       expect(row.idempotency_key).toBe(`assignment-email:${row.assignment_id}:1`)
@@ -134,8 +138,8 @@ describe('assignment email deliveries', () => {
       await organizer.get(`/api/events/${event.id}`),
     )
     expect(organizerDetail.event.assignmentEmails).toEqual({
-      total: 3,
-      pending: 3,
+      total: 4,
+      pending: 4,
       sent: 0,
       failed: 0,
       unknown: 0,
@@ -156,8 +160,8 @@ describe('assignment email deliveries', () => {
       eventId: event.id,
     })
 
-    expect(report).toMatchObject({ attempted: 3, sent: 3, pending: 0, failed: 0, unknown: 0 })
-    expect(binding.calls).toHaveLength(3)
+    expect(report).toMatchObject({ attempted: 4, sent: 4, pending: 0, failed: 0, unknown: 0 })
+    expect(binding.calls).toHaveLength(4)
 
     for (const call of binding.calls) {
       const expected = recipients.get(call.to)
@@ -171,14 +175,14 @@ describe('assignment email deliveries', () => {
       expect(call.content).toContain(`/events/${event.id}`)
       expect(call.idempotencyKey).toMatch(/^assignment-email:[0-9a-f-]+:1$/)
     }
-    expect(new Set(binding.calls.map((call) => call.idempotencyKey)).size).toBe(3)
+    expect(new Set(binding.calls.map((call) => call.idempotencyKey)).size).toBe(4)
 
     const detail = await getJson<{ event: EventDetail }>(
       await organizer.get(`/api/events/${event.id}`),
     )
     const summary = detail.event.assignmentEmails as AssignmentEmailSummary
-    expect(summary.sent).toBe(3)
-    expect(summary.total).toBe(3)
+    expect(summary.sent).toBe(4)
+    expect(summary.total).toBe(4)
     expect((await deliveriesFor(event.id)).every((row) => row.status === 'sent')).toBe(true)
 
     const secondRun = await deliverDueAssignmentEmails(envWith(binding), {
@@ -186,12 +190,13 @@ describe('assignment email deliveries', () => {
       eventId: event.id,
     })
     expect(secondRun.attempted).toBe(0)
-    expect(binding.calls).toHaveLength(3)
+    expect(binding.calls).toHaveLength(4)
   })
 
   it('retries PENDING deliveries with the same key, and does not send without config', async () => {
     const { event } = await setupDrawnEvent()
     const pendingBinding = new FakeFmail(
+      resultWithStatus('PENDING'),
       resultWithStatus('PENDING'),
       resultWithStatus('PENDING'),
       resultWithStatus('PENDING'),
@@ -201,7 +206,7 @@ describe('assignment email deliveries', () => {
       now,
       eventId: event.id,
     })
-    expect(firstRun).toMatchObject({ attempted: 3, pending: 3, sent: 0 })
+    expect(firstRun).toMatchObject({ attempted: 4, pending: 4, sent: 0 })
 
     const afterPending = await deliveriesFor(event.id)
     expect(afterPending.every((row) => row.status === 'pending')).toBe(true)
@@ -213,7 +218,7 @@ describe('assignment email deliveries', () => {
       now: later,
       eventId: event.id,
     })
-    expect(secondRun).toMatchObject({ attempted: 3, sent: 3 })
+    expect(secondRun).toMatchObject({ attempted: 4, sent: 4 })
     expect(sentBinding.calls.map((call) => call.idempotencyKey).sort()).toEqual(
       pendingBinding.calls.map((call) => call.idempotencyKey).sort(),
     )
@@ -233,13 +238,14 @@ describe('assignment email deliveries', () => {
       new Error('network down'),
       new Error('network down'),
       new Error('network down'),
+      new Error('network down'),
     )
     const now = new Date()
     const firstRun = await deliverDueAssignmentEmails(envWith(transportErrorBinding), {
       now,
       eventId: event.id,
     })
-    expect(firstRun).toMatchObject({ attempted: 3, pending: 3, failed: 0, unknown: 0 })
+    expect(firstRun).toMatchObject({ attempted: 4, pending: 4, failed: 0, unknown: 0 })
     const rows = await deliveriesFor(event.id)
     expect(rows.every((row) => row.status === 'pending')).toBe(true)
     expect(rows.every((row) => row.last_error_code === 'TRANSPORT_ERROR')).toBe(true)
@@ -250,7 +256,7 @@ describe('assignment email deliveries', () => {
       now: later,
       eventId: event.id,
     })
-    expect(secondRun.sent).toBe(3)
+    expect(secondRun.sent).toBe(4)
     expect(successBinding.calls.map((call) => call.idempotencyKey).sort()).toEqual(
       transportErrorBinding.calls.map((call) => call.idempotencyKey).sort(),
     )
@@ -262,13 +268,14 @@ describe('assignment email deliveries', () => {
       resultWithStatus('UNKNOWN'),
       resultWithStatus('FAILED'),
       resultWithStatus('ERROR'),
+      resultWithStatus('FAILED'),
     )
     const now = new Date()
     const firstRun = await deliverDueAssignmentEmails(envWith(firstBinding), {
       now,
       eventId: event.id,
     })
-    expect(firstRun).toMatchObject({ attempted: 3, unknown: 1, failed: 2 })
+    expect(firstRun).toMatchObject({ attempted: 4, unknown: 1, failed: 3 })
 
     // Neither failed nor unknown rows are auto-retried.
     const autoRetry = await deliverDueAssignmentEmails(envWith(new FakeFmail()), {
@@ -289,8 +296,8 @@ describe('assignment email deliveries', () => {
 
     const retryBinding = new FakeFmail()
     const summary = await retryEventAssignmentEmails(envWith(retryBinding), event.id, now)
-    expect(summary).toMatchObject({ total: 3, sent: 3, pending: 0, failed: 0, unknown: 0 })
-    expect(retryBinding.calls).toHaveLength(3)
+    expect(summary).toMatchObject({ total: 4, sent: 4, pending: 0, failed: 0, unknown: 0 })
+    expect(retryBinding.calls).toHaveLength(4)
 
     for (const row of initialRows) {
       const failedRow = row.status === 'failed'
@@ -308,7 +315,7 @@ describe('assignment email deliveries', () => {
     }
     const finalRows = await deliveriesFor(event.id)
     expect(finalRows.every((row) => row.status === 'sent')).toBe(true)
-    expect(finalRows.filter((row) => row.attempt_number === 2)).toHaveLength(2)
+    expect(finalRows.filter((row) => row.attempt_number === 2)).toHaveLength(3)
   })
 
   it('enforces organizer authorization and configuration on the retry endpoint', async () => {

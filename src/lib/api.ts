@@ -155,6 +155,18 @@ export const api = {
       `/api/events/${encodeURIComponent(eventId)}/draw`,
       {},
     ),
+  resolveDraw: (eventId: string, strategy: 'redraw' | 'repair') =>
+    request<{ event: EventDetail }>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/draw/resolve`,
+      { strategy },
+    ),
+  confirmDraw: (eventId: string) =>
+    request<{ event: EventDetail }>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/confirm`,
+      {},
+    ),
   retryAssignmentEmails: (eventId: string) =>
     request<{ assignmentEmails: AssignmentEmailSummary }>(
       'POST',

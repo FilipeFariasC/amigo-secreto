@@ -31,11 +31,14 @@ export interface NewInvitation {
 }
 
 /**
- * Insert is conditional on the event still collecting and not cancelled, so a
- * cancellation racing this request can never leave a usable invitation behind.
+ * Insert is conditional on the event collecting or having a provisional draw,
+ * and not cancelled, so a cancellation or confirmation racing this request can
+ * never leave a usable invitation behind.
  *
  * The expiry comes from the event row inside the same statement, so a
- * concurrent reschedule can never leave an invitation with a stale deadline.
+ * concurrent reschedule can never leave an invitation with a stale deadline:
+ * invitations created before the draw expire at `invitation_deadline`; post-draw
+ * provisional invitations expire at `starts_at`.
  * Returns the number of inserted rows.
  */
 export const insertInvitation = async (
@@ -47,9 +50,12 @@ export const insertInvitation = async (
       `INSERT INTO invitations
          (id, event_id, token_hash, kind, email, created_by, created_at, expires_at,
           email_status, email_idempotency_key)
-       SELECT ?, ?, ?, ?, ?, ?, ?, e.invitation_deadline, 'not_requested', ?
+       SELECT ?, ?, ?, ?, ?, ?, ?,
+              CASE WHEN e.status = 'drawn' THEN e.starts_at ELSE e.invitation_deadline END,
+              'not_requested', ?
        FROM events e
-       WHERE e.id = ? AND e.status = 'collecting' AND e.cancelled_at IS NULL`,
+       WHERE e.id = ? AND e.cancelled_at IS NULL
+         AND (e.status = 'collecting' OR (e.status = 'drawn' AND e.confirmed_at IS NULL))`,
     )
     .bind(
       invitation.id,

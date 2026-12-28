@@ -32,7 +32,8 @@ const setupClients = async () => {
   const organizer = await signIn(`gifts-organizer-${suffix}@example.com`, 'Gifts Organizer')
   const first = await signIn(`gifts-first-${suffix}@example.com`, 'First Guest')
   const second = await signIn(`gifts-second-${suffix}@example.com`, 'Second Guest')
-  return { organizer, first, second }
+  const third = await signIn(`gifts-third-${suffix}@example.com`, 'Third Guest')
+  return { organizer, first, second, third }
 }
 
 const participantWishlist = (event: EventDetail, client: TestClient): string | null =>
@@ -108,10 +109,11 @@ describe('event budgets', () => {
   })
 
   it('locks budget changes after the draw', async () => {
-    const { organizer, first, second } = await setupClients()
+    const { organizer, first, second, third } = await setupClients()
     const event = await createEvent(organizer)
     await joinEvent(organizer, event.id, first)
     await joinEvent(organizer, event.id, second)
+    await joinEvent(organizer, event.id, third)
     await expireDeadline(event.id)
     expect((await organizer.post(`/api/events/${event.id}/draw`)).status).toBe(201)
 
@@ -206,10 +208,11 @@ describe('participant wishlists', () => {
   })
 
   it('allows updates after the draw and shows the latest hint to the giver', async () => {
-    const { organizer, first, second } = await setupClients()
+    const { organizer, first, second, third } = await setupClients()
     const event = await createEvent(organizer, { revealToOrganizer: true })
     await joinEvent(organizer, event.id, first)
     await joinEvent(organizer, event.id, second)
+    await joinEvent(organizer, event.id, third)
     expect(
       (await first.put(`/api/events/${event.id}/wishlist`, { content: 'Pista antiga' })).status,
     ).toBe(200)
@@ -227,8 +230,9 @@ describe('participant wishlists', () => {
     expect(assignment).toBeTruthy()
 
     const giver =
-      [organizer, first, second].find((client) => client.user.name === assignment?.giverName) ??
-      null
+      [organizer, first, second, third].find(
+        (client) => client.user.name === assignment?.giverName,
+      ) ?? null
     expect(giver).not.toBeNull()
     if (!giver) return
 

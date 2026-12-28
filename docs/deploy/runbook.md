@@ -101,6 +101,11 @@ false`, `googleLoginEnabled: true`.
     members, pending invitations follow the new deadline (including a pending
     link whose old deadline had passed), consumed/revoked links stay terminal,
     and no email is sent.
+17. Draw confirmation (minimum 4 participants): participants see the assignment
+    before confirmation with zero assignment emails; confirmation sends one email
+    per assignment and locks reschedule, removal, exit, and invitations; a
+    post-draw personal invitation plus acceptance leaves the draw stale until
+    “Sortear novamente”/“Reparar corrente”.
 
 ### C. Production
 

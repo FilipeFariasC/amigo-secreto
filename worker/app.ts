@@ -14,6 +14,7 @@ import { problem } from './http/responses'
 import { applySecurityHeaders, assertTrustedOrigin } from './http/security'
 import {
   cancelEventHandler,
+  confirmEventHandler,
   createEventHandler,
   createInvitationHandler,
   drawNamesHandler,
@@ -24,10 +25,11 @@ import {
   removeParticipantsHandler,
   leaveEventHandler,
   rescheduleEventHandler,
+  resolveAssignmentsHandler,
   resendInvitationEmailHandler,
+  retryAssignmentEmailsHandler,
   revokeInvitationHandler,
   rotateInvitationLinkHandler,
-  retryAssignmentEmailsHandler,
   updateEventSettingsHandler,
   updateWishlistHandler,
 } from './api/events'
@@ -98,6 +100,12 @@ const routes: Route[] = [
   },
   { method: 'POST', pattern: '/api/events/:eventId/leave', handler: leaveEventHandler },
   { method: 'POST', pattern: '/api/events/:eventId/draw', handler: drawNamesHandler },
+  {
+    method: 'POST',
+    pattern: '/api/events/:eventId/draw/resolve',
+    handler: resolveAssignmentsHandler,
+  },
+  { method: 'POST', pattern: '/api/events/:eventId/confirm', handler: confirmEventHandler },
   {
     method: 'POST',
     pattern: '/api/events/:eventId/assignment-emails/retry',

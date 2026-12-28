@@ -15,7 +15,7 @@ describe('session and authentication boundary', () => {
     const config = (await response.json()) as AppConfig
     expect(config.devLoginEnabled).toBe(true)
     expect(config.googleLoginEnabled).toBe(false)
-    expect(config.minParticipants).toBe(3)
+    expect(config.minParticipants).toBe(4)
   })
 
   it('rejects anonymous access to /api/me with problem+json', async () => {

@@ -182,6 +182,13 @@ post-draw removal and lifecycle notifications. Existing draws default to
 revision 1 / strategy `initial`; existing events keep working unchanged. See
 [ADR 0016](adr/0016-participant-exit-redraw-notifications.md).
 
+Migration `0013_event_confirmation.sql` adds the nullable
+`events.confirmed_at` overlay and backfills every existing `drawn` event
+(`COALESCE(drawn_at, updated_at, created_at)`), so existing assignments and
+pending assignment emails keep working. It is additive and does not rebuild
+`events`. Apply it before deploying the Worker that understands confirmation.
+See [ADR 0018](adr/0018-event-confirmation.md).
+
 ## 5. Deploy
 
 Standard path: the GitLab pipeline ([GitLab CI/CD](deploy/gitlab-ci.md)).
@@ -223,29 +230,39 @@ Staging smoke checklist:
    budget but no wishlists.
 6. Open the link while signed out → Google → confirmation screen.
 7. Accept, try the link again → revoked/already-member alerts.
-8. Add two more participants, pass the deadline, draw. Verify the sealed
-   envelope stays closed until “Abrir meu amigo secreto”, reveals the recipient
-   and their latest hint, and respects reduced motion.
-9. Verify each participant received only their own recipient in the branded
-   HTML email through FMail, and the organizer summary shows sent counts. Trigger
-   a retry when pending/failed/unknown counts exist: verify the confirmation
-   prompt, cancel performs no request, and confirm re-checks/re-sends without
-   resending sent rows. Check “Quem começa a presentear?” changes only locally
-   and resets on reload.
+8. Add three more participants (minimum four including the organizer) and draw.
+   Verify the sealed envelope stays closed until “Abrir meu amigo secreto”,
+   reveals the recipient and their latest hint, and respects reduced motion.
+   Before confirmation, verify participants already see their assignment but no
+   assignment email was sent and the organizer email summary is absent.
+9. Confirm the draw. Verify each participant received only their own recipient
+   in the branded HTML email through FMail, and the organizer summary shows sent
+   counts. Trigger a retry when pending/failed/unknown counts exist: verify the
+   confirmation prompt, cancel performs no request, and confirm re-checks/re-sends
+   without resending sent rows. Check “Quem começa a presentear?” changes only
+   locally and resets on reload.
 10. Participant sees only their own assignment; organizer map follows the
-    configured reveal setting; settings/budget are locked after the draw.
-11. Check the public `/` response has `Cache-Control: public, max-age=300,
-must-revalidate` while `/api/*` stays `no-store` and hashed assets remain
-    immutable.
+    configured reveal setting; settings/budget are locked after the draw and
+    every mutation (reschedule, removal, exit, invitations, draw) is locked after
+    confirmation, while wishlist edits and cancellation still work.
+11. Before confirming, create a personal invitation after the draw (it expires
+    at the event start and makes the draw stale), verify confirmation returns
+    `assignment_structure_stale`, then resolve with “Sortear novamente” or
+    “Reparar corrente” and confirm. Removal without a strategy leaves the draw
+    stale without sending assignment emails; cancellation suppresses pending
+    assignment emails.
 12. Reschedule while collecting: as organizer, use “Alterar data e prazo” to
     change the event start/deadline (try an earlier deadline too). Verify the
     new dates for organizer and participants, pending invitations follow the
     new deadline (including a pending link whose old deadline had passed),
     consumed/revoked links stay terminal, no email is sent, and the control is
     hidden for participants and after the draw.
-13. Archive job behavior: trigger it only with disposable staging data; snapshot
-    schema version 2 includes budget and hints and purge removes them plus email
-    delivery rows.
+13. Check the public `/` response has `Cache-Control: public, max-age=300,
+must-revalidate` while `/api/*` stays `no-store` and hashed assets remain
+    immutable.
+14. Archive job behavior: trigger it only with disposable staging data; snapshot
+    schema version 4 includes budget, hints, and `confirmedAt`, and purge removes
+    them plus email delivery rows.
 
 ### Legal pages
 
@@ -291,6 +308,14 @@ npx wrangler rollback <deployment-id> --env production
   Worker/UI is safe: rescheduled times and synced invitation expiries live in
   existing columns and are read by older Workers. The previous schedule is not
   retained, and the reschedule endpoint disappears on rollback.
+- Draw confirmation (migration 0013, ADR 0018) is additive, but an older Worker
+  ignores `events.confirmed_at`: it treats confirmed events as `drawn`, drops
+  the freeze, and does not apply the new assignment-email filters (it could send
+  rows for unconfirmed or cancelled events). Roll forward rather than rolling
+  back once confirmation has been used; if a rollback is unavoidable, stop
+  assignment-email activity for the affected window and re-verify after
+  redeploying the new Worker. Existing assignments and confirmed delivery rows
+  remain valid in both versions.
 - Worker rollback is safe for additive or data-preserving schema changes.
   Rolling back to the pre-0002 Worker keeps working because `auth_identities`
   is additive, `oauth_states.provider` has a default, and the new Worker
@@ -436,7 +461,8 @@ fails, the event is **not** hidden. Check logs for
   and stored in D1 `rate_limit_buckets` (see `worker/http/rate-limit.ts`).
   Anonymous endpoints (`/api/auth/*`, invitation preview/accept) are limited per
   IP; signed-in actions (event creation/reschedule, invitation creation/resend,
-  draw, participant exit/removal, assignment-email retry) are limited per user.
+  draw, draw resolution, draw confirmation, participant exit/removal,
+  assignment-email retry) are limited per user.
   Exceeding a limit returns `429` `rate_limited` with a `Retry-After` header.
   Raw IP addresses are never stored, only a SHA-256 digest, and buckets are
   pruned after 24 hours. The IP limits require `CF-Connecting-IP`, which

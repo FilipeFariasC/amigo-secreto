@@ -1,4 +1,5 @@
-export type EventStatus = 'collecting' | 'drawing' | 'drawn' | 'archived' | 'cancelled'
+export type EventStatus =
+  'collecting' | 'drawing' | 'drawn' | 'confirmed' | 'archived' | 'cancelled'
 export type ParticipantRole = 'organizer' | 'participant'
 export type ParticipantStatus = 'accepted' | 'removed'
 export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired'
@@ -107,6 +108,8 @@ export interface EventDetail {
   startsAt: string
   deadline: string
   status: EventStatus
+  /** Set when the organizer confirmed the draw; the status becomes `confirmed`. */
+  confirmedAt: string | null
   revealToOrganizer: boolean
   showGroupHints: boolean
   budget: EventBudget | null
@@ -115,6 +118,8 @@ export interface EventDetail {
   participants: EventParticipant[]
   invitations: EventInvitation[] | null
   draw: DrawSummary | null
+  /** True when the current assignments no longer cover the accepted participants. */
+  assignmentsStale: boolean
   assignmentEmails: AssignmentEmailSummary | null
   myAssignment: MyAssignment | null
   assignments: AssignmentView[] | null
@@ -123,11 +128,17 @@ export interface EventDetail {
     canDraw: boolean
     canRemoveParticipants: boolean
     canChangeSettings: boolean
-    /** The organizer may change the schedule while the event is collecting. */
-    canReschedule: boolean
     canRevealAssignments: boolean
     canCancel: boolean
-    /** A non-organizer may leave while the event is collecting. */
+    /** The organizer may change the schedule while the event is collecting. */
+    canReschedule: boolean
+    /** The organizer may confirm the provisional draw. */
+    canConfirm: boolean
+    /** The organizer may redraw or repair the provisional draw. */
+    canResolveAssignments: boolean
+    /** `repair` can reconnect the current cycle without dropping anyone who joined. */
+    canRepairAssignments: boolean
+    /** A non-organizer may leave while the event is collecting or drawn. */
     canLeave: boolean
   }
   drawReadiness: DrawReadiness

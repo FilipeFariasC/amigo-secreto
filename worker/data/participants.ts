@@ -90,10 +90,14 @@ export const countAcceptedParticipants = async (
 }
 
 /**
- * Membership changes are conditional on the event still collecting. This
- * serializes them with the draw claim: once the draw flips the event to
- * `drawing`, no participant can be added or removed mid-draw.
+ * Membership changes are allowed while the event is collecting or while the
+ * draw is provisional (raw `drawn`, not yet confirmed). This serializes them
+ * with the draw claim: once the draw flips the event to `drawing`, no
+ * participant can be added or removed mid-draw, and a confirmed event is
+ * frozen.
  */
+const MEMBERSHIP_EVENT_GUARD = `(status = 'collecting' OR (status = 'drawn' AND confirmed_at IS NULL))`
+
 export const insertParticipant = async (
   db: D1Database,
   input: { id: string; eventId: string; userId: string; role: ParticipantRole; now: string },
@@ -104,7 +108,7 @@ export const insertParticipant = async (
        SELECT ?, ?, ?, ?, 'accepted', ?
        WHERE EXISTS (
          SELECT 1 FROM events
-         WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+         WHERE id = ? AND ${MEMBERSHIP_EVENT_GUARD} AND cancelled_at IS NULL
        )`,
     )
     .bind(input.id, input.eventId, input.userId, input.role, input.now, input.eventId)
@@ -112,7 +116,11 @@ export const insertParticipant = async (
   return result.meta?.changes ?? 0
 }
 
-/** Removes one participant before the draw and queues their removal notice. */
+/**
+ * Removes one participant and queues their removal notice. Allowed while
+ * collecting or while the draw is provisional; after confirmation the event is
+ * frozen.
+ */
 export const removeParticipant = async (
   db: D1Database,
   eventId: string,
@@ -127,7 +135,7 @@ export const removeParticipant = async (
          WHERE id = ? AND event_id = ? AND status = 'accepted' AND role = 'participant'
            AND EXISTS (
              SELECT 1 FROM events
-             WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+             WHERE id = ? AND ${MEMBERSHIP_EVENT_GUARD} AND cancelled_at IS NULL
            )`,
       )
       .bind(now, participantId, eventId, eventId),
@@ -137,12 +145,12 @@ export const removeParticipant = async (
 }
 
 /**
- * Removes a batch before the draw. The count guard makes the single UPDATE
- * all-or-nothing: if any id is not an accepted non-organizer participant,
- * nothing is removed. Notification rows are inserted only when the removal
- * really happened.
+ * Removes a batch without touching the draw. The count guard makes the single
+ * UPDATE all-or-nothing: if any id is not an accepted non-organizer
+ * participant, nothing is removed. Notification rows are inserted only when
+ * the removal really happened.
  */
-export const removeParticipantsBeforeDraw = async (
+export const removeParticipantsWithoutRedraw = async (
   db: D1Database,
   input: { eventId: string; participantIds: string[]; now: string },
 ): Promise<number> => {
@@ -158,7 +166,7 @@ export const removeParticipantsBeforeDraw = async (
            AND status = 'accepted' AND role = 'participant'
            AND EXISTS (
              SELECT 1 FROM events
-             WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+             WHERE id = ? AND ${MEMBERSHIP_EVENT_GUARD} AND cancelled_at IS NULL
            )
            AND (
              SELECT COUNT(*) FROM participants
@@ -189,7 +197,7 @@ export const removeParticipantsBeforeDraw = async (
   return results[0]?.meta?.changes ?? 0
 }
 
-/** Lets a non-organizer leave while collecting and queues the organizer notice. */
+/** Lets a non-organizer leave while collecting or provisional drawn and queues the organizer notice. */
 export const leaveEvent = async (
   db: D1Database,
   input: { eventId: string; participantId: string; now: string },
@@ -201,7 +209,7 @@ export const leaveEvent = async (
          WHERE id = ? AND event_id = ? AND status = 'accepted' AND role = 'participant'
            AND EXISTS (
              SELECT 1 FROM events
-             WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+             WHERE id = ? AND ${MEMBERSHIP_EVENT_GUARD} AND cancelled_at IS NULL
            )`,
       )
       .bind(input.now, input.participantId, input.eventId, input.eventId),
@@ -226,7 +234,7 @@ export const reactivateParticipant = async (
        WHERE id = ? AND event_id = ? AND status = 'removed'
          AND EXISTS (
            SELECT 1 FROM events
-           WHERE id = ? AND status = 'collecting' AND cancelled_at IS NULL
+           WHERE id = ? AND ${MEMBERSHIP_EVENT_GUARD} AND cancelled_at IS NULL
          )`,
     )
     .bind(participantId, eventId, eventId)

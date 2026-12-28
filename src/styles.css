@@ -801,6 +801,12 @@ a:hover {
   color: var(--danger-text);
 }
 
+.badge-confirmed {
+  background: var(--success-tint);
+  border-color: rgba(36, 36, 41, 0.22);
+  color: var(--ink);
+}
+
 .badge-archived {
   background: var(--canvas-soft);
   color: var(--muted);
@@ -1809,6 +1815,18 @@ fieldset.invite-kind {
 }
 
 .draw-card > * {
+  margin-block: 0;
+}
+
+/* Stacked full-width actions in the provisional draw card; the card itself
+   is a plain block, so without a grid gap the buttons touch. */
+.confirmation-actions,
+.resolve-actions {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.resolve-actions > * {
   margin-block: 0;
 }
 

@@ -15,6 +15,7 @@ export interface EventRow {
   show_group_hints: number
   draw_started_at: string | null
   drawn_at: string | null
+  confirmed_at: string | null
   cancelled_at: string | null
   archived_at: string | null
   archive_key: string | null
@@ -294,7 +295,9 @@ export const markEventCancelled = async (
   now: string,
 ): Promise<number> => {
   // Only the first request transitions the event; repeating it is a no-op, so
-  // cancellation notifications are queued exactly once.
+  // cancellation notifications are queued exactly once. Every pending
+  // assignment email is made non-deliverable in the same batch so no
+  // assignment result is sent after cancellation.
   const results = await db.batch([
     db
       .prepare(
@@ -303,6 +306,15 @@ export const markEventCancelled = async (
          WHERE id = ? AND cancelled_at IS NULL AND status <> 'archived'`,
       )
       .bind(now, now, eventId),
+    db
+      .prepare(
+        `UPDATE assignment_email_deliveries
+         SET status = 'failed', last_error_code = 'EVENT_CANCELLED',
+             next_attempt_at = NULL, updated_at = ?
+         WHERE event_id = ? AND status = 'pending'
+           AND EXISTS (SELECT 1 FROM events WHERE id = ? AND cancelled_at = ?)`,
+      )
+      .bind(now, eventId, eventId, now),
     enqueueCancellationNotificationsStatement(db, {
       eventId,
       cancelledAt: now,
