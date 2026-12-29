@@ -99,6 +99,10 @@ Key constraints:
 - `notification_email_deliveries` stores opaque ids, notice kind, recipient
   user, optional subject participant, status, idempotency key, and retry
   counters; addresses and names are joined at delivery time.
+- `events.confirmed_at` is a nullable timestamp overlay: `confirmed` is a
+  derived status (precedence cancelled > archived > confirmed > raw `drawn`),
+  added by migration `0013_event_confirmation.sql`. Existing drawn events are
+  backfilled as confirmed.
 
 All timestamps are ISO-8601 UTC strings. Personal data is intentionally minimal.
 
@@ -192,14 +196,28 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
   the lifecycle `status` column keeps its value (see ADR 0015). Cancelled events
   stay visible read-only to accepted members, reject every mutation, and follow
   the same archive/purge lifecycle.
-- Archive snapshots (`schemaVersion: 3`) include the budget, accepted
-  participants' hints, and the cancellation timestamp; the purge job deletes
-  both tables with the event rows.
+- Archive snapshots (`schemaVersion: 4`) include the budget, accepted
+  participants' hints, the confirmation timestamp, and the cancellation
+  timestamp; the purge job deletes both tables with the event rows.
 
 ## Invitation lifecycle
 
 - Organizer creates a link; a random 32-byte token is returned once and only
-  its SHA-256 hash is stored. Expiry equals the event invitation deadline.
+  its SHA-256 hash is stored. Expiry equals the event invitation deadline and is
+  read from the event row when the invitation is inserted, so a concurrent
+  reschedule cannot leave a stale expiry.
+- Rescheduling (`POST /api/events/:eventId/reschedule`, collecting only) updates
+  the event timezone, start, and deadline and syncs every pending invitation
+  (unconsumed, unrevoked) to the new deadline in the same batch. Pending links
+  that had already expired by time become usable again; consumed and revoked
+  rows never change. No email is sent. See
+  [ADR 0017](adr/0017-event-reschedule.md).
+- While the draw is provisional (raw `drawn`, `confirmed_at` null), only new
+  `personal` invitations can be created; they expire at `events.starts_at`,
+  can be rotated/resent, and are revoked at confirmation (`event_confirmed`).
+  Open links are not available after the draw. Accepting one adds or reactivates
+  the participant and makes the draw stale. Before the draw, invitations expire at
+  `invitation_deadline`.
 - If an email is supplied, the Worker attempts FMail delivery and records
   `sent`, `failed`, or `disabled` when the `EMAIL` binding or `EMAIL_FROM` is
   missing (no send attempted; the organizer gets the link-only message).
@@ -247,8 +265,8 @@ When `ACCESS_REQUIRED=true` (staging only), the Worker verifies the
 Eligibility is server-authoritative:
 
 - effective event status is `collecting` (cancelled events are excluded);
-- `now >= invitation_deadline`;
-- at least three accepted participants.
+- the invitation deadline is not required (ADR 0013);
+- at least four accepted participants (counts the organizer; ADR 0018).
 
 Execution:
 
@@ -258,40 +276,69 @@ status='collecting'`. Concurrent callers lose the claim.
    single cycle, so every giver receives exactly once and nobody draws
    themselves. Randomness comes from `crypto.getRandomValues` with rejection
    sampling.
-3. Commit in one atomic D1 batch: draw row, all assignments, one pending
-   `assignment_email_deliveries` row per assignment, status `drawn`. Unique
-   constraints prevent partial/duplicate state. Failures release the claim; a
-   stale claim can be retaken after 60 seconds.
+3. Commit in one atomic D1 batch: draw row, all assignments, revocation of
+   pending pre-draw invitations (`event_drawn`), status `drawn`. No assignment
+   email delivery row is created and no email is sent here. Unique constraints
+   prevent partial/duplicate state. Failures release the claim; a stale claim can
+   be retaken after 60 seconds.
 
-Visibility: each participant can query only their own assignment. The
-organizer map is returned only when `reveal_to_organizer=1` and the draw exists.
-The setting can change only while `collecting`.
+Visibility: each participant can query only their own assignment as soon as a
+draw exists (`drawn` or `confirmed`). The organizer map is returned only when
+`reveal_to_organizer=1` and the draw exists. The setting can change only while
+`collecting`.
+
+Confirmation (`POST /api/events/:eventId/confirm`, organizer-only):
+`confirmed_at` is set only when the current assignments form one valid single
+cycle over the current accepted participants. The same guarded batch revokes
+active invitations (`event_confirmed`) and creates one pending
+`assignment_email_deliveries` row per assignment (`assignment-email:<id>:1`);
+delivery is attempted via `waitUntil` after commit. Repeating confirmation is
+idempotent. A confirmed event is frozen and rejects every mutation except
+wishlist edits, assignment-email retry, cancellation, and archive/retention.
+See [ADR 0018](adr/0018-event-confirmation.md).
 
 ## Participant exit, post-draw removal, and repair
 
-- A non-organizer can leave only while `collecting`; the membership becomes
-  `removed` with `removal_reason='left'` and the organizer gets a notice.
-- The organizer can remove a batch before the draw (no strategy) or after it
-  (`repair` or `redraw`). A batch is all-or-nothing; a post-draw removal that
-  would leave fewer than three accepted participants is rejected.
-- `repair` walks the current single cycle and, for each survivor, follows
-  receiver links past removed participants to the next survivor
-  (`repairCycle`). `redraw` runs Sattolo again over the survivors.
+- A non-organizer can leave while `collecting` or while the draw is provisional
+  (`drawn`, not yet confirmed); the membership becomes `removed` with
+  `removal_reason='left'` and the organizer gets a notice. After confirmation
+  exit returns `409 leave_closed`.
+- The organizer can remove a batch before the draw (no strategy) or while the
+  draw is provisional (`strategy` optional):
+  - without `strategy`, only memberships are removed; the draw becomes stale
+    (`assignmentsStale: true`) and confirmation is blocked until resolved;
+  - with `repair`, the cycle is reconnected past removed participants
+    (`repairCycle`); rejected with `409 repair_not_possible` when anyone joined
+    after the draw;
+  - with `redraw`, Sattolo runs over the survivors; at least four survivors are
+    required.
+    A batch is all-or-nothing. The minimum of four applies only to drawing and
+    redrawing, not to removal or exit. After confirmation every removal returns
+    `409 removal_closed`.
+- Any join, exit, or removal after the draw leaves the assignments stale until
+  the organizer runs `POST /api/events/:eventId/draw/resolve` with `redraw` or
+  `repair` (same rules as above). Reads keep returning the last assignment
+  while stale; no email is sent before confirmation.
 - The rewrite is one guarded D1 batch: bump the draw revision with a fresh
   `last_transition_id`, record the superseded revision, delete old deliveries
-  and assignments, remove the participants, insert the new assignments and
-  deliveries, and queue notices. Every later statement is guarded on that
-  transition id, so a stale or concurrent request cannot rewrite the current
-  assignments. A stale request returns `409 draw_changed`.
+  and assignments, remove the participants (when any), and insert the new
+  assignments. Every later statement is guarded on that transition id and on
+  `confirmed_at IS NULL`, so a stale or concurrent request cannot rewrite the
+  current assignments. A stale request returns `409 draw_changed`.
 - Superseded assignment pairs are deleted; only `draw_revisions` metadata is
   kept for audit.
 
 ## Assignment and lifecycle emails
 
-- The draw batch creates an outbox row per assignment with idempotency key
-  `assignment-email:<assignment-id>:1`. After commit, the handler schedules
-  delivery with `executionCtx.waitUntil`; email failures never undo or block a
-  completed draw.
+- The confirmation batch creates an outbox row per assignment with idempotency
+  key `assignment-email:<assignment-id>:1`. After commit, the handler schedules
+  delivery with `executionCtx.waitUntil`; email failures never undo or block the
+  confirmation. The draw and any pre-confirmation resolution create no delivery
+  rows. Delivery queries and claims require `confirmed_at IS NOT NULL AND
+cancelled_at IS NULL`.
+- Cancellation marks pending assignment deliveries `failed` with
+  `last_error_code = 'EVENT_CANCELLED'` in the same batch as `cancelled_at`, so
+  no assignment email is sent after cancellation.
 - Delivery joins the assignment to the giver's email/name and the receiver's
   name, then calls FMail RPC `env.EMAIL.sendEmail(SendEmailRequest)` with
   `contentType: 'text/html'` and sender `EMAIL_FROM` + display name
@@ -305,9 +352,10 @@ The setting can change only while `collecting`.
   `failed` (manual retry uses a new attempt key); `UNKNOWN` → `unknown` (not
   auto-retried; manual retry reuses the same key and payload).
 - The daily cron retries due `pending` deliveries. The organizer can trigger
-  `POST /api/events/:eventId/assignment-emails/retry` after a confirmation
-  prompt; it resets failed/unknown rows according to the key rules and returns
-  only status counts. Delivered rows are never resent.
+  `POST /api/events/:eventId/assignment-emails/retry` after the draw is
+  confirmed; it resets failed/unknown rows according to the key rules and
+  returns only status counts. Before confirmation it returns `409
+confirmation_not_available`. Delivered rows are never resent.
 - Outbox rows are deleted during event purge; delivery metadata is not included
   in archive snapshots.
 
@@ -324,6 +372,11 @@ a notice. A queued notice never blocks or rolls back the membership change.
   daylight-saving gaps instead of silently shifting the event. Ambiguous
   fall-back times resolve to the earlier instant.
 - The deadline must be in the future and before the event start.
+- While the event is collecting, the organizer can replace the timezone, event
+  start, and deadline through `POST /api/events/:eventId/reschedule`. The new
+  start must be in the future and a changed deadline must be in the future; an
+  unchanged past deadline is allowed on a start-only edit. The previous schedule
+  is not retained, and no email is sent.
 - Every display includes the event timezone and, when different, the viewer's
   current browser timezone.
 

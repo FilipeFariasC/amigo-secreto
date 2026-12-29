@@ -43,4 +43,18 @@ describe('app layout', () => {
     const alert = css.slice(css.indexOf('.hero-alert {'))
     expect(alert.slice(0, alert.indexOf('}'))).toContain('position: absolute')
   })
+
+  it('stacks the provisional draw actions with a gap between the buttons', () => {
+    const actions = css.slice(css.indexOf('.confirmation-actions,'))
+    const rule = actions.slice(0, actions.indexOf('}'))
+    expect(rule).toContain('display: grid')
+    expect(rule).toContain('gap: 0.75rem')
+    const resolve = css.slice(css.indexOf('.resolve-actions > * {'))
+    expect(resolve.slice(0, resolve.indexOf('}'))).toContain('margin-block: 0')
+  })
+
+  it('renders the confirm button inside the stacked actions container', () => {
+    const eventView = readRoot('src/views/EventView.vue')
+    expect(eventView).toContain('class="confirmation-actions"')
+  })
 })

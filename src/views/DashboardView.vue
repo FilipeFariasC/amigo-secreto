@@ -38,7 +38,8 @@ const filteredEvents = computed(() =>
 const statusLabels: Record<EventSummary['status'], string> = {
   collecting: 'Recebendo participantes',
   drawing: 'Sorteando nomes',
-  drawn: 'Sorteio concluído',
+  drawn: 'Aguardando confirmação',
+  confirmed: 'Sorteio confirmado',
   archived: 'Arquivado',
   cancelled: 'Cancelado',
 }

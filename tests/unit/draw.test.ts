@@ -5,7 +5,9 @@ import {
   createCryptoRandom,
   createSeededRandom,
   drawAssignments,
+  hasParticipantOutsideDraw,
   InsufficientParticipantsError,
+  isValidSingleCycle,
   repairCycle,
 } from '../../worker/domain/draw'
 
@@ -155,6 +157,36 @@ describe('repairCycle', () => {
       { giver: 'd', receiver: 'c' },
     ]
     expect(() => repairCycle(twoGroups, ['a'])).toThrow()
+  })
+})
+
+describe('isValidSingleCycle', () => {
+  it('accepts a full single cycle and rejects stale membership', () => {
+    const pairs = cycleOf(['a', 'b', 'c', 'd'])
+    expect(isValidSingleCycle(pairs, ['a', 'b', 'c', 'd'])).toBe(true)
+    expect(isValidSingleCycle(pairs, ['a', 'b', 'c'])).toBe(false)
+    expect(isValidSingleCycle(pairs, ['a', 'b', 'c', 'd', 'e'])).toBe(false)
+    expect(
+      isValidSingleCycle(
+        [
+          { giver: 'a', receiver: 'b' },
+          { giver: 'b', receiver: 'a' },
+          { giver: 'c', receiver: 'd' },
+          { giver: 'd', receiver: 'c' },
+        ],
+        ['a', 'b', 'c', 'd'],
+      ),
+    ).toBe(false)
+    expect(isValidSingleCycle([], [])).toBe(false)
+  })
+})
+
+describe('hasParticipantOutsideDraw', () => {
+  it('detects a participant who joined after the draw', () => {
+    const pairs = cycleOf(['a', 'b', 'c'])
+    expect(hasParticipantOutsideDraw(pairs, ['a', 'b', 'c'])).toBe(false)
+    expect(hasParticipantOutsideDraw(pairs, ['a', 'b', 'c', 'd'])).toBe(true)
+    expect(hasParticipantOutsideDraw(pairs, ['a', 'b'])).toBe(false)
   })
 })
 

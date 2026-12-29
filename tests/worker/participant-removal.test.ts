@@ -147,14 +147,25 @@ describe('participant exit', () => {
     expect(rows[0]?.subject_participant_id).toBeTruthy()
   })
 
-  it('is rejected after the draw and for the organizer', async () => {
-    const drawn = await setupDrawn(2)
+  it('is allowed after the draw and closed after confirmation', async () => {
+    const drawn = await setupDrawn(3)
     const guest = drawn.guests[0] as TestClient
-    await failure(await guest.post(`/api/events/${drawn.event.id}/leave`, {}), 409, 'leave_closed')
+    expect((await guest.post(`/api/events/${drawn.event.id}/leave`, {})).status).toBe(204)
+    await failure(await guest.get(`/api/events/${drawn.event.id}`), 404, 'event_not_found')
     await failure(
       await drawn.organizer.post(`/api/events/${drawn.event.id}/leave`, {}),
       400,
       'cannot_leave_organizer',
+    )
+
+    const confirmed = await setupDrawn(3)
+    const confirm = await confirmed.organizer.post(`/api/events/${confirmed.event.id}/confirm`, {})
+    expect(confirm.status).toBe(200)
+    const remaining = confirmed.guests[1] as TestClient
+    await failure(
+      await remaining.post(`/api/events/${confirmed.event.id}/leave`, {}),
+      409,
+      'leave_closed',
     )
   })
 })
@@ -211,28 +222,47 @@ describe('organizer batch removal before the draw', () => {
 })
 
 describe('post-draw removal', () => {
-  it('requires a strategy and keeps assignments when the minimum would be broken', async () => {
-    const fixture = await setupDrawn(2)
+  it('removes without a strategy and leaves the draw stale until it is resolved', async () => {
+    const fixture = await setupDrawn(3)
     const ids = await participantIds(fixture.event.id)
+    const before = await assignments(fixture.event.id)
+
+    const response = await fixture.organizer.post(
+      `/api/events/${fixture.event.id}/participants/remove`,
+      { participantIds: [ids[0]] },
+    )
+    expect(response.status).toBe(200)
+
+    expect(await participantIds(fixture.event.id)).toHaveLength(2)
+    expect(await assignments(fixture.event.id)).toEqual(before)
+
+    const detail = await detailOf(fixture.organizer, fixture.event.id)
+    expect(detail.assignmentsStale).toBe(true)
+    expect(detail.permissions.canConfirm).toBe(false)
+
+    await failure(
+      await fixture.organizer.post(`/api/events/${fixture.event.id}/confirm`, {}),
+      409,
+      'assignment_structure_stale',
+    )
+  })
+
+  it('rejects a redraw that would leave fewer than four participants', async () => {
+    const fixture = await setupDrawn(3)
+    const ids = await participantIds(fixture.event.id)
+    const before = await assignments(fixture.event.id)
 
     await failure(
       await fixture.organizer.post(`/api/events/${fixture.event.id}/participants/remove`, {
         participantIds: [ids[0]],
-      }),
-      400,
-      'strategy_required',
-    )
-    await failure(
-      await fixture.organizer.post(`/api/events/${fixture.event.id}/participants/remove`, {
-        participantIds: [ids[0]],
-        strategy: 'repair',
+        strategy: 'redraw',
       }),
       409,
       'not_enough_participants',
     )
 
-    expect(await assignments(fixture.event.id)).toHaveLength(3)
-    expect(await participantIds(fixture.event.id)).toHaveLength(2)
+    expect(await assignments(fixture.event.id)).toEqual(before)
+    expect(await participantIds(fixture.event.id)).toHaveLength(3)
   })
 
   it('repairs the cycle around removed participants and keeps a valid single cycle', async () => {
@@ -267,10 +297,9 @@ describe('post-draw removal', () => {
     expect(detail.participants).toHaveLength(3)
   })
 
-  it('redraws all survivors, replaces deliveries, and records the revision', async () => {
-    const fixture = await setupDrawn(3)
+  it('redraws all survivors and records the revision without sending emails', async () => {
+    const fixture = await setupDrawn(4)
     const ids = await participantIds(fixture.event.id)
-    const oldAssignments = await assignments(fixture.event.id)
 
     const response = await fixture.organizer.post(
       `/api/events/${fixture.event.id}/participants/remove`,
@@ -279,29 +308,39 @@ describe('post-draw removal', () => {
     expect(response.status).toBe(200)
 
     const after = await assignments(fixture.event.id)
-    expect(after).toHaveLength(3)
-    expect(new Set(after.map((pair) => pair.giver)).size).toBe(3)
-    expect(new Set(after.map((pair) => pair.receiver)).size).toBe(3)
+    expect(after).toHaveLength(4)
+    expect(new Set(after.map((pair) => pair.giver)).size).toBe(4)
+    expect(new Set(after.map((pair) => pair.receiver)).size).toBe(4)
     expect(after.every((pair) => pair.giver !== pair.receiver)).toBe(true)
-    expect(after.map((pair) => pair.giver).sort()).not.toEqual(
-      oldAssignments.map((pair) => pair.giver).sort(),
+
+    const deliveriesBeforeConfirm = await testEnv.DB.prepare(
+      'SELECT assignment_id FROM assignment_email_deliveries WHERE event_id = ?',
     )
+      .bind(fixture.event.id)
+      .all<{ assignment_id: string }>()
+    expect(deliveriesBeforeConfirm.results).toHaveLength(0)
+
+    const detail = await detailOf(fixture.organizer, fixture.event.id)
+    expect(detail.draw).toMatchObject({ revision: 2, strategy: 'redraw' })
+    expect(detail.assignmentsStale).toBe(false)
+    expect(detail.permissions.canConfirm).toBe(true)
+
+    const confirmed = await fixture.organizer.post(`/api/events/${fixture.event.id}/confirm`, {})
+    expect(confirmed.status).toBe(200)
 
     const deliveries = await testEnv.DB.prepare(
       'SELECT assignment_id FROM assignment_email_deliveries WHERE event_id = ?',
     )
       .bind(fixture.event.id)
       .all<{ assignment_id: string }>()
-    expect(deliveries.results).toHaveLength(3)
-    const currentIds = new Set(after.map((pair) => pair.giver))
-    expect(currentIds.size).toBe(3)
+    expect(deliveries.results).toHaveLength(4)
 
     const history = await testEnv.DB.prepare(
       'SELECT revision, strategy, participant_count FROM draw_revisions WHERE event_id = ?',
     )
       .bind(fixture.event.id)
       .all<{ revision: number; strategy: string; participant_count: number }>()
-    expect(history.results).toEqual([{ revision: 1, strategy: 'initial', participant_count: 4 }])
+    expect(history.results).toEqual([{ revision: 1, strategy: 'initial', participant_count: 5 }])
   })
 
   it('is organizer-only and rejects a duplicated id without changes', async () => {
@@ -490,13 +529,13 @@ describe('notification emails', () => {
   })
 
   it('notifies participants when a drawn event is cancelled', async () => {
-    const fixture = await setupDrawn(2)
+    const fixture = await setupDrawn(3)
     expect(
       (await fixture.organizer.post(`/api/events/${fixture.event.id}/cancel`, {})).status,
     ).toBe(200)
 
     const rows = await notifications(fixture.event.id)
-    expect(rows.filter((row) => row.kind === 'event_cancelled')).toHaveLength(2)
+    expect(rows.filter((row) => row.kind === 'event_cancelled')).toHaveLength(3)
     expect(rows.every((row) => row.recipient_user_id !== fixture.organizer.user.id)).toBe(true)
   })
 

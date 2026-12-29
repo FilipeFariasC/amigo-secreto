@@ -1,5 +1,6 @@
 import { requireEventAccess, requireOrganizer } from './access'
 import { findAssignmentForParticipant, listAssignments } from '../data/draws'
+import { effectiveEventStatus } from '../domain/eventLifecycle'
 import { conflict, forbidden, notFound } from '../http/errors'
 import { json } from '../http/responses'
 import type { RequestContext } from '../context'
@@ -7,7 +8,8 @@ import type { RequestContext } from '../context'
 export const getMyAssignmentHandler = async (context: RequestContext): Promise<Response> => {
   const { event, membership } = await requireEventAccess(context)
 
-  if (event.status !== 'drawn') {
+  const status = effectiveEventStatus(event)
+  if (status !== 'drawn' && status !== 'confirmed') {
     throw conflict('draw_not_completed', 'Names have not been drawn yet.')
   }
 
@@ -27,7 +29,8 @@ export const listAssignmentsHandler = async (context: RequestContext): Promise<R
   const access = await requireEventAccess(context)
   requireOrganizer(access)
 
-  if (access.event.status !== 'drawn') {
+  const status = effectiveEventStatus(access.event)
+  if (status !== 'drawn' && status !== 'confirmed') {
     throw conflict('draw_not_completed', 'Names have not been drawn yet.')
   }
   if (access.event.reveal_to_organizer !== 1) {

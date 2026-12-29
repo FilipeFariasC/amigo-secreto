@@ -42,7 +42,7 @@ import {
         <li>
           <strong>Eventos e participantes:</strong> título, descrição opcional, local, data e hora,
           fuso horário, prazo para aceitar convites, nome e foto dos participantes, papéis e status
-          de participação.
+          de participação, e a data de confirmação do sorteio pelo organizador.
         </li>
         <li>
           <strong>Convites:</strong> e-mail opcional informado pelo organizador, status de entrega
@@ -56,9 +56,10 @@ import {
         <li>
           <strong>E-mails do sorteio:</strong> seu endereço de e-mail, nome do evento, seu nome e o
           nome da pessoa que você vai presentear são compartilhados com o provedor de e-mail
-          transacional para enviar o resultado do sorteio. O e-mail não inclui pistas nem o mapa
-          completo de atribuições. A aplicação guarda apenas os registros de controle do envio
-          (status e contadores), sem armazenar o corpo da mensagem.
+          transacional para enviar o resultado do sorteio depois que o organizador confirma o
+          sorteio. O e-mail não inclui pistas nem o mapa completo de atribuições. A aplicação guarda
+          apenas os registros de controle do envio (status e contadores), sem armazenar o corpo da
+          mensagem.
         </li>
         <li>
           <strong>Pistas e regras de presente:</strong> texto da pista (lista de desejos) de cada
@@ -100,8 +101,9 @@ import {
           informar os dados do convidado.
         </li>
         <li>
-          <strong>Envio do resultado do sorteio por e-mail:</strong> entregar a cada participante
-          apenas o nome da pessoa que ele vai presentear e o link do evento.
+          <strong>Envio do resultado do sorteio por e-mail:</strong> entregar a cada participante,
+          depois da confirmação do organizador, apenas o nome da pessoa que ele vai presentear e o
+          link do evento.
         </li>
         <li>
           <strong>Segurança e prevenção a abuso:</strong> proteger o serviço, investigar falhas e

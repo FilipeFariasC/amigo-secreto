@@ -84,6 +84,8 @@ export const listDueAssignmentEmails = async (
        JOIN users receiver_user ON receiver_user.id = receiver.user_id
        JOIN events e ON e.id = d.event_id
        WHERE d.status = 'pending'
+         AND e.confirmed_at IS NOT NULL
+         AND e.cancelled_at IS NULL
          AND (d.next_attempt_at IS NULL OR d.next_attempt_at <= ?)
          ${eventFilter}
        ORDER BY d.created_at ASC, d.assignment_id ASC
@@ -108,7 +110,12 @@ export const claimAssignmentEmail = async (
        WHERE assignment_id = ?
          AND status = 'pending'
          AND attempts = ?
-         AND (next_attempt_at IS NULL OR next_attempt_at <= ?)`,
+         AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+         AND EXISTS (
+           SELECT 1 FROM events e
+           WHERE e.id = assignment_email_deliveries.event_id
+             AND e.confirmed_at IS NOT NULL AND e.cancelled_at IS NULL
+         )`,
     )
     .bind(now, leaseUntil, now, row.assignment_id, row.attempts, now)
     .run()
@@ -183,12 +190,20 @@ export const markAssignmentEmailPendingRetry = async (
  * - unknown/transport rows keep the same key and payload (FMail semantics);
  * - already-pending rows become immediately eligible;
  * - sent rows are untouched.
+ *
+ * Only a confirmed, non-cancelled event is prepared, so a racing cancellation
+ * cannot requeue assignment mail.
  */
 export const prepareAssignmentEmailsForRetry = async (
   db: D1Database,
   eventId: string,
   now: string,
 ): Promise<void> => {
+  const eventGuard = `EXISTS (
+    SELECT 1 FROM events e
+    WHERE e.id = ? AND e.confirmed_at IS NOT NULL AND e.cancelled_at IS NULL
+  )`
+
   await db.batch([
     db
       .prepare(
@@ -200,9 +215,9 @@ export const prepareAssignmentEmailsForRetry = async (
              last_error_code = NULL,
              next_attempt_at = ?,
              updated_at = ?
-         WHERE event_id = ? AND status = 'failed'`,
+         WHERE event_id = ? AND status = 'failed' AND ${eventGuard}`,
       )
-      .bind(now, now, eventId),
+      .bind(now, now, eventId, eventId),
     db
       .prepare(
         `UPDATE assignment_email_deliveries
@@ -211,15 +226,15 @@ export const prepareAssignmentEmailsForRetry = async (
              last_error_code = NULL,
              next_attempt_at = ?,
              updated_at = ?
-         WHERE event_id = ? AND status = 'unknown'`,
+         WHERE event_id = ? AND status = 'unknown' AND ${eventGuard}`,
       )
-      .bind(now, now, eventId),
+      .bind(now, now, eventId, eventId),
     db
       .prepare(
         `UPDATE assignment_email_deliveries
          SET next_attempt_at = ?, updated_at = ?
-         WHERE event_id = ? AND status = 'pending'`,
+         WHERE event_id = ? AND status = 'pending' AND ${eventGuard}`,
       )
-      .bind(now, now, eventId),
+      .bind(now, now, eventId, eventId),
   ])
 }

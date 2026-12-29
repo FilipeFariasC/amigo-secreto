@@ -65,6 +65,10 @@ export const previewInvitationHandler = async (context: RequestContext): Promise
     status = 'cancelled'
   } else if (event.status === 'archived') {
     throw gone('event_archived', 'This event is no longer visible.')
+  } else if (event.status === 'drawn' && event.confirmed_at !== null) {
+    // A confirmed event is closed: its active invitations were revoked at
+    // confirmation, and the link should say the event no longer accepts people.
+    status = 'closed'
   } else if (membership?.status === 'accepted') {
     // Revoking an open link would close it for every other participant.
     if (invitation.kind === 'personal') {
@@ -92,7 +96,7 @@ export const previewInvitationHandler = async (context: RequestContext): Promise
     organizerName: await organizerNameFor(context, event.id),
     startsAt: event.starts_at,
     timezone: event.timezone,
-    deadline: event.invitation_deadline,
+    deadline: invitation.expires_at,
     eventStatus: effectiveEventStatus(event),
     budget,
   }
@@ -171,10 +175,24 @@ export const acceptInvitationHandler = async (context: RequestContext): Promise<
     throw gone('invitation_expired', 'This invitation has expired.')
   }
 
-  if (event.status !== 'collecting') {
+  if (event.status === 'drawn' && event.confirmed_at !== null) {
+    throw conflict('invitations_closed', 'This event no longer accepts participants.')
+  }
+  const provisionalDraw = event.status === 'drawn' && event.confirmed_at === null
+  if (event.status !== 'collecting' && !provisionalDraw) {
     throw conflict('event_not_collecting', 'This event is no longer accepting participants.')
   }
-  if (new Date(event.invitation_deadline).getTime() <= now.getTime()) {
+  if (provisionalDraw) {
+    if (invitation.kind !== 'personal') {
+      throw conflict(
+        'invitations_closed',
+        'Open invitation links are not available after the draw.',
+      )
+    }
+    if (new Date(event.starts_at).getTime() <= now.getTime()) {
+      throw gone('invitation_expired', 'The invitation deadline has passed.')
+    }
+  } else if (new Date(event.invitation_deadline).getTime() <= now.getTime()) {
     throw gone('invitation_expired', 'The invitation deadline has passed.')
   }
   if (invitation.kind === 'open' && existing?.status === 'removed') {
@@ -262,7 +280,14 @@ const storedInvitationStatus = (
   if (state === 'revoked') return 'revoked'
   if (state === 'consumed') return 'consumed'
   if (state === 'expired') return 'expired'
-  if (event.status !== 'collecting') return 'closed'
-  if (new Date(event.invitation_deadline).getTime() <= now.getTime()) return 'expired'
-  return 'open'
+  if (event.status === 'collecting') {
+    if (new Date(event.invitation_deadline).getTime() <= now.getTime()) return 'expired'
+    return 'open'
+  }
+  if (event.status === 'drawn' && event.confirmed_at === null) {
+    if (invitation.kind !== 'personal') return 'closed'
+    if (new Date(event.starts_at).getTime() <= now.getTime()) return 'expired'
+    return 'open'
+  }
+  return 'closed'
 }

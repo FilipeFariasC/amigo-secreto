@@ -362,6 +362,70 @@ describe('migration 0011_event_cancellation', () => {
   })
 })
 
+describe('migration 0013_event_confirmation', () => {
+  it('adds confirmed_at, backfills drawn events, and keeps the status constraint', () => {
+    const db = schemaWithEvent()
+    db.exec(migrationSql('0011_event_cancellation.sql'))
+
+    db.prepare(
+      `INSERT INTO events
+         (id, organizer_id, title, location, timezone, starts_at, invitation_deadline,
+          status, drawn_at, created_at, updated_at)
+       VALUES ('event-drawn', 'user-1', 'Drawn', 'Room', 'UTC',
+               '2030-12-24T20:00:00.000Z', '2030-12-20T20:00:00.000Z', 'drawn',
+               '2026-02-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z',
+               '2026-02-02T00:00:00.000Z')`,
+    ).run()
+    db.prepare(
+      `INSERT INTO events
+         (id, organizer_id, title, location, timezone, starts_at, invitation_deadline,
+          status, created_at, updated_at)
+       VALUES ('event-drawn-no-drawn-at', 'user-1', 'Drawn', 'Room', 'UTC',
+               '2030-12-24T20:00:00.000Z', '2030-12-20T20:00:00.000Z', 'drawn',
+               '2026-01-01T00:00:00.000Z', '2026-02-03T00:00:00.000Z')`,
+    ).run()
+    db.prepare(
+      `INSERT INTO events
+         (id, organizer_id, title, location, timezone, starts_at, invitation_deadline,
+          status, drawn_at, created_at, updated_at)
+       VALUES ('event-archived', 'user-1', 'Archived', 'Room', 'UTC',
+               '2030-12-24T20:00:00.000Z', '2030-12-20T20:00:00.000Z', 'archived',
+               '2026-02-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z',
+               '2026-02-02T00:00:00.000Z')`,
+    ).run()
+
+    db.exec(migrationSql('0013_event_confirmation.sql'))
+
+    const confirmedAt = (id: string) =>
+      (
+        db.prepare('SELECT confirmed_at FROM events WHERE id = ?').get(id) as {
+          confirmed_at: string | null
+        }
+      ).confirmed_at
+
+    expect(confirmedAt('event-1')).toBeNull()
+    expect(confirmedAt('event-drawn')).toBe('2026-02-01T00:00:00.000Z')
+    expect(confirmedAt('event-drawn-no-drawn-at')).toBe('2026-02-03T00:00:00.000Z')
+    expect(confirmedAt('event-archived')).toBeNull()
+
+    // The status CHECK stays unchanged: confirmation is an overlay column.
+    expect(() =>
+      db.prepare("UPDATE events SET status = 'confirmed' WHERE id = 'event-1'").run(),
+    ).toThrow()
+
+    db.prepare(
+      "UPDATE events SET cancelled_at = '2026-03-01T00:00:00.000Z' WHERE id = 'event-drawn'",
+    ).run()
+    expect(
+      db.prepare('SELECT confirmed_at, cancelled_at FROM events WHERE id = ?').get('event-drawn'),
+    ).toEqual({
+      confirmed_at: '2026-02-01T00:00:00.000Z',
+      cancelled_at: '2026-03-01T00:00:00.000Z',
+    })
+    db.close()
+  })
+})
+
 describe('migration 0009_oauth_state_browser_binding', () => {
   it('adds a nullable browser hash without breaking existing state rows', () => {
     const db = oldSchema()

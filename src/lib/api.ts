@@ -1,3 +1,4 @@
+import type { EventRescheduleInput } from '@shared/contracts'
 import type {
   AcceptInvitationResponse,
   ApiProblem,
@@ -100,6 +101,12 @@ export const api = {
       `/api/events/${encodeURIComponent(eventId)}/settings`,
       body,
     ),
+  rescheduleEvent: (eventId: string, body: EventRescheduleInput) =>
+    request<{ event: EventDetail }>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/reschedule`,
+      body,
+    ),
   updateWishlist: (eventId: string, content: string) =>
     request<{ event: EventDetail }>('PUT', `/api/events/${encodeURIComponent(eventId)}/wishlist`, {
       content,
@@ -146,6 +153,18 @@ export const api = {
     request<{ draw: { drawnAt: string; participantCount: number } }>(
       'POST',
       `/api/events/${encodeURIComponent(eventId)}/draw`,
+      {},
+    ),
+  resolveDraw: (eventId: string, strategy: 'redraw' | 'repair') =>
+    request<{ event: EventDetail }>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/draw/resolve`,
+      { strategy },
+    ),
+  confirmDraw: (eventId: string) =>
+    request<{ event: EventDetail }>(
+      'POST',
+      `/api/events/${encodeURIComponent(eventId)}/confirm`,
       {},
     ),
   retryAssignmentEmails: (eventId: string) =>

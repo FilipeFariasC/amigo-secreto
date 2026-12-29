@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import type { EventRescheduleInput } from '@shared/contracts'
 import type { CreateInvitationResponse, EventDetail, EventInvitation } from '@shared/types'
 
 import AssignmentReveal from '../components/AssignmentReveal.vue'
@@ -12,7 +13,12 @@ import FirstGifterPicker from '../components/FirstGifterPicker.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import WishlistCard from '../components/WishlistCard.vue'
 import { api, ApiError } from '../lib/api'
-import { formatDateTimeWithZone, viewerTimeZone } from '../lib/format'
+import {
+  formatDateTimeWithZone,
+  timezoneOptions,
+  toDateTimeLocalInput,
+  viewerTimeZone,
+} from '../lib/format'
 import { isShareableInvitation, whatsappInviteShareUrl } from '../lib/invitationShare'
 import { canResendInvitationEmail } from '../lib/invitations'
 import { currentUser } from '../lib/session'
@@ -21,6 +27,7 @@ const route = useRoute()
 const router = useRouter()
 const eventId = computed(() => String(route.params.eventId ?? ''))
 const viewerZone = viewerTimeZone()
+const zoneSuggestions = timezoneOptions().slice(0, 500)
 
 const event = ref<EventDetail | null>(null)
 const loading = ref(true)
@@ -39,17 +46,29 @@ const confirmCancel = ref(false)
 const cancelBusy = ref(false)
 const confirmRemoval = ref(false)
 const removalBusy = ref(false)
-const removalStrategy = ref<'redraw' | 'repair'>('repair')
+const removalStrategy = ref<'none' | 'redraw' | 'repair'>('none')
 const selectedParticipantIds = ref<string[]>([])
+const confirmDrawDialogOpen = ref(false)
+const confirmDrawBusy = ref(false)
+const resolveBusy = ref(false)
 const clockNow = ref(Date.now())
 const resendTarget = ref<EventInvitation | null>(null)
 const resendBusy = ref(false)
+const rescheduleOpen = ref(false)
+const rescheduleBusy = ref(false)
+const rescheduleForm = ref<EventRescheduleInput>({
+  timezone: '',
+  startsAtLocal: '',
+  deadlineLocal: '',
+})
+const rescheduleErrors = ref<Record<string, string>>({})
 let clockTimer: ReturnType<typeof setInterval> | undefined
 
 const statusLabels: Record<EventDetail['status'], string> = {
   collecting: 'Recebendo participantes',
   drawing: 'Sorteando nomes',
-  drawn: 'Sorteio concluído',
+  drawn: 'Aguardando confirmação',
+  confirmed: 'Sorteio confirmado',
   archived: 'Arquivado',
   cancelled: 'Cancelado',
 }
@@ -69,7 +88,7 @@ const emailLabels: Record<EventInvitation['emailDelivery'], string> = {
 }
 
 const blockerLabels: Record<NonNullable<EventDetail['drawReadiness']['blockedReason']>, string> = {
-  not_enough_participants: 'São necessários pelo menos três participantes confirmados.',
+  not_enough_participants: 'São necessários pelo menos quatro participantes confirmados.',
   already_drawn: 'Os nomes já foram sorteados.',
   event_not_collecting:
     'O sorteio só pode ser feito enquanto o evento estiver recebendo participantes.',
@@ -105,6 +124,14 @@ onBeforeUnmount(() => {
   if (clockTimer) clearInterval(clockTimer)
 })
 
+// After the draw, only personal invitations remain available.
+watch(
+  () => event.value?.status,
+  (status) => {
+    if (status === 'drawn') inviteKind.value = 'personal'
+  },
+)
+
 const isOrganizer = computed(() => event.value?.role === 'organizer')
 const sameTimezone = computed(() => event.value?.timezone === viewerZone)
 const invitations = computed(() => event.value?.invitations ?? [])
@@ -115,10 +142,8 @@ const removableParticipants = computed(
 const remainingAfterRemoval = computed(
   () => (event.value?.participants.length ?? 0) - selectedParticipantIds.value.length,
 )
-const removalWouldBreakMinimum = computed(
-  () =>
-    event.value?.status === 'drawn' &&
-    remainingAfterRemoval.value < (event.value?.drawReadiness.minParticipants ?? 3),
+const removalWouldBreakRedraw = computed(
+  () => remainingAfterRemoval.value < (event.value?.drawReadiness.minParticipants ?? 4),
 )
 const removalConfirmationMessage = computed(() => {
   const count = selectedParticipantIds.value.length
@@ -126,9 +151,13 @@ const removalConfirmationMessage = computed(() => {
   if (event.value?.status !== 'drawn') {
     return `${people} perderão o acesso ao evento e receberão um aviso por e-mail.`
   }
-  return removalStrategy.value === 'redraw'
-    ? `${people} perderão o acesso. Os nomes serão sorteados novamente entre quem ficar, e todos os participantes restantes receberão o novo resultado por e-mail.`
-    : `${people} perderão o acesso. A corrente atual será reparada pulando quem for removido, e todos os participantes restantes receberão o novo resultado por e-mail.`
+  if (removalStrategy.value === 'redraw') {
+    return `${people} perderão o acesso. Os nomes serão sorteados novamente entre quem ficar; os e-mails do resultado serão enviados depois que você confirmar o sorteio.`
+  }
+  if (removalStrategy.value === 'repair') {
+    return `${people} perderão o acesso. A corrente atual será reparada pulando quem for removido; os e-mails do resultado serão enviados depois que você confirmar o sorteio.`
+  }
+  return `${people} perderão o acesso e receberão um aviso por e-mail. O sorteio ficará pendente: refaça o sorteio antes de confirmar.`
 })
 
 const activeInvite = computed(() => {
@@ -158,6 +187,49 @@ const inviteShareUrl = computed(() => {
 const resetMessages = (): void => {
   actionError.value = null
   actionNotice.value = null
+}
+
+const openReschedule = (): void => {
+  if (!event.value) return
+  resetMessages()
+  rescheduleErrors.value = {}
+  rescheduleForm.value = {
+    timezone: event.value.timezone,
+    startsAtLocal: toDateTimeLocalInput(event.value.startsAt, event.value.timezone),
+    deadlineLocal: toDateTimeLocalInput(event.value.deadline, event.value.timezone),
+  }
+  rescheduleOpen.value = true
+}
+
+const closeReschedule = (): void => {
+  rescheduleOpen.value = false
+  rescheduleErrors.value = {}
+}
+
+const submitReschedule = async (): Promise<void> => {
+  if (!event.value) return
+  resetMessages()
+  rescheduleErrors.value = {}
+  rescheduleBusy.value = true
+
+  try {
+    const response = await api.rescheduleEvent(event.value.id, {
+      timezone: rescheduleForm.value.timezone,
+      startsAtLocal: rescheduleForm.value.startsAtLocal,
+      deadlineLocal: rescheduleForm.value.deadlineLocal,
+    })
+    event.value = response.event
+    rescheduleOpen.value = false
+    actionNotice.value =
+      'Datas atualizadas. Os convites pendentes seguem o novo prazo e nenhum e-mail foi enviado.'
+  } catch (problem) {
+    if (problem instanceof ApiError && problem.fields) {
+      rescheduleErrors.value = problem.fields
+    }
+    actionError.value = messageFor(problem)
+  } finally {
+    rescheduleBusy.value = false
+  }
 }
 
 const createInvitation = async (): Promise<void> => {
@@ -323,27 +395,31 @@ const revokeInvitation = async (invitation: EventInvitation): Promise<void> => {
 }
 
 const openRemovalDialog = (): void => {
-  if (selectedParticipantIds.value.length === 0 || removalWouldBreakMinimum.value) return
+  if (selectedParticipantIds.value.length === 0) return
   resetMessages()
   confirmRemoval.value = true
 }
 
 const confirmParticipantRemoval = async (): Promise<void> => {
   if (!event.value) return
+  const wasDrawn = event.value.status === 'drawn'
+  const strategy = wasDrawn && removalStrategy.value !== 'none' ? removalStrategy.value : undefined
   removalBusy.value = true
   try {
     const response = await api.removeParticipants(
       event.value.id,
       selectedParticipantIds.value,
-      event.value.status === 'drawn' ? removalStrategy.value : undefined,
+      strategy,
     )
     event.value = response.event
     selectedParticipantIds.value = []
     confirmRemoval.value = false
-    actionNotice.value =
-      event.value.status === 'drawn'
-        ? 'Participantes removidos e sorteio atualizado. Os novos e-mails serão enviados.'
-        : 'Participantes removidos. Eles receberão um aviso por e-mail.'
+    actionNotice.value = !wasDrawn
+      ? 'Participantes removidos. Eles receberão um aviso por e-mail.'
+      : strategy
+        ? 'Participantes removidos e sorteio atualizado. Os e-mails do resultado serão enviados após a confirmação.'
+        : 'Participantes removidos. O sorteio ficou pendente: refaça o sorteio antes de confirmar.'
+    removalStrategy.value = 'none'
   } catch (problem) {
     actionError.value = messageFor(problem)
   } finally {
@@ -353,7 +429,11 @@ const confirmParticipantRemoval = async (): Promise<void> => {
 
 const leaveEvent = async (): Promise<void> => {
   if (!event.value) return
-  if (!window.confirm('Sair deste evento? Você perderá o acesso e o organizador será avisado.')) {
+  const question =
+    event.value.status === 'drawn'
+      ? 'Sair deste evento? Você perderá o acesso, o organizador será avisado e o sorteio ficará pendente de refazer.'
+      : 'Sair deste evento? Você perderá o acesso e o organizador será avisado.'
+  if (!window.confirm(question)) {
     return
   }
 
@@ -382,12 +462,48 @@ const drawNames = async (): Promise<void> => {
     await api.drawNames(event.value.id)
     confirmDraw.value = false
     actionNotice.value =
-      'Nomes sorteados. Cada participante agora vê apenas o próprio amigo secreto e recebe o resultado por e-mail.'
+      'Nomes sorteados. Cada participante já vê o próprio amigo secreto; os e-mails serão enviados depois que você confirmar o sorteio.'
     await load()
   } catch (problem) {
     actionError.value = messageFor(problem)
   } finally {
     busy.value = false
+  }
+}
+
+const confirmDrawnEvent = async (): Promise<void> => {
+  if (!event.value) return
+  resetMessages()
+  confirmDrawBusy.value = true
+  try {
+    const response = await api.confirmDraw(event.value.id)
+    event.value = response.event
+    confirmDrawDialogOpen.value = false
+    actionNotice.value =
+      'Sorteio confirmado. Os e-mails com o amigo secreto de cada participante foram liberados.'
+  } catch (problem) {
+    actionError.value = messageFor(problem)
+    confirmDrawDialogOpen.value = false
+  } finally {
+    confirmDrawBusy.value = false
+  }
+}
+
+const resolveDraw = async (strategy: 'redraw' | 'repair'): Promise<void> => {
+  if (!event.value) return
+  resetMessages()
+  resolveBusy.value = true
+  try {
+    const response = await api.resolveDraw(event.value.id, strategy)
+    event.value = response.event
+    actionNotice.value =
+      strategy === 'redraw'
+        ? 'Nomes sorteados novamente. Confirme o sorteio para liberar os e-mails.'
+        : 'Corrente reparada. Confirme o sorteio para liberar os e-mails.'
+  } catch (problem) {
+    actionError.value = messageFor(problem)
+  } finally {
+    resolveBusy.value = false
   }
 }
 
@@ -508,10 +624,18 @@ const retryAssignmentEmails = async (): Promise<void> => {
         possível alterar nada nem usar os convites.
       </p>
 
-      <div class="event-layout" :class="{ 'draw-complete': event.status === 'drawn' }">
+      <p v-if="event.status === 'confirmed'" class="alert alert-success" role="status">
+        O sorteio foi confirmado. As datas, os participantes, os convites e o sorteio ficaram
+        bloqueados; o cancelamento do evento continua disponível.
+      </p>
+
+      <div
+        class="event-layout"
+        :class="{ 'draw-complete': event.status === 'drawn' || event.status === 'confirmed' }"
+      >
         <div class="event-main">
           <AssignmentReveal
-            v-if="event.status === 'drawn' && event.myAssignment"
+            v-if="(event.status === 'drawn' || event.status === 'confirmed') && event.myAssignment"
             :assignment="event.myAssignment"
           />
 
@@ -545,6 +669,83 @@ const retryAssignmentEmails = async (): Promise<void> => {
                 <dd class="preserve-lines">{{ event.description }}</dd>
               </div>
             </dl>
+
+            <div v-if="event.permissions.canReschedule" class="reschedule-panel">
+              <button
+                v-if="!rescheduleOpen"
+                type="button"
+                class="btn btn-ghost btn-small"
+                :disabled="busy || rescheduleBusy"
+                @click="openReschedule"
+              >
+                Alterar data e prazo
+              </button>
+              <form v-else class="reschedule-form" novalidate @submit.prevent="submitReschedule">
+                <h3>Alterar data e prazo</h3>
+                <div class="field">
+                  <label for="reschedule-timezone">Fuso horário do evento</label>
+                  <input
+                    id="reschedule-timezone"
+                    v-model="rescheduleForm.timezone"
+                    list="reschedule-timezone-options"
+                    type="text"
+                    autocomplete="off"
+                    :disabled="rescheduleBusy"
+                  />
+                  <datalist id="reschedule-timezone-options">
+                    <option v-for="zone in zoneSuggestions" :key="zone" :value="zone" />
+                  </datalist>
+                  <p v-if="rescheduleErrors.timezone" class="field-error" role="alert">
+                    {{ rescheduleErrors.timezone }}
+                  </p>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="reschedule-starts-at">Data e hora do evento</label>
+                    <input
+                      id="reschedule-starts-at"
+                      v-model="rescheduleForm.startsAtLocal"
+                      type="datetime-local"
+                      :disabled="rescheduleBusy"
+                    />
+                    <p v-if="rescheduleErrors.startsAtLocal" class="field-error" role="alert">
+                      {{ rescheduleErrors.startsAtLocal }}
+                    </p>
+                  </div>
+                  <div class="field">
+                    <label for="reschedule-deadline">Prazo para aceitar convites</label>
+                    <input
+                      id="reschedule-deadline"
+                      v-model="rescheduleForm.deadlineLocal"
+                      type="datetime-local"
+                      :disabled="rescheduleBusy"
+                    />
+                    <p v-if="rescheduleErrors.deadlineLocal" class="field-error" role="alert">
+                      {{ rescheduleErrors.deadlineLocal }}
+                    </p>
+                  </div>
+                </div>
+                <p class="muted small">
+                  Os horários são interpretados no fuso do evento. Os convites pendentes (não
+                  aceitos nem revogados) passam a expirar no novo prazo, inclusive os que já haviam
+                  expirado por tempo; aceitos e revogados não mudam. Nenhum e-mail é enviado aos
+                  participantes.
+                </p>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary" :disabled="busy || rescheduleBusy">
+                    {{ rescheduleBusy ? 'Salvando…' : 'Salvar nova data' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost"
+                    :disabled="rescheduleBusy"
+                    @click="closeReschedule"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            </div>
           </section>
 
           <BudgetCard
@@ -614,10 +815,10 @@ const retryAssignmentEmails = async (): Promise<void> => {
                     v-model="removalStrategy"
                     type="radio"
                     name="removal-strategy"
-                    value="repair"
+                    value="none"
                     :disabled="removalBusy"
                   />
-                  Reparar a corrente atual
+                  Apenas remover (o sorteio fica pendente de refazer)
                 </label>
                 <label>
                   <input
@@ -625,33 +826,38 @@ const retryAssignmentEmails = async (): Promise<void> => {
                     type="radio"
                     name="removal-strategy"
                     value="redraw"
-                    :disabled="removalBusy"
+                    :disabled="removalBusy || removalWouldBreakRedraw"
                   />
-                  Sortear novamente todos os nomes
+                  Remover e sortear novamente todos os nomes
                 </label>
+                <label>
+                  <input
+                    v-model="removalStrategy"
+                    type="radio"
+                    name="removal-strategy"
+                    value="repair"
+                    :disabled="removalBusy || !event.permissions.canRepairAssignments"
+                  />
+                  Remover e reparar a corrente atual
+                </label>
+                <p v-if="removalWouldBreakRedraw" class="muted small">
+                  Restariam menos de {{ event.drawReadiness.minParticipants }} participantes: não é
+                  possível sortear novamente agora, mas a remoção continua disponível.
+                </p>
               </div>
-
-              <p v-if="removalWouldBreakMinimum" class="alert alert-warning small" role="alert">
-                Restariam menos de {{ event.drawReadiness.minParticipants }} participantes. Cancele
-                o evento ou remova menos pessoas.
-              </p>
 
               <button
                 type="button"
                 class="btn btn-ghost btn-small"
-                :disabled="
-                  busy ||
-                  removalBusy ||
-                  selectedParticipantIds.length === 0 ||
-                  removalWouldBreakMinimum
-                "
+                :disabled="busy || removalBusy || selectedParticipantIds.length === 0"
                 @click="openRemovalDialog"
               >
                 Remover selecionados ({{ selectedParticipantIds.length }})
               </button>
             </div>
-            <p v-if="event.participants.length === 1" class="muted">
-              Convide pelo menos mais duas pessoas para realizar o sorteio.
+            <p v-if="event.participants.length < event.drawReadiness.minParticipants" class="muted">
+              São necessários pelo menos {{ event.drawReadiness.minParticipants }} participantes
+              confirmados para realizar o sorteio.
             </p>
           </section>
 
@@ -660,6 +866,12 @@ const retryAssignmentEmails = async (): Promise<void> => {
             <p class="muted">
               Convites individuais são de uso único. O link aberto pode ser usado por várias pessoas
               até o prazo, mas não readmite participantes removidos. Todos exigem login com Google.
+            </p>
+            <p v-if="event.status === 'drawn'" class="muted small">
+              O sorteio já foi feito, mas ainda não foi confirmado: você pode criar convites
+              individuais para incluir mais alguém. Eles expiram na data do evento; ao entrar, a
+              pessoa deixa o sorteio pendente de refazer ou reparar. Depois da confirmação, os
+              convites são encerrados.
             </p>
 
             <form class="invite-form" @submit.prevent="createInvitation">
@@ -681,7 +893,7 @@ const retryAssignmentEmails = async (): Promise<void> => {
                     type="radio"
                     name="invite-kind"
                     value="open"
-                    :disabled="!event.permissions.canInvite"
+                    :disabled="!event.permissions.canInvite || event.status === 'drawn'"
                   />
                   Link aberto
                 </label>
@@ -707,8 +919,8 @@ const retryAssignmentEmails = async (): Promise<void> => {
             </form>
 
             <p v-if="!event.permissions.canInvite" class="muted small">
-              Os convites foram encerrados porque o prazo passou ou o evento não está mais recebendo
-              participantes.
+              Os convites foram encerrados porque o prazo passou, o sorteio foi confirmado ou o
+              evento não está mais recebendo participantes.
             </p>
 
             <div v-if="lastInvite" id="invite-link-result" class="invite-link" role="status">
@@ -900,7 +1112,10 @@ const retryAssignmentEmails = async (): Promise<void> => {
         </div>
 
         <aside class="event-side">
-          <FirstGifterPicker v-if="event.status === 'drawn'" :participants="event.participants" />
+          <FirstGifterPicker
+            v-if="event.status === 'drawn' || event.status === 'confirmed'"
+            :participants="event.participants"
+          />
 
           <section v-if="isOrganizer && event.status === 'collecting'" class="card draw-card">
             <h2>Sortear nomes</h2>
@@ -914,7 +1129,11 @@ const retryAssignmentEmails = async (): Promise<void> => {
                 {{ event.drawReadiness.minParticipants }} participantes confirmados
               </li>
               <li :class="{ done: event.drawReadiness.deadlinePassed }">
-                {{ event.drawReadiness.deadlinePassed ? 'Prazo encerrado' : 'Aguardando o prazo' }}
+                {{
+                  event.drawReadiness.deadlinePassed
+                    ? 'Prazo de convites encerrado'
+                    : 'Convites abertos até o prazo'
+                }}
               </li>
             </ul>
 
@@ -967,16 +1186,80 @@ const retryAssignmentEmails = async (): Promise<void> => {
               Cancelar
             </button>
             <p v-if="confirmDraw" class="alert alert-warning small" role="alert">
-              Esta ação é final e encerra os convites pendentes. Cada participante recebe um amigo
-              secreto e ninguém tira a si mesmo.
+              Esta ação encerra os convites pendentes atuais e gera o sorteio. Cada participante já
+              passa a ver o próprio amigo secreto; os e-mails só são enviados depois que você
+              confirmar o sorteio.
             </p>
           </section>
 
           <section v-if="isOrganizer && event.status === 'drawn'" class="card">
-            <h2>Sorteio concluído</h2>
+            <h2>Sorteio aguardando confirmação</h2>
             <p v-if="event.draw && event.draw.revision > 1" class="muted small">
-              Sorteio atualizado após remoção de participantes (revisão
-              {{ event.draw.revision }}).
+              Sorteio atualizado (revisão {{ event.draw.revision }}).
+            </p>
+            <p class="muted">
+              {{ event.draw?.participantCount }} participantes sortearam nomes. As atribuições são
+              privadas; cada pessoa já vê apenas o próprio amigo secreto nesta página.
+            </p>
+            <p class="muted small">
+              Os e-mails com o resultado só são enviados quando você confirmar o sorteio. Depois da
+              confirmação, datas, participantes, convites e o sorteio ficam bloqueados.
+            </p>
+            <p v-if="!event.revealToOrganizer" class="muted small">
+              Você optou por não ver o mapa de atribuições. Ele permanece oculto para você também.
+            </p>
+            <p v-if="event.assignmentsStale" class="alert alert-warning small" role="alert">
+              Participantes mudaram depois do sorteio. Refaça o sorteio ou repare a corrente antes
+              de confirmar.
+            </p>
+
+            <div class="confirmation-actions">
+              <div v-if="event.permissions.canResolveAssignments" class="resolve-actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-block"
+                  :disabled="
+                    busy ||
+                    resolveBusy ||
+                    event.drawReadiness.acceptedCount < event.drawReadiness.minParticipants
+                  "
+                  @click="resolveDraw('redraw')"
+                >
+                  Sortear novamente
+                </button>
+                <button
+                  v-if="event.permissions.canRepairAssignments && event.assignmentsStale"
+                  type="button"
+                  class="btn btn-ghost btn-block"
+                  :disabled="busy || resolveBusy"
+                  @click="resolveDraw('repair')"
+                >
+                  Reparar corrente
+                </button>
+                <p
+                  v-if="event.drawReadiness.acceptedCount < event.drawReadiness.minParticipants"
+                  class="muted small"
+                >
+                  São necessários pelo menos {{ event.drawReadiness.minParticipants }} participantes
+                  confirmados para refazer o sorteio.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                class="btn btn-primary btn-block"
+                :disabled="busy || !event.permissions.canConfirm"
+                @click="confirmDrawDialogOpen = true"
+              >
+                Confirmar sorteio
+              </button>
+            </div>
+          </section>
+
+          <section v-if="isOrganizer && event.status === 'confirmed'" class="card">
+            <h2>Sorteio confirmado</h2>
+            <p v-if="event.draw && event.draw.revision > 1" class="muted small">
+              Sorteio atualizado (revisão {{ event.draw.revision }}).
             </p>
             <p class="muted">
               {{ event.draw?.participantCount }} participantes sortearam nomes. As atribuições são
@@ -1027,8 +1310,12 @@ const retryAssignmentEmails = async (): Promise<void> => {
               O organizador cancelou este evento. Você pode consultar o conteúdo, mas não há mais
               sorteio nem troca de presentes.
             </p>
+            <p v-else-if="event.status === 'confirmed'" class="muted">
+              O sorteio foi confirmado. Seu amigo secreto está nesta página.
+            </p>
             <p v-else-if="event.status === 'drawn'" class="muted">
-              Os nomes foram sorteados. Seu amigo secreto está nesta página.
+              Os nomes foram sorteados. Seu amigo secreto já está nesta página; os e-mails serão
+              enviados depois que o organizador confirmar o sorteio.
             </p>
             <p v-else class="muted">
               Você está confirmado. O organizador pode sortear os nomes quando houver participantes
@@ -1079,6 +1366,16 @@ const retryAssignmentEmails = async (): Promise<void> => {
       :busy="cancelBusy"
       @confirm="cancelEvent"
       @cancel="confirmCancel = false"
+    />
+
+    <ConfirmDialog
+      :open="confirmDrawDialogOpen"
+      title="Confirmar sorteio?"
+      message="Cada participante receberá por e-mail o nome do seu amigo secreto. Depois da confirmação, datas, participantes, convites e o sorteio ficam bloqueados. O cancelamento do evento continua disponível."
+      confirm-label="Confirmar sorteio"
+      :busy="confirmDrawBusy"
+      @confirm="confirmDrawnEvent"
+      @cancel="confirmDrawDialogOpen = false"
     />
   </div>
 </template>

@@ -265,7 +265,7 @@ export const buildNotificationEmailMessage = (input: {
             `<strong>${subjectName}</strong> saiu do evento <strong>&ldquo;${title}&rdquo;</strong>.`,
           ),
           paragraph(
-            'O sorteio ainda não foi feito. Você pode convidar outra pessoa ou sortear com quem ficou.',
+            'Se o sorteio ainda não foi feito, você pode convidar outra pessoa ou sortear com quem ficou. Se os nomes já foram sorteados, refaça ou repare o sorteio antes de confirmar.',
           ),
           dateLine,
         ].join(''),

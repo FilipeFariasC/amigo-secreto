@@ -7,32 +7,32 @@ engineers and operators.
 
 Controller/operator: Filipe Farias Chagas, individual creator in João Pessoa,
 Paraíba, Brazil. Privacy contact: `contato@filipefariasc.dev`. Last updated:
-2026-12-20.
+2026-12-28.
 
 ## Data inventory
 
-| Data                                              | Where                              | Purpose                                                       | Retention                                                    |
-| ------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
-| Login identity (`provider`, `provider_subject`)   | D1 `auth_identities`               | Stable identity, provider-neutral                             | Until erasure request; not recycled                          |
-| Legacy Google subject (`google_sub`)              | D1 `users`                         | Rollback compatibility only                                   | Same as account; removed in a later contract migration       |
-| Name, e-mail, verified-e-mail flag                | D1 `users`                         | Display, organizer communication                              | Same as event/account                                        |
-| Profile photo URL                                 | D1 `users`                         | Show who is who                                               | Same as account; image fetched from Google                   |
-| Session token hash                                | D1 `sessions`                      | Authentication                                                | 30 days production; 6 hours staging; revoked on logout       |
-| OAuth state/nonce/PKCE                            | D1 `oauth_states`                  | Login integrity                                               | 10 minutes                                                   |
-| Rate-limit counters                               | D1 `rate_limit_buckets`            | Abuse prevention                                              | 24 hours; keys are SHA-256 digests, never raw IPs or e-mails |
-| Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) | Request header only                | Staging edge access control                                   | Processed per request, not stored by the app                 |
-| Event title, location, notes, UTC times, timezone | D1 `events`                        | Run the exchange                                              | Live 90 days after event start, archive 90 more              |
-| Gift budget range (BRL, centavos)                 | D1 `event_budgets`                 | Spending rule for the group                                   | With event                                                   |
-| Wishlist/hint text (max 2,000 chars)              | D1 `participant_wishlists`         | Help choose gifts                                             | With event; own hint always, others only with group hints on |
-| Invitation email (optional)                       | D1 `invitations`                   | Organizer record                                              | With event; tokens are hashed                                |
-| Assignment relationships                          | D1 `assignments`                   | Amigo Secreto result                                          | With event; only the current revision is kept                |
-| Assignment email outbox metadata                  | D1 `assignment_email_deliveries`   | Delivery status, idempotency key, retry counters, error code  | With event; no addresses or names stored                     |
-| Assignment email content (processed by FMail)     | Outbound to FMail/provider         | Deliver each participant's own recipient name + event link    | Not stored by the app; FMail/provider retention applies      |
-| Draw revision metadata                            | D1 `draw_revisions`                | Audit of post-draw redraw/repair (who, when, strategy, count) | With event; superseded assignment pairs are not retained     |
-| Participant removal reason                        | D1 `participants`                  | Distinguish voluntary exit from organizer removal             | With event                                                   |
-| Notification email outbox metadata                | D1 `notification_email_deliveries` | Delivery status, idempotency key, retry counters, error code  | With event; no addresses or names stored                     |
-| Notification email content (processed by FMail)   | Outbound to FMail/provider         | Exit, removal, and cancellation notices                       | Not stored by the app; FMail/provider retention applies      |
-| Encrypted event snapshot                          | R2 `events/<id>.json`              | Historical record after hiding                                | 90 days, then deleted                                        |
+| Data                                                                      | Where                              | Purpose                                                              | Retention                                                    |
+| ------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Login identity (`provider`, `provider_subject`)                           | D1 `auth_identities`               | Stable identity, provider-neutral                                    | Until erasure request; not recycled                          |
+| Legacy Google subject (`google_sub`)                                      | D1 `users`                         | Rollback compatibility only                                          | Same as account; removed in a later contract migration       |
+| Name, e-mail, verified-e-mail flag                                        | D1 `users`                         | Display, organizer communication                                     | Same as event/account                                        |
+| Profile photo URL                                                         | D1 `users`                         | Show who is who                                                      | Same as account; image fetched from Google                   |
+| Session token hash                                                        | D1 `sessions`                      | Authentication                                                       | 30 days production; 6 hours staging; revoked on logout       |
+| OAuth state/nonce/PKCE                                                    | D1 `oauth_states`                  | Login integrity                                                      | 10 minutes                                                   |
+| Rate-limit counters                                                       | D1 `rate_limit_buckets`            | Abuse prevention                                                     | 24 hours; keys are SHA-256 digests, never raw IPs or e-mails |
+| Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`)                         | Request header only                | Staging edge access control                                          | Processed per request, not stored by the app                 |
+| Event title, location, notes, UTC times, timezone, confirmation timestamp | D1 `events`                        | Run the exchange; organizer may update the schedule while collecting | Live 90 days after event start, archive 90 more              |
+| Gift budget range (BRL, centavos)                                         | D1 `event_budgets`                 | Spending rule for the group                                          | With event                                                   |
+| Wishlist/hint text (max 2,000 chars)                                      | D1 `participant_wishlists`         | Help choose gifts                                                    | With event; own hint always, others only with group hints on |
+| Invitation email (optional)                                               | D1 `invitations`                   | Organizer record                                                     | With event; tokens are hashed                                |
+| Assignment relationships                                                  | D1 `assignments`                   | Amigo Secreto result                                                 | With event; only the current revision is kept                |
+| Assignment email outbox metadata                                          | D1 `assignment_email_deliveries`   | Delivery status, idempotency key, retry counters, error code         | With event; no addresses or names stored                     |
+| Assignment email content (processed by FMail)                             | Outbound to FMail/provider         | Deliver each participant's own recipient name + event link           | Not stored by the app; FMail/provider retention applies      |
+| Draw revision metadata                                                    | D1 `draw_revisions`                | Audit of post-draw redraw/repair (who, when, strategy, count)        | With event; superseded assignment pairs are not retained     |
+| Participant removal reason                                                | D1 `participants`                  | Distinguish voluntary exit from organizer removal                    | With event                                                   |
+| Notification email outbox metadata                                        | D1 `notification_email_deliveries` | Delivery status, idempotency key, retry counters, error code         | With event; no addresses or names stored                     |
+| Notification email content (processed by FMail)                           | Outbound to FMail/provider         | Exit, removal, and cancellation notices                              | Not stored by the app; FMail/provider retention applies      |
+| Encrypted event snapshot                                                  | R2 `events/<id>.json`              | Historical record after hiding                                       | 90 days, then deleted                                        |
 
 No analytics, advertising pixels, tracking cookies, or third-party scripts are
 used. The session cookie and the short-lived OAuth browser-binding cookie are
@@ -54,16 +54,26 @@ provider is enabled. Accounts are not merged by e-mail across providers.
   draws you sees it after the draw.
 - **Optional invitation email:** requested by the organizer when they enter an
   address.
-- **Assignment email:** after the draw, send each participant only the name of
-  the person they will gift, the event link, and event date/time through the
-  environment FMail Worker. Wishlists and the full assignment map are never
-  included.
+- **Assignment email:** after the organizer confirms the draw, send each
+  participant only the name of the person they will gift, the event link, and
+  event date/time through the environment FMail Worker. Before confirmation the
+  assignment is already visible on the event page, but no assignment email is
+  queued or sent. Wishlists and the full assignment map are never included.
 - **Lifecycle notifications:** tell the organizer when someone leaves, tell a
   participant when the organizer removes them, and tell active participants
   (except the organizer) when the event is cancelled. These messages carry the
   event title/date and the recipient's own context only; they never reveal
   assignments. Removal, exit, and cancellation remain effective even if the
   email cannot be delivered.
+- **Schedule changes:** the organizer may update the event timezone, start
+  date/time, and invitation deadline while the event is collecting. The new
+  values overwrite the previous ones (no history is kept), pending invitation
+  expiry follows the new deadline, and no email is sent.
+- **Draw confirmation:** the organizer's confirmation timestamp (`confirmed_at`)
+  freezes the event and releases the assignment emails. Cancellation suppresses
+  every pending assignment email; this is operational metadata, not a new
+  personal-data category. Post-draw personal invitations created before
+  confirmation stay valid until the event start (`starts_at`).
 
 The organizer decides who is invited and what event details are entered; that
 content must be lawful and minimal. Do not enter special-category data,
@@ -96,9 +106,10 @@ terms.
 1. Event is visible for **90 days after it starts**. Cancellation keeps the
    event available read-only to its members and does not change this schedule
    (`events.cancelled_at` is operational metadata kept until purge).
-2. The retention job archives a snapshot (schema version 3, including the gift
-   budget, accepted participants' hints, and the cancellation timestamp) to R2
-   encrypted with SSE-C (AES-256) and hides the event from the app.
+2. The retention job archives a snapshot (schema version 4, including the gift
+   budget, accepted participants' hints, the confirmation timestamp, and the
+   cancellation timestamp) to R2 encrypted with SSE-C (AES-256) and hides the
+   event from the app.
 3. After **another 90 days**, the snapshot object and the event's D1 rows
    (including `event_budgets`, `participant_wishlists`,
    `assignment_email_deliveries`, `notification_email_deliveries`, and
